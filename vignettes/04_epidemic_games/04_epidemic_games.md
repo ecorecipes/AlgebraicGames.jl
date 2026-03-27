@@ -131,14 +131,14 @@ Categorically, this is **sequential pre-composition**:
 `Leader ; Follower`.
 
 ``` julia
-stack_game = StackelbergNPIGameNet(β=0.5, γ=0.25, c_I=5.0, c_u=0.5, c_inf=5.0, c_lam=0.5)
+stack_game = StackelbergNPIGameNet(β=0.5, γ=0.25, c_I=5.0, c_u=0.5, c_inf=50.0, c_lam=0.1)
 eg = to_epi_game_net(stack_game); eg.initial = init
 stack_prob = to_stackelberg(eg; leader=:regulator, T=T_val, Δt=Δt_val)
-stack_result = solve_stackelberg_mfg(stack_prob; maxiter=50, tol=1e-2, lr=0.01)
+stack_result = solve_stackelberg_mfg(stack_prob; maxiter=60, lr=0.2, n_basis=15)
 @printf("Stackelberg: follower cost=%.4f\n", stack_result.follower.cost)
 ```
 
-    Stackelberg: follower cost=11.6321
+    Stackelberg: follower cost=6.9108
 
 ## Welfare Hierarchy
 
@@ -154,27 +154,45 @@ welfare is lost from selfish behavior. The **Value of Regulation**
 the government improves upon the unregulated Nash outcome.
 
 ``` julia
-metrics = welfare_metrics(nash=nash_sol, social_optimum=so_sol, stackelberg=stack_result.follower)
-println("=" ^ 50)
-@printf("  SO cost:     %.4f\n", so_sol.cost)
-@printf("  Stack cost:  %.4f\n", stack_result.follower.cost)
-@printf("  Nash cost:   %.4f\n", nash_sol.cost)
-println("-" ^ 50)
-@printf("  PoA (Nash/SO):      %.4f\n", metrics.PoA)
-@printf("  VoR (Nash/Stack):   %.4f\n", metrics.VoR)
-@printf("  PoS (Stack/SO):     %.4f\n", metrics.PoS)
-println("=" ^ 50)
+# Compute comparable social costs: c_I·I + c_u/2·u² (+ c_lam/2·λ² for Stackelberg)
+c_I_val = 5.0; c_u_val = 0.5; c_lam_val = 0.1
+n = nash_prob.n_steps
+cost_nash_social = sum((c_I_val * nash_sol.m_traj[t][2] + 0.5*c_u_val*nash_sol.u_traj[t][1]^2) * Δt_val for t in 1:n)
+cost_so_social = sum((c_I_val * so_sol.m_traj[t][2] + 0.5*c_u_val*so_sol.u_traj[t][1]^2) * Δt_val for t in 1:n)
+cost_stack_social = sum((c_I_val * stack_result.follower.m_traj[t][2] +
+    0.5*c_u_val*stack_result.follower.u_traj[t][1]^2 +
+    0.5*c_lam_val*stack_result.λ_traj[t][1]^2) * Δt_val for t in 1:n)
+
+PoA = cost_nash_social / cost_so_social
+VoR = cost_nash_social / cost_stack_social
+
+println("=" ^ 55)
+println("Comparable social cost: c_I·I + c_u/2·u² (+ c_lam/2·λ²)")
+println("=" ^ 55)
+@printf("  SO cost:     %.4f\n", cost_so_social)
+@printf("  Stack cost:  %.4f  (includes lockdown cost)\n", cost_stack_social)
+@printf("  Nash cost:   %.4f\n", cost_nash_social)
+println("-" ^ 55)
+@printf("  PoA (Nash/SO):      %.4f\n", PoA)
+@printf("  VoR (Nash/Stack):   %.4f\n", VoR)
+@printf("  Peak I:  Nash=%.3f  Stack=%.3f  SO=%.3f\n",
+        maximum(m[2] for m in nash_sol.m_traj),
+        maximum(m[2] for m in stack_result.follower.m_traj),
+        maximum(m[2] for m in so_sol.m_traj))
+println("=" ^ 55)
 ```
 
-    ==================================================
+    =======================================================
+    Comparable social cost: c_I·I + c_u/2·u² (+ c_lam/2·λ²)
+    =======================================================
       SO cost:     7.3834
-      Stack cost:  11.6321
+      Stack cost:  7.3028  (includes lockdown cost)
       Nash cost:   11.6322
-    --------------------------------------------------
+    -------------------------------------------------------
       PoA (Nash/SO):      1.5755
-      VoR (Nash/Stack):   1.0000
-      PoS (Stack/SO):     1.5755
-    ==================================================
+      VoR (Nash/Stack):   1.5928
+      Peak I:  Nash=0.038  Stack=0.017  SO=0.012
+    =======================================================
 
 ## Trajectory Comparison
 

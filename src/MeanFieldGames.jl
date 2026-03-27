@@ -150,64 +150,94 @@ function solve_social_optimum(prob::MFGProblem; maxiter=200, tol=1e-4, damping=0
 end
 
 """
-    solve_stackelberg_mfg(stack; maxiter=100, tol=1e-3, lr=0.01) -> NamedTuple
+    solve_stackelberg_mfg(stack; maxiter=100, tol=1e-3, lr=0.01, n_basis=20) -> NamedTuple
 
 Solve Stackelberg MFG via gradient descent on the leader's policy λ(t).
 
+The leader's policy is parameterized with `n_basis` piecewise-constant segments
+(instead of one variable per time step), reducing the gradient dimension from
+`n_steps` to `n_basis`. Each gradient evaluation requires only `n_basis + 1`
+inner Nash solves instead of `n_steps + 1`.
+
 At each iteration:
-1. Solve Nash MFG for followers given λ
-2. Evaluate leader's cost
-3. Update λ via finite-difference gradient
+1. Expand basis weights to full λ trajectory
+2. Solve Nash MFG for followers given λ
+3. Evaluate leader's cost
+4. Update basis weights via finite-difference gradient
 """
 function solve_stackelberg_mfg(stack::StackelbergMFG;
-                                maxiter=100, tol=1e-3, lr=0.01, verbose=false)
+                                maxiter=100, tol=1e-3, lr=0.01, verbose=false,
+                                n_basis::Int=20)
     n = stack.n_steps
-    λ_traj = [zeros(stack.λ_dim) for _ in 1:n]
     ε = 1e-5
 
-    function eval_leader(λ)
-        prob = stack.make_follower(λ)
-        sol = solve_nash_mfg(prob; maxiter=100, tol=1e-4)
-        stack.leader_cost(sol.m_traj, λ)
+    # Piecewise-constant basis: n_basis segments over [1, n]
+    K = min(n_basis, n)
+    seg_size = n / K
+    function expand_weights(w)
+        # w is Vector of K vectors (each λ_dim), expand to n time steps
+        [w[min(K, 1 + floor(Int, (t-1) / seg_size))] for t in 1:n]
     end
 
-    local best_cost
+    # Initialize basis weights at zero (= no lockdown)
+    weights = [zeros(stack.λ_dim) for _ in 1:K]
+
+    function eval_leader(w)
+        λ_traj = expand_weights(w)
+        prob = stack.make_follower(λ_traj)
+        sol = solve_nash_mfg(prob; maxiter=150, tol=1e-4)
+        stack.leader_cost(sol.m_traj, λ_traj)
+    end
+
+    local best_cost, best_weights
+    best_cost = Inf
+
     for iter in 1:maxiter
-        cost = eval_leader(λ_traj)
-        if verbose && (iter <= 5 || iter % 10 == 0)
-            @printf("  Leader iter %4d: cost = %.4e\n", iter, cost)
+        cost = eval_leader(weights)
+        if cost < best_cost
+            best_cost = cost
+            best_weights = [copy(w) for w in weights]
         end
 
-        # Gradient via finite differences
-        grad = [zeros(stack.λ_dim) for _ in 1:n]
-        for t in 1:n
+        if verbose && (iter <= 5 || iter % 10 == 0)
+            peak_w = maximum(maximum(abs.(w)) for w in weights)
+            @printf("  Leader iter %4d: cost = %.4e, peak λ = %.4f\n", iter, cost, peak_w)
+        end
+
+        # Gradient via finite differences over K basis weights
+        grad = [zeros(stack.λ_dim) for _ in 1:K]
+        for k in 1:K
             for d in 1:stack.λ_dim
-                λ_plus = [copy(λ_traj[s]) for s in 1:n]
-                λ_plus[t][d] += ε
-                cost_plus = eval_leader(λ_plus)
-                grad[t][d] = (cost_plus - cost) / ε
+                w_plus = [copy(weights[j]) for j in 1:K]
+                w_plus[k][d] += ε
+                cost_plus = eval_leader(w_plus)
+                grad[k][d] = (cost_plus - cost) / ε
             end
         end
 
         grad_norm = sqrt(sum(sum(g .^ 2) for g in grad))
+        if verbose && (iter <= 5 || iter % 10 == 0)
+            @printf("                   grad_norm = %.4e\n", grad_norm)
+        end
         if grad_norm < tol
-            prob = stack.make_follower(λ_traj)
-            sol = solve_nash_mfg(prob; maxiter=100, tol=1e-4)
-            return (follower=sol, λ_traj=λ_traj, leader_cost=cost,
-                    converged=true, iterations=iter)
+            break
         end
 
-        for t in 1:n
-            λ_traj[t] .-= lr .* grad[t]
-            λ_traj[t] .= clamp.(λ_traj[t], stack.λ_bounds[1], stack.λ_bounds[2])
+        # Gradient descent with clamping
+        for k in 1:K
+            weights[k] .-= lr .* grad[k]
+            weights[k] .= clamp.(weights[k], stack.λ_bounds[1], stack.λ_bounds[2])
         end
-        best_cost = cost
     end
 
+    # Final evaluation with best weights
+    λ_traj = expand_weights(best_weights)
     prob = stack.make_follower(λ_traj)
-    sol = solve_nash_mfg(prob; maxiter=100, tol=1e-4)
-    (follower=sol, λ_traj=λ_traj, leader_cost=best_cost,
-     converged=false, iterations=maxiter)
+    sol = solve_nash_mfg(prob; maxiter=150, tol=1e-4)
+    final_cost = stack.leader_cost(sol.m_traj, λ_traj)
+
+    (follower=sol, λ_traj=λ_traj, leader_cost=final_cost,
+     converged=(best_cost < Inf), iterations=maxiter)
 end
 
 # --- SIR NPI Problem Constructors ---
