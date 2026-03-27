@@ -1,6 +1,22 @@
 # Optimal Control with JuMP: Lockdown, Vaccination, Flattening
 Simon Frost
 
+## Introduction
+
+Not every epidemic control problem involves strategic interaction. When
+a **single policy maker** controls an intervention — choosing when to
+impose a lockdown, how to distribute vaccines, or how to manage hospital
+capacity — the problem is **optimal control** rather than game theory.
+
+These examples correspond to the
+[EpiPolicies](https://github.com/epirecipes/EpiPolicies) repository. In
+the AlgebraicGames framework, single-planner problems are the degenerate
+case: one player, no strategic interaction. The key difference from the
+MFG vignette: here the costs are **linear** (lockdown-days, vaccine
+doses), leading to **bang-bang** optimal policies — the planner uses
+maximum intensity until a budget is exhausted, then switches off. The
+MFG framework uses quadratic costs, giving smooth interior policies.
+
 ``` julia
 using Pkg; Pkg.activate(@__DIR__)
 if !isfile(joinpath(@__DIR__, "Manifest.toml"))
@@ -14,10 +30,7 @@ using AlgebraicGames
 using JuMP, Ipopt, Plots, Printf
 ```
 
-These single-planner problems correspond to the
-[EpiPolicies](https://github.com/epirecipes/EpiPolicies) examples. One
-decision maker, no strategic interaction — pure optimal control solved
-via JuMP/Ipopt.
+We use standard SIR parameters with $R_0 = \beta/\gamma = 2$.
 
 ``` julia
 β = 0.5; γ = 0.25; S0 = 0.99; I0 = 0.01
@@ -27,8 +40,10 @@ ts = collect(range(0.0, T_end, length=N+1));
 
 ## Lockdown — Minimize Final Size
 
-$\min C(T)$ subject to $\int v(t) dt \leq v_{\text{total}}$,
-$v(t) \leq v_{\max}$.
+**Problem**: Choose lockdown intensity $v(t) \in [0, v_{\max}]$ to
+minimize the total number of infections $C(T)$, subject to a budget
+$\int v(t)\,dt \leq v_{\text{total}}$. This models a government with
+limited political/economic capital for restrictions.
 
 ``` julia
 v_max = 0.5; v_total = 10.0
@@ -57,16 +72,23 @@ optimize!(m1)
 ``` julia
 p1 = plot(ts, value.(mI), label="I(t)", lw=2)
 p2 = plot(ts, value.(v), label="v(t)", lw=2, color=:purple, fill=0, alpha=0.3)
-xlabel!(p1, "Time"); ylabel!(p1, "Infected"); title!(p1, "Lockdown (bang-bang)")
-xlabel!(p2, "Time"); ylabel!(p2, "Lockdown"); title!(p2, "Optimal Policy")
+xlabel!(p1, "Time (days)"); ylabel!(p1, "Infected"); title!(p1, "Lockdown: Optimal Trajectories")
+xlabel!(p2, "Time (days)"); ylabel!(p2, "Lockdown"); title!(p2, "Bang-bang: full intensity then off")
 plot(p1, p2, layout=(2,1), size=(700,400))
 ```
 
 ![](05_optimal_control_files/figure-commonmark/cell-6-output-1.svg)
 
+The optimal lockdown is **bang-bang**: full intensity until the budget
+is exhausted, timed to coincide with the epidemic’s exponential growth
+phase.
+
 ## Vaccination — Minimize Final Size
 
-$\min C(T)$ subject to $\int v(t) S(t) dt \leq v_{\text{total}}$.
+**Problem**: Choose vaccination rate $v(t) \in [0, v_{\max}]$ to
+minimize $C(T)$, subject to total supply
+$\int v(t) S(t)\,dt \leq v_{\text{total}}$. Unlike lockdown, vaccination
+permanently removes susceptibles.
 
 ``` julia
 vax_max = 0.05; vax_total = 0.5
@@ -88,15 +110,21 @@ optimize!(m2)
 ``` julia
 p1 = plot(ts, value.(vI), label="I(t)", lw=2)
 p2 = plot(ts, value.(vv), label="v(t)", lw=2, color=:green, fill=0, alpha=0.3)
-xlabel!(p1, "Time"); title!(p1, "Vaccination"); xlabel!(p2, "Time"); title!(p2, "Policy")
+xlabel!(p1, "Time (days)"); title!(p1, "Vaccination: Optimal Trajectories")
+xlabel!(p2, "Time (days)"); title!(p2, "Bang-bang: vaccinate early, exhaust supply")
 plot(p1, p2, layout=(2,1), size=(700,400))
 ```
 
 ![](05_optimal_control_files/figure-commonmark/cell-8-output-1.svg)
 
+Vaccinate at maximum rate from the start — early vaccination is optimal
+because it permanently depletes the susceptible pool.
+
 ## Flattening the Curve — Capacity Constraint
 
-$\min \int v(t) dt$ subject to $I(t) \leq I_{\max}$.
+**Problem**: Minimize total intervention $\int v(t)\,dt$ subject to
+$I(t) \leq I_{\max}$ (hospital capacity). This reverses the objective:
+minimize effort while keeping infections manageable.
 
 ``` julia
 I_max = 0.1
@@ -118,12 +146,17 @@ optimize!(m3)
 p1 = plot(ts, value.(fI), label="I(t)", lw=2, color=:red)
 hline!(p1, [I_max], label="I_max", ls=:dash, color=:black)
 p2 = plot(ts, value.(fv), label="v(t)", lw=2, color=:purple, fill=0, alpha=0.3)
-xlabel!(p1, "Time"); title!(p1, "Flattening the Curve")
-xlabel!(p2, "Time"); title!(p2, "Intervention")
+xlabel!(p1, "Time (days)"); title!(p1, "Flattening the Curve")
+xlabel!(p2, "Time (days)"); title!(p2, "Intervention rides the capacity boundary")
 plot(p1, p2, layout=(2,1), size=(700,400))
 ```
 
 ![](05_optimal_control_files/figure-commonmark/cell-10-output-1.svg)
+
+Unlike the bang-bang policies above, the capacity-constrained solution
+rides a **singular arc**: the intervention maintains $R_e \approx 1$
+along the capacity boundary, using just enough effort to prevent
+overflow.
 
 ## Comparison
 
@@ -132,10 +165,12 @@ plot(ts, value.(mI), label="Lockdown", lw=2, color=:purple)
 plot!(ts, value.(vI), label="Vaccination", lw=2, color=:green)
 plot!(ts, value.(fI), label="Flatten", lw=2, color=:orange)
 hline!([I_max], label="I_max", ls=:dash, color=:black, alpha=0.5)
-xlabel!("Time"); ylabel!("Infected"); title!("Three Optimal Control Strategies")
+xlabel!("Time (days)"); ylabel!("Infected"); title!("Three Optimal Control Strategies")
 ```
 
 ![](05_optimal_control_files/figure-commonmark/cell-11-output-1.svg)
 
-These are the degenerate case of the game framework: one player, no
-strategic interaction, pure optimization.
+These single-planner problems are the degenerate case of the game
+framework: one player, no strategic interaction. The game schema
+represents the problem structure; the solver choice (JuMP for linear
+costs, FB sweep for quadratic) determines the solution method.

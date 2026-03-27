@@ -1,6 +1,31 @@
 # Game Nets: Schema-Based Game Construction
 Simon Frost
 
+## Introduction
+
+In the previous vignettes, games were built from functions. This works,
+but makes the game **opaque**: you cannot inspect its structure, query
+its components, or compose it programmatically.
+
+Following the pattern of
+[AlgebraicPetri.jl](https://github.com/AlgebraicJulia/AlgebraicPetri.jl),
+we represent games as **attributed C-sets** (ACSets) using
+[Catlab.jl](https://github.com/AlgebraicJulia/Catlab.jl). A `GameNet`
+extends a Petri net (epidemiological dynamics) with game-theoretic
+structure: players, decisions, control links, and costs. The game is
+**data, not code** — every component is a queryable database table, and
+all solvers are generated automatically from the schema.
+
+| Table    | Role                    | AlgebraicPetri analogue |
+|----------|-------------------------|-------------------------|
+| `S`      | States (compartments)   | Species                 |
+| `T`      | Transitions (reactions) | Transitions             |
+| `I`, `O` | Input/output arcs       | Input/output arcs       |
+| `P`      | Players                 | — (new)                 |
+| `D`      | Decisions (controls)    | — (new)                 |
+| `CL`     | Control links           | — (new)                 |
+| `K`      | Cost terms              | — (new)                 |
+
 ``` julia
 using Pkg; Pkg.activate(@__DIR__)
 if !isfile(joinpath(@__DIR__, "Manifest.toml"))
@@ -14,15 +39,15 @@ using AlgebraicGames
 using Plots
 ```
 
-## What is a Game Net?
-
-A `GameNet` is a Catlab ACSet — a labelled Petri net extended with
-players, decisions, control links, and costs. It is the **single
-specification** from which all solvers are generated.
-
-## Building from Scratch
+## Building an SIR Game from Scratch
 
 ### Step 1: Petri net (dynamics only)
+
+We start with the SIR model as a Petri net. **Infection**
+($S + I \to I + I$ at rate $\beta$) is catalytic: the infected
+individual triggers a susceptible-to-infected transition without being
+consumed. **Recovery** ($I \to R$ at rate $\gamma$) is spontaneous. No
+players, no decisions — just disease dynamics.
 
 ``` julia
 game = GameNet([:S, :I, :R],
@@ -36,7 +61,12 @@ show(stdout, MIME"text/plain"(), game)
       infection: S + I → I + I  [rate=0.5]
       recovery: I → R  [rate=0.25]
 
-### Step 2: Add a player with a decision and cost
+### Step 2: Add a player with a decision
+
+We add a representative **individual** who chooses distancing
+$u \in [0, 1]$. The control link with modifier `:complement` means the
+effective transmission becomes $\beta(1-u)SI$ — when $u = 0$ there is no
+distancing, when $u = 1$ the individual is completely isolated.
 
 ``` julia
 add_player!(game, :individual)
@@ -56,16 +86,17 @@ show(stdout, MIME"text/plain"(), game)
         Cost :infection_cost = 1.0·linear_state(I)
         Cost :distancing_cost = 2.0·quadratic_control(u)
 
-The transition now shows its control modifier:
+The printout now shows the control modifier:
 `infection: S + I → I + I [rate=0.5 × (1-u)]`.
 
 ### Step 3: Query the ACSet
+
+Because the game is a Catlab ACSet, every component is queryable.
 
 ``` julia
 println("Tables: S=$(ns(game)) T=$(nt(game)) P=$(np(game)) D=$(nd(game)) K=$(nk(game))")
 println("States:      ", snames(game))
 println("Players:     ", pnames(game))
-println("Decisions:   ", dnames(game))
 println("Infection inputs:   ", [sname(game, s) for s in tinputs(game, 1)])
 println("Infection controls: ", [dname(game, subpart(game, cl, :cld)) for cl in tcontrols(game, 1)])
 ```
@@ -73,11 +104,15 @@ println("Infection controls: ", [dname(game, subpart(game, cl, :cld)) for cl in 
     Tables: S=3 T=2 P=1 D=1 K=2
     States:      [:S, :I, :R]
     Players:     [:individual]
-    Decisions:   [:u]
     Infection inputs:   [:S, :I]
     Infection controls: [:u]
 
 ## Composition: Add a Leader → Stackelberg
+
+We add a government **regulator** with lockdown $\lambda \in [0, 0.5]$.
+The effective rate becomes $\beta(1-u)(1-\lambda)SI$. The regulator
+minimizes hospital overload ($\frac{c_{\text{inf}}}{2} I^2$) plus
+economic damage ($\frac{c_\lambda}{2} \lambda^2$).
 
 ``` julia
 add_player!(game, :regulator)
@@ -101,17 +136,16 @@ show(stdout, MIME"text/plain"(), game)
         Cost :reg_infection = 5.0·quadratic_state(I)
         Cost :lockdown_cost = 0.5·quadratic_control(λ)
 
-The infection transition now has **two** modifiers:
-`rate=0.5 × (1-u) × (1-λ)`.
+The infection transition now has **two** modifiers: `(1-u) × (1-λ)`.
 
 ## Code Generation
 
-### Vectorfield (forward dynamics)
+The framework reads the schema to generate executable functions — no
+hand-written ODEs.
 
 ``` julia
 vf = acset_vectorfield(game)
 m = [0.99, 0.01, 0.0]
-
 println("No controls:        dm = ", round.(vf(m, [0.0, 0.0], 0), digits=6))
 println("Distancing u=0.3:   dm = ", round.(vf(m, [0.3, 0.0], 0), digits=6))
 println("+ lockdown λ=0.2:   dm = ", round.(vf(m, [0.3, 0.2], 0), digits=6))
@@ -120,8 +154,6 @@ println("+ lockdown λ=0.2:   dm = ", round.(vf(m, [0.3, 0.2], 0), digits=6))
     No controls:        dm = [-0.00495, 0.00245, 0.0025]
     Distancing u=0.3:   dm = [-0.003465, 0.000965, 0.0025]
     + lockdown λ=0.2:   dm = [-0.002772, 0.000272, 0.0025]
-
-### Running cost
 
 ``` julia
 cost_ind = acset_running_cost(game, :individual)
@@ -147,15 +179,7 @@ println("Stackelberg: $(np(stack)) players, $(nd(stack)) decisions, $(nk(stack))
 
 ## Summary
 
-| Component             | ACSet Table       | Purpose                          |
-|-----------------------|-------------------|----------------------------------|
-| States `S`            | Compartments      | SIR population dynamics          |
-| Transitions `T`       | Reactions         | Mass-action rate processes       |
-| Input/Output `I`, `O` | Stoichiometry     | What’s consumed/produced         |
-| Players `P`           | Decision makers   | Who optimizes                    |
-| Decisions `D`         | Control variables | What they choose                 |
-| Control links `CL`    | Modifiers         | How decisions affect transitions |
-| Costs `K`             | Objectives        | What they minimize               |
-
-The schema is the **only specification**. Everything else — dynamics,
-costates, FOCs, JuMP models — is generated from it.
+The schema is the **only specification**. From it, the framework
+generates forward dynamics, backward costates, first-order conditions,
+running costs, and MFG solvers. The transition from Nash to Stackelberg
+is `add_player!` + `add_decision!` + `add_control_link!` + `add_cost!`.

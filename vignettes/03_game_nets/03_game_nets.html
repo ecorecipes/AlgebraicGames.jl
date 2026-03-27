@@ -74,6 +74,35 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="03_game_nets_files/libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
 <link href="03_game_nets_files/libs/bootstrap/bootstrap-e5aac6255e56e914aa88ebe61abbe2ca.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
 
 </head>
 
@@ -85,23 +114,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <h2 id="toc-title">Table of contents</h2>
    
   <ul>
-  <li><a href="#what-is-a-game-net" id="toc-what-is-a-game-net" class="nav-link active" data-scroll-target="#what-is-a-game-net">What is a Game Net?</a></li>
-  <li><a href="#building-from-scratch" id="toc-building-from-scratch" class="nav-link" data-scroll-target="#building-from-scratch">Building from Scratch</a>
+  <li><a href="#introduction" id="toc-introduction" class="nav-link active" data-scroll-target="#introduction">Introduction</a></li>
+  <li><a href="#building-an-sir-game-from-scratch" id="toc-building-an-sir-game-from-scratch" class="nav-link" data-scroll-target="#building-an-sir-game-from-scratch">Building an SIR Game from Scratch</a>
   <ul class="collapse">
   <li><a href="#step-1-petri-net-dynamics-only" id="toc-step-1-petri-net-dynamics-only" class="nav-link" data-scroll-target="#step-1-petri-net-dynamics-only">Step 1: Petri net (dynamics only)</a></li>
-  <li><a href="#step-2-add-a-player-with-a-decision-and-cost" id="toc-step-2-add-a-player-with-a-decision-and-cost" class="nav-link" data-scroll-target="#step-2-add-a-player-with-a-decision-and-cost">Step 2: Add a player with a decision and cost</a></li>
+  <li><a href="#step-2-add-a-player-with-a-decision" id="toc-step-2-add-a-player-with-a-decision" class="nav-link" data-scroll-target="#step-2-add-a-player-with-a-decision">Step 2: Add a player with a decision</a></li>
   <li><a href="#step-3-query-the-acset" id="toc-step-3-query-the-acset" class="nav-link" data-scroll-target="#step-3-query-the-acset">Step 3: Query the ACSet</a></li>
   </ul></li>
   <li><a href="#composition-add-a-leader-stackelberg" id="toc-composition-add-a-leader-stackelberg" class="nav-link" data-scroll-target="#composition-add-a-leader-stackelberg">Composition: Add a Leader → Stackelberg</a></li>
-  <li><a href="#code-generation" id="toc-code-generation" class="nav-link" data-scroll-target="#code-generation">Code Generation</a>
-  <ul class="collapse">
-  <li><a href="#vectorfield-forward-dynamics" id="toc-vectorfield-forward-dynamics" class="nav-link" data-scroll-target="#vectorfield-forward-dynamics">Vectorfield (forward dynamics)</a></li>
-  <li><a href="#running-cost" id="toc-running-cost" class="nav-link" data-scroll-target="#running-cost">Running cost</a></li>
-  </ul></li>
+  <li><a href="#code-generation" id="toc-code-generation" class="nav-link" data-scroll-target="#code-generation">Code Generation</a></li>
   <li><a href="#convenience-constructors" id="toc-convenience-constructors" class="nav-link" data-scroll-target="#convenience-constructors">Convenience Constructors</a></li>
   <li><a href="#summary" id="toc-summary" class="nav-link" data-scroll-target="#summary">Summary</a></li>
   </ul>
-<div class="quarto-alternate-formats"><h2>Other Formats</h2><ul><li><a href="03_game_nets.md"><i class="bi bi-file-code"></i>Github (GFM)</a></li></ul></div></nav>
+<div class="quarto-alternate-formats"><h2>Other Formats</h2><ul><li><a href="03_game_nets.md"><i class="bi bi-file-code"></i>Github (GFM)</a></li><li><a href="03_game_nets.pdf"><i class="bi bi-file-pdf"></i>PDF</a></li></ul></div></nav>
 </div>
 <main class="content" id="quarto-document-content">
 
@@ -130,6 +155,56 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </header>
 
 
+<section id="introduction" class="level2">
+<h2 class="anchored" data-anchor-id="introduction">Introduction</h2>
+<p>In the previous vignettes, games were built from functions. This works, but makes the game <strong>opaque</strong>: you cannot inspect its structure, query its components, or compose it programmatically.</p>
+<p>Following the pattern of <a href="https://github.com/AlgebraicJulia/AlgebraicPetri.jl">AlgebraicPetri.jl</a>, we represent games as <strong>attributed C-sets</strong> (ACSets) using <a href="https://github.com/AlgebraicJulia/Catlab.jl">Catlab.jl</a>. A <code>GameNet</code> extends a Petri net (epidemiological dynamics) with game-theoretic structure: players, decisions, control links, and costs. The game is <strong>data, not code</strong> — every component is a queryable database table, and all solvers are generated automatically from the schema.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Table</th>
+<th>Role</th>
+<th>AlgebraicPetri analogue</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>S</code></td>
+<td>States (compartments)</td>
+<td>Species</td>
+</tr>
+<tr class="even">
+<td><code>T</code></td>
+<td>Transitions (reactions)</td>
+<td>Transitions</td>
+</tr>
+<tr class="odd">
+<td><code>I</code>, <code>O</code></td>
+<td>Input/output arcs</td>
+<td>Input/output arcs</td>
+</tr>
+<tr class="even">
+<td><code>P</code></td>
+<td>Players</td>
+<td>— (new)</td>
+</tr>
+<tr class="odd">
+<td><code>D</code></td>
+<td>Decisions (controls)</td>
+<td>— (new)</td>
+</tr>
+<tr class="even">
+<td><code>CL</code></td>
+<td>Control links</td>
+<td>— (new)</td>
+</tr>
+<tr class="odd">
+<td><code>K</code></td>
+<td>Cost terms</td>
+<td>— (new)</td>
+</tr>
+</tbody>
+</table>
 <div id="2" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">Pkg;</span> Pkg.activate(@__DIR__)</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> !<span class="fu">isfile</span>(<span class="fu">joinpath</span>(<span class="pp">@__DIR__</span>, <span class="st">"Manifest.toml"</span>))</span>
@@ -141,14 +216,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">AlgebraicGames</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">Plots</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<section id="what-is-a-game-net" class="level2">
-<h2 class="anchored" data-anchor-id="what-is-a-game-net">What is a Game Net?</h2>
-<p>A <code>GameNet</code> is a Catlab ACSet — a labelled Petri net extended with players, decisions, control links, and costs. It is the <strong>single specification</strong> from which all solvers are generated.</p>
 </section>
-<section id="building-from-scratch" class="level2">
-<h2 class="anchored" data-anchor-id="building-from-scratch">Building from Scratch</h2>
+<section id="building-an-sir-game-from-scratch" class="level2">
+<h2 class="anchored" data-anchor-id="building-an-sir-game-from-scratch">Building an SIR Game from Scratch</h2>
 <section id="step-1-petri-net-dynamics-only" class="level3">
 <h3 class="anchored" data-anchor-id="step-1-petri-net-dynamics-only">Step 1: Petri net (dynamics only)</h3>
+<p>We start with the SIR model as a Petri net. <strong>Infection</strong> (<span class="math inline">\(S + I \to I + I\)</span> at rate <span class="math inline">\(\beta\)</span>) is catalytic: the infected individual triggers a susceptible-to-infected transition without being consumed. <strong>Recovery</strong> (<span class="math inline">\(I \to R\)</span> at rate <span class="math inline">\(\gamma\)</span>) is spontaneous. No players, no decisions — just disease dynamics.</p>
 <div id="6" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>game <span class="op">=</span> <span class="fu">GameNet</span>([<span class="op">:</span>S, <span class="op">:</span>I, <span class="op">:</span>R],</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    (<span class="op">:</span>infection, <span class="fl">0.5</span>) <span class="op">=&gt;</span> ((<span class="op">:</span>S, <span class="op">:</span>I) <span class="op">=&gt;</span> (<span class="op">:</span>I, <span class="op">:</span>I)),</span>
@@ -162,8 +235,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 </section>
-<section id="step-2-add-a-player-with-a-decision-and-cost" class="level3">
-<h3 class="anchored" data-anchor-id="step-2-add-a-player-with-a-decision-and-cost">Step 2: Add a player with a decision and cost</h3>
+<section id="step-2-add-a-player-with-a-decision" class="level3">
+<h3 class="anchored" data-anchor-id="step-2-add-a-player-with-a-decision">Step 2: Add a player with a decision</h3>
+<p>We add a representative <strong>individual</strong> who chooses distancing <span class="math inline">\(u \in [0, 1]\)</span>. The control link with modifier <code>:complement</code> means the effective transmission becomes <span class="math inline">\(\beta(1-u)SI\)</span> — when <span class="math inline">\(u = 0\)</span> there is no distancing, when <span class="math inline">\(u = 1\)</span> the individual is completely isolated.</p>
 <div id="8" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">add_player!</span>(game, <span class="op">:</span>individual)</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="fu">add_decision!</span>(game, <span class="op">:</span>u, <span class="op">:</span>individual; lb<span class="op">=</span><span class="fl">0.0</span>, ub<span class="op">=</span><span class="fl">1.0</span>)</span>
@@ -182,22 +256,21 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     Cost :distancing_cost = 2.0·quadratic_control(u)</code></pre>
 </div>
 </div>
-<p>The transition now shows its control modifier: <code>infection: S + I → I + I [rate=0.5 × (1-u)]</code>.</p>
+<p>The printout now shows the control modifier: <code>infection: S + I → I + I [rate=0.5 × (1-u)]</code>.</p>
 </section>
 <section id="step-3-query-the-acset" class="level3">
 <h3 class="anchored" data-anchor-id="step-3-query-the-acset">Step 3: Query the ACSet</h3>
+<p>Because the game is a Catlab ACSet, every component is queryable.</p>
 <div id="10" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Tables: S=</span><span class="sc">$</span>(<span class="fu">ns</span>(game))<span class="st"> T=</span><span class="sc">$</span>(<span class="fu">nt</span>(game))<span class="st"> P=</span><span class="sc">$</span>(<span class="fu">np</span>(game))<span class="st"> D=</span><span class="sc">$</span>(<span class="fu">nd</span>(game))<span class="st"> K=</span><span class="sc">$</span>(<span class="fu">nk</span>(game))<span class="st">"</span>)</span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"States:      "</span>, <span class="fu">snames</span>(game))</span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Players:     "</span>, <span class="fu">pnames</span>(game))</span>
-<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Decisions:   "</span>, <span class="fu">dnames</span>(game))</span>
-<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Infection inputs:   "</span>, [<span class="fu">sname</span>(game, s) for s <span class="kw">in</span> <span class="fu">tinputs</span>(game, <span class="fl">1</span>)])</span>
-<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Infection controls: "</span>, [<span class="fu">dname</span>(game, <span class="fu">subpart</span>(game, cl, <span class="op">:</span>cld)) for cl <span class="kw">in</span> <span class="fu">tcontrols</span>(game, <span class="fl">1</span>)])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Infection inputs:   "</span>, [<span class="fu">sname</span>(game, s) for s <span class="kw">in</span> <span class="fu">tinputs</span>(game, <span class="fl">1</span>)])</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Infection controls: "</span>, [<span class="fu">dname</span>(game, <span class="fu">subpart</span>(game, cl, <span class="op">:</span>cld)) for cl <span class="kw">in</span> <span class="fu">tcontrols</span>(game, <span class="fl">1</span>)])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>Tables: S=3 T=2 P=1 D=1 K=2
 States:      [:S, :I, :R]
 Players:     [:individual]
-Decisions:   [:u]
 Infection inputs:   [:S, :I]
 Infection controls: [:u]</code></pre>
 </div>
@@ -206,6 +279,7 @@ Infection controls: [:u]</code></pre>
 </section>
 <section id="composition-add-a-leader-stackelberg" class="level2">
 <h2 class="anchored" data-anchor-id="composition-add-a-leader-stackelberg">Composition: Add a Leader → Stackelberg</h2>
+<p>We add a government <strong>regulator</strong> with lockdown <span class="math inline">\(\lambda \in [0, 0.5]\)</span>. The effective rate becomes <span class="math inline">\(\beta(1-u)(1-\lambda)SI\)</span>. The regulator minimizes hospital overload (<span class="math inline">\(\frac{c_{\text{inf}}}{2} I^2\)</span>) plus economic damage (<span class="math inline">\(\frac{c_\lambda}{2} \lambda^2\)</span>).</p>
 <div id="12" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="fu">add_player!</span>(game, <span class="op">:</span>regulator)</span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="fu">add_decision!</span>(game, <span class="op">:</span>λ, <span class="op">:</span>regulator; lb<span class="op">=</span><span class="fl">0.0</span>, ub<span class="op">=</span><span class="fl">0.5</span>)</span>
@@ -228,28 +302,23 @@ Infection controls: [:u]</code></pre>
     Cost :lockdown_cost = 0.5·quadratic_control(λ)</code></pre>
 </div>
 </div>
-<p>The infection transition now has <strong>two</strong> modifiers: <code>rate=0.5 × (1-u) × (1-λ)</code>.</p>
+<p>The infection transition now has <strong>two</strong> modifiers: <code>(1-u) × (1-λ)</code>.</p>
 </section>
 <section id="code-generation" class="level2">
 <h2 class="anchored" data-anchor-id="code-generation">Code Generation</h2>
-<section id="vectorfield-forward-dynamics" class="level3">
-<h3 class="anchored" data-anchor-id="vectorfield-forward-dynamics">Vectorfield (forward dynamics)</h3>
+<p>The framework reads the schema to generate executable functions — no hand-written ODEs.</p>
 <div id="14" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>vf <span class="op">=</span> <span class="fu">acset_vectorfield</span>(game)</span>
 <span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>m <span class="op">=</span> [<span class="fl">0.99</span>, <span class="fl">0.01</span>, <span class="fl">0.0</span>]</span>
-<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"No controls:        dm = "</span>, <span class="fu">round</span>.(<span class="fu">vf</span>(m, [<span class="fl">0.0</span>, <span class="fl">0.0</span>], <span class="fl">0</span>), digits<span class="op">=</span><span class="fl">6</span>))</span>
-<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Distancing u=0.3:   dm = "</span>, <span class="fu">round</span>.(<span class="fu">vf</span>(m, [<span class="fl">0.3</span>, <span class="fl">0.0</span>], <span class="fl">0</span>), digits<span class="op">=</span><span class="fl">6</span>))</span>
-<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"+ lockdown λ=0.2:   dm = "</span>, <span class="fu">round</span>.(<span class="fu">vf</span>(m, [<span class="fl">0.3</span>, <span class="fl">0.2</span>], <span class="fl">0</span>), digits<span class="op">=</span><span class="fl">6</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"No controls:        dm = "</span>, <span class="fu">round</span>.(<span class="fu">vf</span>(m, [<span class="fl">0.0</span>, <span class="fl">0.0</span>], <span class="fl">0</span>), digits<span class="op">=</span><span class="fl">6</span>))</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Distancing u=0.3:   dm = "</span>, <span class="fu">round</span>.(<span class="fu">vf</span>(m, [<span class="fl">0.3</span>, <span class="fl">0.0</span>], <span class="fl">0</span>), digits<span class="op">=</span><span class="fl">6</span>))</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"+ lockdown λ=0.2:   dm = "</span>, <span class="fu">round</span>.(<span class="fu">vf</span>(m, [<span class="fl">0.3</span>, <span class="fl">0.2</span>], <span class="fl">0</span>), digits<span class="op">=</span><span class="fl">6</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>No controls:        dm = [-0.00495, 0.00245, 0.0025]
 Distancing u=0.3:   dm = [-0.003465, 0.000965, 0.0025]
 + lockdown λ=0.2:   dm = [-0.002772, 0.000272, 0.0025]</code></pre>
 </div>
 </div>
-</section>
-<section id="running-cost" class="level3">
-<h3 class="anchored" data-anchor-id="running-cost">Running cost</h3>
 <div id="16" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>cost_ind <span class="op">=</span> <span class="fu">acset_running_cost</span>(game, <span class="op">:</span>individual)</span>
 <span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>cost_reg <span class="op">=</span> <span class="fu">acset_running_cost</span>(game, <span class="op">:</span>regulator)</span>
@@ -260,7 +329,6 @@ Distancing u=0.3:   dm = [-0.003465, 0.000965, 0.0025]
 Regulator cost(I=0.1, λ=0.2):  0.035</code></pre>
 </div>
 </div>
-</section>
 </section>
 <section id="convenience-constructors" class="level2">
 <h2 class="anchored" data-anchor-id="convenience-constructors">Convenience Constructors</h2>
@@ -277,53 +345,7 @@ Stackelberg: 2 players, 2 decisions, 4 costs</code></pre>
 </section>
 <section id="summary" class="level2">
 <h2 class="anchored" data-anchor-id="summary">Summary</h2>
-<table class="caption-top table">
-<thead>
-<tr class="header">
-<th>Component</th>
-<th>ACSet Table</th>
-<th>Purpose</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td>States <code>S</code></td>
-<td>Compartments</td>
-<td>SIR population dynamics</td>
-</tr>
-<tr class="even">
-<td>Transitions <code>T</code></td>
-<td>Reactions</td>
-<td>Mass-action rate processes</td>
-</tr>
-<tr class="odd">
-<td>Input/Output <code>I</code>, <code>O</code></td>
-<td>Stoichiometry</td>
-<td>What’s consumed/produced</td>
-</tr>
-<tr class="even">
-<td>Players <code>P</code></td>
-<td>Decision makers</td>
-<td>Who optimizes</td>
-</tr>
-<tr class="odd">
-<td>Decisions <code>D</code></td>
-<td>Control variables</td>
-<td>What they choose</td>
-</tr>
-<tr class="even">
-<td>Control links <code>CL</code></td>
-<td>Modifiers</td>
-<td>How decisions affect transitions</td>
-</tr>
-<tr class="odd">
-<td>Costs <code>K</code></td>
-<td>Objectives</td>
-<td>What they minimize</td>
-</tr>
-</tbody>
-</table>
-<p>The schema is the <strong>only specification</strong>. Everything else — dynamics, costates, FOCs, JuMP models — is generated from it.</p>
+<p>The schema is the <strong>only specification</strong>. From it, the framework generates forward dynamics, backward costates, first-order conditions, running costs, and MFG solvers. The transition from Nash to Stackelberg is <code>add_player!</code> + <code>add_decision!</code> + <code>add_control_link!</code> + <code>add_cost!</code>.</p>
 </section>
 
 </main>

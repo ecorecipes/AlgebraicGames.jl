@@ -7,7 +7,16 @@ format:
         code-overflow: wrap
         toc: true
     gfm: default
+    pdf:
+        mainfont: "Arial"
+        monofont: "Courier New"
 ---
+
+## Introduction
+
+Before tackling epidemic models, we ground the framework in classic game theory. The **Prisoner's Dilemma** illustrates the tension between individual rationality and social welfare — the same tension that drives the Price of Anarchy in epidemic games. The **Coordination Game** shows that multiple equilibria can coexist. The **Trust Game** demonstrates backward induction in sequential settings, the foundation for Stackelberg leadership.
+
+We also show how complex games are **built from primitives**: `decision` nodes (where a player chooses), `counit` (where payoffs are computed), and composition operators (sequential for leader-follower, parallel for simultaneous moves).
 
 ```{julia}
 #| output: false
@@ -23,86 +32,78 @@ Pkg.instantiate()
 using AlgebraicGames
 ```
 
-## Built-in Examples
+## Prisoner's Dilemma
 
-### Prisoner's Dilemma
+Two suspects are interrogated separately. Each can **cooperate** (stay silent) or **defect** (betray). Mutual cooperation yields (3, 3), but each has a dominant strategy to defect — regardless of the other's choice. The unique Nash equilibrium (D, D) with payoff (1, 1) is Pareto-dominated by (C, C).
+
+This same tension drives the Price of Anarchy in epidemic games: individuals under-invest in distancing because they don't internalize the benefit to others.
 
 ```{julia}
 pd = prisoners_dilemma()
-strat_dd = Dict("player1" => _ -> :D, "player2" => _ -> :D)
-strat_cc = Dict("player1" => _ -> :C, "player2" => _ -> :C)
-
-println("(D,D):")
-print_diagnostics(check_equilibrium(pd, strat_dd; state=(nothing, nothing)))
-println("\n(C,C):")
-print_diagnostics(check_equilibrium(pd, strat_cc; state=(nothing, nothing)))
+println("(D,D) — the Nash equilibrium:")
+print_diagnostics(check_equilibrium(pd, Dict("player1"=>_->:D, "player2"=>_->:D); state=(nothing, nothing)))
+println("\n(C,C) — socially optimal but NOT stable:")
+print_diagnostics(check_equilibrium(pd, Dict("player1"=>_->:C, "player2"=>_->:C); state=(nothing, nothing)))
 ```
 
-### Coordination Game
+## Coordination Game
+
+Two friends must independently choose where to meet. They prefer being together (payoff 2 at A, 1 at B) over apart (0). Unlike the PD, there are **two** pure Nash equilibria — the challenge is coordinating on one.
 
 ```{julia}
 cg = coordination_game()
 for (a1, a2) in [(:A,:A), (:A,:B), (:B,:A), (:B,:B)]
-    strat = Dict("player1" => _ -> a1, "player2" => _ -> a2)
-    ne = is_nash_equilibrium(cg, strat; state=(nothing, nothing))
+    ne = is_nash_equilibrium(cg, Dict("player1"=>_->a1, "player2"=>_->a2); state=(nothing, nothing))
     println("($a1, $a2): Nash = $ne")
 end
 ```
 
-### Trust Game
+## Trust Game
+
+An **investor** sends amount $x$ from endowment 10; the amount triples; a **trustee** returns $y \leq 3x$. By backward induction, the trustee keeps everything ($y^* = 0$), so the investor sends nothing ($x^* = 0$). This sequential structure is the foundation for Stackelberg games.
 
 ```{julia}
 tg = trust_game(endowment=10.0, multiplier=3.0, granularity=2.0)
-strat_spe = Dict("investor" => _ -> 0.0, "trustee" => _ -> 0.0)
-println("SPE (0, 0):")
-print_diagnostics(check_equilibrium(tg, strat_spe; state=nothing))
+println("SPE (0, 0) — trust breakdown:")
+print_diagnostics(check_equilibrium(tg, Dict("investor"=>_->0.0, "trustee"=>_->0.0); state=nothing))
 ```
 
 ## Building Games from Primitives
 
-Games are built compositionally from `decision` nodes via `compose_parallel` (simultaneous) and `compose_sequential` (sequential), closed by `counit` (payoff).
-
 ### Public Goods Game (simultaneous)
+
+Two players contribute to a public good (multiplier 1.5, shared equally). Free-riding (0, 0) is the Nash equilibrium — another instance of the PD structure.
 
 ```{julia}
 alice = decision("Alice", [0, 1, 2, 3])
 bob = decision("Bob", [0, 1, 2, 3])
-
 payoffs(a, b) = (1.5(a+b)/2 - a, 1.5(a+b)/2 - b)
+game = compose_sequential(compose_parallel(alice, bob), counit(actions -> payoffs(actions...)))
 
-game = compose_sequential(
-    compose_parallel(alice, bob),
-    counit(actions -> payoffs(actions...))
-)
-
-strat_00 = Dict("Alice" => _ -> 0, "Bob" => _ -> 0)
-println("Public Goods (0,0) — free-riding equilibrium:")
-print_diagnostics(check_equilibrium(game, strat_00; state=(nothing, nothing)))
+println("Public Goods (0,0) — free-riding:")
+print_diagnostics(check_equilibrium(game, Dict("Alice"=>_->0, "Bob"=>_->0); state=(nothing, nothing)))
 ```
 
 ### Ultimatum Game (sequential)
+
+Player 1 proposes a split of 5; player 2 accepts or rejects. The SPE: propose 0, accept.
 
 ```{julia}
 ug = sequential_game(
     players=["proposer", "responder"],
     action_spaces=[[0, 1, 2, 3, 4, 5], _ -> [:accept, :reject]],
-    payoffs=(p, r) -> r == :accept ? (5.0-p, Float64(p)) : (0.0, 0.0)
-)
-
-strat_spe = Dict("proposer" => _ -> 0, "responder" => _ -> :accept)
-println("Ultimatum SPE (0, accept):")
-print_diagnostics(check_equilibrium(ug, strat_spe; state=nothing))
+    payoffs=(p, r) -> r == :accept ? (5.0-p, Float64(p)) : (0.0, 0.0))
+println("Ultimatum SPE:")
+print_diagnostics(check_equilibrium(ug, Dict("proposer"=>_->0, "responder"=>_->:accept); state=nothing))
 ```
 
-### Battle of the Sexes (via `simultaneous_game`)
+### Battle of the Sexes
+
+Alice prefers opera, Bob prefers football, but both prefer togetherness. Two Nash equilibria.
 
 ```{julia}
-bos = simultaneous_game(
-    ["Alice", "Bob"],
-    [[:Opera, :Football], [:Opera, :Football]],
-    (a, b) -> a == b == :Opera ? (3.0, 2.0) :
-              a == b == :Football ? (2.0, 3.0) : (0.0, 0.0)
-)
+bos = simultaneous_game(["Alice", "Bob"], [[:Opera, :Football], [:Opera, :Football]],
+    (a, b) -> a == b == :Opera ? (3.0, 2.0) : a == b == :Football ? (2.0, 3.0) : (0.0, 0.0))
 for (a, b) in [(:Opera,:Opera), (:Football,:Football), (:Opera,:Football)]
     ne = is_nash_equilibrium(bos, Dict("Alice"=>_->a, "Bob"=>_->b); state=(nothing, nothing))
     println("($a, $b): Nash = $ne")
@@ -111,8 +112,11 @@ end
 
 ## Summary
 
-| Composition | Operator | Information | Models |
-|-------------|----------|-------------|--------|
-| Parallel | `compose_parallel` | Independent | PD, coordination, public goods |
-| Sequential | `compose_sequential` | Player 2 sees Player 1 | Trust, ultimatum, Stackelberg |
-| Counit | `counit(f)` | Terminal | Converts actions → payoffs |
+| Game | Type | Equilibria | Epidemic analogue |
+|------|------|------------|-------------------|
+| Prisoner's Dilemma | Simultaneous | (D,D) — dominant | Nash MFG under-distancing |
+| Coordination | Simultaneous | (A,A) and (B,B) | Multiple stable distancing levels |
+| Trust Game | Sequential | (0,0) — backward induction | Stackelberg policy design |
+| Public Goods | Simultaneous | (0,0) — free-riding | Vaccination free-riding |
+
+The composition operators connect discrete games to continuous epidemic games: parallel composition models simultaneous distancing, sequential composition models Stackelberg regulation.

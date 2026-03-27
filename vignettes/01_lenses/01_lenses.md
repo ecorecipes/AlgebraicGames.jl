@@ -3,26 +3,31 @@ Simon Frost
 
 ## Introduction
 
-A **lens** is a bidirectional transformation — the fundamental building
-block of compositional game theory. It captures the forward-backward
-structure shared by game theory (observations forward, utilities
-backward), optimal control (states forward, costates backward), and
-automatic differentiation (primals forward, adjoints backward).
+In many mathematical problems, information flows in two directions. In
+**game theory**, players observe the state of the world (forward) and
+receive utility signals about the consequences of their actions
+(backward). In **optimal control**, the population state evolves forward
+in time while the adjoint/costate variables propagate cost information
+backward. In **automatic differentiation**, primals flow forward while
+adjoints flow backward.
 
-A `Lens` packages `run(x) -> (y, backward)` where `backward(r) -> s`:
+A **lens** captures this bidirectional structure as a single object. It
+packages a forward computation `x → y` with a backward computation
+`r → s`, where the backward pass may depend on information from the
+forward pass (the “residual”). Lenses compose sequentially (modeling
+time-stepping or leader-follower structure) and in parallel (modeling
+simultaneous actions or multi-group dynamics).
 
-- **Forward**: `x → y` (covariant flow)
-- **Backward**: `r → s` (contravariant flow, may depend on `x` via
-  closure)
+This vignette introduces the lens as the fundamental building block of
+the AlgebraicGames framework. Everything else — open games, mean field
+games, Stackelberg equilibria — is built on top of lenses.
 
 ## Setup
 
 ``` julia
-using Pkg
-Pkg.activate(@__DIR__)
+using Pkg; Pkg.activate(@__DIR__)
 if !isfile(joinpath(@__DIR__, "Manifest.toml"))
-    Pkg.develop(path=joinpath(@__DIR__, "../.."));
-    Pkg.add("Catlab")
+    Pkg.develop(path=joinpath(@__DIR__, "../..")); Pkg.add("Catlab")
 end
 Pkg.instantiate()
 ```
@@ -33,8 +38,9 @@ using AlgebraicGames
 
 ## Identity Lens
 
-The simplest lens passes everything through unchanged — the identity
-morphism.
+The simplest lens passes everything through unchanged — it is the
+identity morphism in the lens category. No transformation forward, no
+transformation backward.
 
 ``` julia
 id = identity_lens()
@@ -48,8 +54,10 @@ println("Backward: 10 → $(back(10))")
 
 ## Pure Lens
 
-A `pure_lens(f, g)` applies independent functions forward and backward —
-no shared state.
+A `pure_lens(f, g)` applies independent functions in each direction. The
+backward function `g` does **not** depend on the forward input — there
+is no shared state between the two passes. This is the simplest
+non-trivial lens.
 
 ``` julia
 double_halve = pure_lens(x -> 2x, r -> r / 2)
@@ -63,12 +71,16 @@ println("Backward: 8 → $(back(8))  (halved)")
 
 ## Stateful Lens
 
-A `stateful_lens(get, set)` is the classic getter/setter pattern. The
-backward function depends on the forward input — the “residual” captured
-in the closure.
+A `stateful_lens(get, set)` is the classic getter/setter pattern from
+functional programming. Crucially, the backward function depends on the
+forward input `x` — this is the **residual**, captured in a closure.
+This is what makes lenses more powerful than pairs of independent
+functions.
+
+In optimal control, the residual is the forward trajectory that the
+backward (adjoint) pass needs to compute costates.
 
 ``` julia
-# get: extract the square, set: add the backward signal to the original input
 sq_lens = stateful_lens(x -> x^2, (x, r) -> x + r)
 y, back = sq_lens.run(3)
 println("Forward:  3 → $y  (squared)")
@@ -79,14 +91,16 @@ println("Backward: 1 → $(back(1))  (3 + 1 = 4, using residual x=3)")
     Backward: 1 → 4  (3 + 1 = 4, using residual x=3)
 
 The backward function “remembers” `x = 3` from the forward pass. This is
-exactly how adjoint methods work in optimal control — the forward
-trajectory is stored and reused during the backward sweep.
+exactly how adjoint methods work — the forward trajectory is stored and
+reused during the backward sweep.
 
 ## Sequential Composition
 
-Sequential composition chains two lenses: `l1` then `l2`. Forward
-composes covariantly, backward composes contravariantly (in reverse
-order).
+Sequential composition chains two lenses: `l1` then `l2`. The forward
+pass composes covariantly (`l2 ∘ l1`), while the backward pass composes
+**contravariantly** — in reverse order (`back1 ∘ back2`). This reversal
+is fundamental: it is why the backward sweep in optimal control goes
+from time $T$ back to time $0$.
 
 ``` julia
 l1 = pure_lens(x -> x + 1, r -> r * 2)   # forward: +1, backward: ×2
@@ -103,8 +117,9 @@ println("Backward: 10 →(-1)→ 9 →(×2)→ $(back(10))")
 
 ### Associativity
 
-Composition is associative — this is proved formally in
-`LensCategory.lean` (Result 5).
+Lens composition is associative — `(l1;l2);l3 = l1;(l2;l3)`. This is
+proved formally in `LensCategory.lean` (Result 5) and is what makes
+lenses the morphisms of a category.
 
 ``` julia
 l3 = pure_lens(x -> x - 2, r -> r + 5)
@@ -125,7 +140,9 @@ println("Associative: $(y1 == y2 && b1(0) == b2(0))")
 ## Parallel Composition
 
 Parallel composition runs two lenses side-by-side on tuples — the
-monoidal product `⊗`.
+monoidal product `⊗`. This models **simultaneous** independent
+computations: two players choosing actions at the same time, or two
+population groups evolving in parallel.
 
 ``` julia
 la = pure_lens(x -> x + 1, identity)
@@ -144,7 +161,9 @@ println("Backward: (10, 20) → $(back((10, 20)))")
 
 A `payoff_lens(f)` converts forward output into backward payoff — it
 “closes” a computation by bending the forward wire into the backward
-channel.
+channel. In game theory, this is the **counit**: it takes the players’
+actions and returns their payoffs, which then flow backward to inform
+future decisions.
 
 ``` julia
 pl = payoff_lens(x -> x * 10)
@@ -156,22 +175,19 @@ println("Backward: anything → $(back(:ignored))  (payoff = 5 × 10)")
     Forward:  5 → nothing  (nothing — terminal)
     Backward: anything → 50  (payoff = 5 × 10)
 
-This is the **counit** of the game framework: it takes actions and
-returns payoffs.
-
 ## Connection to the MFG Forward-Backward Sweep
 
 The lens structure directly encodes the forward-backward ODE sweep used
-in mean field games:
+in mean field games. Each Euler time step of the SIR model is a
+**stateful lens**: the forward pass advances the population state
+$(S, I, R)$, and the backward pass propagates the value function
+$(J_S, J_I, J_R)$ using the population state as a residual.
 
 ``` julia
-# A single Euler step as a stateful lens
-# Forward: m(t) → m(t+1)  (population dynamics)
-# Backward: J(t+1) → J(t)  (value function, using m(t) as residual)
 β, γ, Δt = 0.5, 0.25, 0.1
 euler_step = stateful_lens(
     m -> [m[1] - β*m[1]*m[2]*Δt, m[2] + (β*m[1]*m[2] - γ*m[2])*Δt, m[3] + γ*m[2]*Δt],
-    (m, J) -> J .+ [0.0, 1.0, 0.0] .* Δt   # simplified backward
+    (m, J) -> J .+ [0.0, 1.0, 0.0] .* Δt
 )
 
 m0 = [0.99, 0.01, 0.0]
@@ -187,8 +203,11 @@ println("Backward: J(1)=$J1 → J(0)=$(round.(J0, digits=4))")
              I₀=0.01 → I₁=0.0102
     Backward: J(1)=[0.0, 0.0, 0.0] → J(0)=[0.0, 0.1, 0.0]
 
-The key insight: **composing N Euler step lenses gives the full
-forward-backward sweep**. This is proved formally in
+The key insight: **composing $N$ Euler step lenses gives the full
+forward-backward sweep**. The forward sweep computes
+$m(0) \to m(1) \to \ldots \to m(T)$, and the backward sweep computes
+$J(T) \to J(T{-}1) \to \ldots \to J(0)$, with each backward step using
+the stored forward state as its residual. This is proved formally in
 `ForwardBackward.lean` (Results 27b–27d).
 
 ## Summary
