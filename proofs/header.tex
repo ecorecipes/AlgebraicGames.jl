@@ -1,0 +1,20 @@
+\usepackage{fontspec}
+\setmainfont{Arial Unicode MS}
+\setmonofont{Fira Code}[Scale=0.85]
+\usepackage{unicode-math}
+\setmathfont{STIX Two Math}
+
+% Fallbacks for symbols Arial Unicode MS may lack
+\usepackage{newunicodechar}
+\newunicodechar{✅}{\checkmark}
+\newunicodechar{✓}{\checkmark}
+\newunicodechar{✗}{\ensuremath{\times}}
+\newunicodechar{⟹}{\ensuremath{\Longrightarrow}}
+\newunicodechar{⟺}{\ensuremath{\Longleftrightarrow}}
+\newunicodechar{⥤}{\ensuremath{\rightarrowtail}}
+\newunicodechar{↔}{\ensuremath{\leftrightarrow}}
+\newunicodechar{∘}{\ensuremath{\circ}}
+\newunicodechar{⊗}{\ensuremath{\otimes}}
+\newunicodechar{₁}{\ensuremath{_1}}
+\newunicodechar{₂}{\ensuremath{_2}}
+\newunicodechar{₃}{\ensuremath{_3}}

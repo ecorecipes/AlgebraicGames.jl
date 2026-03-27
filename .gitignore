@@ -1,0 +1,10 @@
+Manifest.toml
+*.DS_Store
+vignettes/*/Manifest.toml
+vignettes/*/Project.toml
+vignettes/*/*_files/libs/
+vignettes_old/
+proofs/.lake/
+proofs/lake-packages/
+proofs/lake-manifest.json
+proofs/build/

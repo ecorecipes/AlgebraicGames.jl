@@ -1,0 +1,755 @@
+#=
+CategoricalGames: A general category-theoretic framework for games.
+
+# Categorical foundations
+
+A **game** is a morphism in a symmetric monoidal category whose objects are
+**arenas** (typed interfaces) and whose morphisms are **open games** (strategic
+interactions with boundary). The key structures:
+
+## 1. Arena (Object)
+
+An arena A = (A⁺, A⁻) pairs a forward type A⁺ (observations/states flowing
+right) with a backward type A⁻ (utilities/costates flowing left). This is
+an object in the category **Lens** (or more generally **Optic**).
+
+In the polynomial functor perspective: A = Σ_{a ∈ A⁺} y^{A⁻} — each
+position a has a set of responses A⁻.
+
+## 2. Open Game (Morphism)
+
+An open game G: (X, S) → (Y, R) consists of:
+- Σ_G: strategy set (one strategy per player/decision)
+- play: Σ → Lens(X,S,Y,R)  — given strategies, produce a bidirectional map
+- equil: Σ × Context → Bool — equilibrium predicate
+
+Composition:
+- Sequential (;): leader-follower / time stepping / Stackelberg
+- Parallel (⊗): simultaneous moves / multi-group / graphon
+- Trace (feedback): mean field coupling / fixed-point equilibrium
+
+## 3. Schema levels
+
+We define a hierarchy of ACSet schemas, each extending the previous:
+
+  SchArena ⊂ SchGameForm ⊂ SchOpenGameNet ⊂ SchDynamicGameNet ⊂ SchCostGameNet
+
+| Schema | What it adds | Models |
+|--------|-------------|--------|
+| SchArena | Typed ports (forward/backward) | Wire types for composition |
+| SchGameForm | Players, decisions, actions | Normal-form games |
+| SchOpenGameNet | Boundary ports for composition | Open games, wiring diagrams |
+| SchDynamicGameNet | States, transitions (Petri net) | MFG, dynamic games |
+| SchCostGameNet | Cost terms, control modifiers | Optimization, welfare |
+
+Each level is a schema extension (via Catlab's `<:` or manual inclusion),
+so a CostGameNet IS-A DynamicGameNet IS-A OpenGameNet IS-A GameForm.
+
+## 4. Connection to existing abstractions
+
+| This framework | Ghani-Hedges | AlgebraicPetri | AlgebraicGames.jl |
+|---------------|-------------|----------------|-------------------|
+| Arena | (X, S) object | Species set | Lens type params |
+| Game morphism | OpenGame | Petri net morphism | OpenGame struct |
+| Decision | dependentDecision | — | decision() |
+| Transition | — | Transition | Transition struct |
+| Control | — | — | Control struct |
+| Composition | >>>, &&& | oapply | compose_seq/par |
+| Equilibrium | best response | — | check_equilibrium |
+=#
+
+# ============================================================================
+# LEVEL 0: ARENA — the object type for game categories
+# ============================================================================
+
+"""
+    Arena
+
+An arena (also called an interface or polynomial position) pairs a forward
+type with a backward type. It is the object type in the game category.
+
+- `fwd`: labels/types flowing forward (observations, states, actions)
+- `bwd`: labels/types flowing backward (utilities, costates, payoffs)
+
+Arenas compose:
+- Sequentially: A;B connects A.fwd_out to B.fwd_in
+- In parallel: A⊗B pairs their ports
+"""
+struct Arena
+    fwd::Vector{Symbol}   # forward port labels
+    bwd::Vector{Symbol}   # backward port labels
+end
+
+Arena() = Arena(Symbol[], Symbol[])
+Arena(fwd::Symbol, bwd::Symbol) = Arena([fwd], [bwd])
+
+"""Tensor product of arenas: pair all ports."""
+function tensor(a1::Arena, a2::Arena)
+    Arena(vcat(a1.fwd, a2.fwd), vcat(a1.bwd, a2.bwd))
+end
+
+"""The unit arena (no ports)."""
+unit_arena() = Arena()
+
+Base.show(io::IO, a::Arena) = print(io,
+    "($(join(a.fwd, ","))  →  $(join(a.bwd, ",")))")
+
+# ============================================================================
+# LEVEL 1: GAME FORM — the minimal game structure
+# ============================================================================
+
+"""
+    GameForm
+
+The structural skeleton of a game: players, decision nodes, and
+the information/action structure connecting them. No dynamics, no costs —
+just WHO decides WHAT given WHICH information.
+
+This is the game-theoretic analogue of a Petri net schema: it captures
+structure without numerical content.
+
+# Components
+- `players`: named agents
+- `decisions`: named decision points, each owned by a player
+- `actions`: named actions available at each decision point
+- `observations`: information edges (which decision observes which output)
+- `outcomes`: named outcome nodes
+- `payoff_edges`: which outcomes affect which player's payoff
+"""
+struct GameForm
+    # Players
+    players::Vector{Symbol}
+
+    # Decision nodes: (name, player, domain_arena, codomain_arena)
+    decisions::Vector{@NamedTuple{name::Symbol, player::Symbol,
+                                   observes::Vector{Symbol},
+                                   actions::Vector{Symbol}}}
+
+    # Outcome/payoff structure: (name, depends_on, affects_player)
+    payoffs::Vector{@NamedTuple{name::Symbol, player::Symbol,
+                                 depends_on::Vector{Symbol}}}
+end
+
+GameForm() = GameForm(Symbol[],
+    @NamedTuple{name::Symbol, player::Symbol, observes::Vector{Symbol}, actions::Vector{Symbol}}[],
+    @NamedTuple{name::Symbol, player::Symbol, depends_on::Vector{Symbol}}[])
+
+function add_player!(gf::GameForm, name::Symbol)
+    push!(gf.players, name)
+    gf
+end
+
+function add_decision!(gf::GameForm, name::Symbol, player::Symbol;
+                       observes::Vector{Symbol}=Symbol[],
+                       actions::Vector{Symbol}=Symbol[])
+    push!(gf.decisions, (name=name, player=player, observes=observes, actions=actions))
+    gf
+end
+
+function add_payoff!(gf::GameForm, name::Symbol, player::Symbol;
+                     depends_on::Vector{Symbol}=Symbol[])
+    push!(gf.payoffs, (name=name, player=player, depends_on=depends_on))
+    gf
+end
+
+"""The arena (interface) of a game form: what types flow on its boundary."""
+function arena(gf::GameForm)
+    fwd = Symbol[]
+    bwd = Symbol[]
+    for d in gf.decisions
+        append!(fwd, d.observes)
+        append!(fwd, d.actions)
+    end
+    for p in gf.payoffs
+        push!(bwd, p.name)
+    end
+    Arena(unique(fwd), unique(bwd))
+end
+
+# Information structure queries
+"""Players in the game."""
+game_players(gf::GameForm) = gf.players
+"""Decisions belonging to a player."""
+player_decisions(gf::GameForm, p::Symbol) = filter(d -> d.player == p, gf.decisions)
+"""All actions available to a player."""
+player_actions(gf::GameForm, p::Symbol) =
+    vcat([d.actions for d in player_decisions(gf, p)]...)
+
+function Base.show(io::IO, gf::GameForm)
+    println(io, "GameForm with $(length(gf.players)) players, $(length(gf.decisions)) decisions")
+    for p in gf.players
+        decs = player_decisions(gf, p)
+        pays = filter(py -> py.player == p, gf.payoffs)
+        println(io, "  Player :$p")
+        for d in decs
+            obs = isempty(d.observes) ? "nothing" : join(d.observes, ", ")
+            acts = isempty(d.actions) ? "?" : join(d.actions, ", ")
+            println(io, "    Decision :$(d.name): observes ($obs), chooses from {$acts}")
+        end
+        for py in pays
+            deps = isempty(py.depends_on) ? "all" : join(py.depends_on, ", ")
+            println(io, "    Payoff :$(py.name): depends on ($deps)")
+        end
+    end
+end
+
+# ============================================================================
+# LEVEL 2: OPEN GAME NET — composable game with boundary
+# ============================================================================
+
+"""
+    OpenGameNet
+
+A game form with explicit boundary ports for composition. The boundary
+specifies which variables are exposed for wiring to other games.
+
+This is the game-theoretic analogue of an Open Petri Net: the game has
+an interior (players, decisions) and a boundary (shared variables).
+
+Composition via `compose_games` glues two OpenGameNets at shared boundary
+variables, analogous to `oapply` for Petri nets.
+
+# Boundary structure
+- `exposed_fwd`: forward variables visible to the outside (states, observations)
+- `exposed_bwd`: backward variables visible to the outside (payoff signals)
+"""
+struct OpenGameNet
+    form::GameForm
+    exposed_fwd::Vector{Symbol}   # forward boundary ports
+    exposed_bwd::Vector{Symbol}   # backward boundary ports
+end
+
+"""Expose all variables on the boundary (fully open game)."""
+OpenGameNet(gf::GameForm) = begin
+    a = arena(gf)
+    OpenGameNet(gf, a.fwd, a.bwd)
+end
+
+"""The boundary arena of an open game net."""
+boundary(ogn::OpenGameNet) = Arena(ogn.exposed_fwd, ogn.exposed_bwd)
+
+function Base.show(io::IO, ogn::OpenGameNet)
+    println(io, "OpenGameNet")
+    println(io, "  Boundary: $(boundary(ogn))")
+    print(io, "  Interior: ")
+    show(io, ogn.form)
+end
+
+# ============================================================================
+# LEVEL 3: DYNAMIC GAME NET — adds state dynamics (Petri net layer)
+# ============================================================================
+
+"""
+    DynamicTransition
+
+A state transition in the dynamic game, following the Petri net pattern.
+Mass-action kinetics: rate × ∏(inputs).
+"""
+struct DynamicTransition
+    name::Symbol
+    rate::Float64
+    inputs::Vector{Symbol}    # consumed states
+    outputs::Vector{Symbol}   # produced states
+end
+
+"""
+    ControlLink
+
+A link between a decision and a transition: the decision's action
+multiplicatively modifies the transition rate.
+
+The `modifier` field specifies HOW the control enters:
+- `:complement` → factor `(1 - u)` (default: distancing, lockdown)
+- `:direct` → factor `u` (vaccination rate, treatment intensity)
+- `:scaling` → factor `u` as a direct scaling
+"""
+struct ControlLink
+    decision::Symbol    # which decision node
+    transition::Symbol  # which transition it modifies
+    modifier::Symbol    # :complement, :direct, :scaling
+end
+
+"""
+    DynamicGameNet
+
+A game with state dynamics: extends GameForm with a Petri net layer
+(states, transitions) and control links (how decisions affect dynamics).
+
+This is the general version of `EpiGameNet` — it works for any
+compartmental model, not just SIR.
+
+# Components (inherited from GameForm)
+- players, decisions, payoffs
+
+# Components (new — dynamics layer)
+- `states`: named state variables (compartments)
+- `transitions`: Petri net transitions with rates
+- `control_links`: how decisions modify transitions
+- `initial`: initial conditions
+"""
+struct DynamicGameNet
+    # Game structure
+    form::GameForm
+
+    # Dynamic structure (Petri net)
+    states::Vector{Symbol}
+    transitions::Vector{DynamicTransition}
+    control_links::Vector{ControlLink}
+
+    # Initial conditions
+    initial::Dict{Symbol, Float64}
+end
+
+DynamicGameNet(states::Vector{Symbol}) = DynamicGameNet(
+    GameForm(), states, DynamicTransition[], ControlLink[], Dict{Symbol,Float64}())
+
+# --- Mutation API ---
+
+add_player!(dg::DynamicGameNet, name::Symbol) = (add_player!(dg.form, name); dg)
+
+function add_decision!(dg::DynamicGameNet, name::Symbol, player::Symbol;
+                       observes::Vector{Symbol}=Symbol[],
+                       actions::Vector{Symbol}=Symbol[])
+    add_decision!(dg.form, name, player; observes, actions)
+    dg
+end
+
+function add_transition!(dg::DynamicGameNet, name::Symbol, rate::Real,
+                         inputs::Vector{Symbol}, outputs::Vector{Symbol})
+    push!(dg.transitions, DynamicTransition(name, Float64(rate), inputs, outputs))
+    dg
+end
+
+function add_control_link!(dg::DynamicGameNet, decision::Symbol,
+                           transition::Symbol; modifier::Symbol=:complement)
+    push!(dg.control_links, ControlLink(decision, transition, modifier))
+    dg
+end
+
+function add_payoff!(dg::DynamicGameNet, name::Symbol, player::Symbol;
+                     depends_on::Vector{Symbol}=Symbol[])
+    add_payoff!(dg.form, name, player; depends_on)
+    dg
+end
+
+function set_initial!(dg::DynamicGameNet, state::Symbol, value::Real)
+    dg.initial[state] = Float64(value)
+    dg
+end
+
+# --- Queries ---
+
+nstates(dg::DynamicGameNet) = length(dg.states)
+state_index(dg::DynamicGameNet, s::Symbol) = findfirst(==(s), dg.states)
+game_players(dg::DynamicGameNet) = game_players(dg.form)
+
+"""Controls modifying a given transition."""
+function transition_controls(dg::DynamicGameNet, t::Symbol)
+    filter(cl -> cl.transition == t, dg.control_links)
+end
+
+"""Transitions whose inputs include a given state."""
+function outgoing_transitions(dg::DynamicGameNet, s::Symbol)
+    filter(tr -> s ∈ tr.inputs, dg.transitions)
+end
+
+"""Decisions belonging to a player."""
+function player_decisions(dg::DynamicGameNet, p::Symbol)
+    player_decisions(dg.form, p)
+end
+
+"""All decision names."""
+all_decisions(dg::DynamicGameNet) = [d.name for d in dg.form.decisions]
+
+"""Decision index (for mapping to control vector)."""
+decision_index(dg::DynamicGameNet, d::Symbol) =
+    findfirst(x -> x.name == d, dg.form.decisions)
+
+function Base.show(io::IO, dg::DynamicGameNet)
+    println(io, "DynamicGameNet")
+    println(io, "  States ($(nstates(dg))): ", join(dg.states, ", "))
+    println(io, "  Transitions ($(length(dg.transitions))):")
+    for tr in dg.transitions
+        ctrls = transition_controls(dg, tr.name)
+        ctrl_str = join(["($(cl.modifier == :complement ? "1-" : "")$(cl.decision))"
+                         for cl in ctrls], " × ")
+        mod_str = isempty(ctrl_str) ? "" : " × $ctrl_str"
+        println(io, "    $(tr.name): $(join(tr.inputs, " + ")) → $(join(tr.outputs, " + "))",
+                "  [rate=$(tr.rate)$mod_str]")
+    end
+    show(io, dg.form)
+    if !isempty(dg.initial)
+        println(io, "  Initial: ", join(["$k=$(round(v,digits=4))"
+                for (k,v) in sort(collect(dg.initial), by=first)], ", "))
+    end
+end
+
+# ============================================================================
+# LEVEL 4: COST GAME NET — adds cost/objective functions
+# ============================================================================
+
+"""
+    CostTerm
+
+A term in a player's objective function.
+
+Types:
+- `:linear_state` — `weight · m_target` (e.g., infection cost c_I · m_I)
+- `:quadratic_state` — `weight/2 · m_target²` (e.g., regulator's c_inf/2 · m_I²)
+- `:quadratic_control` — `weight/2 · u²` (e.g., distancing cost c_u/2 · u²)
+- `:terminal_state` — `weight · m_target(T)` (terminal cost)
+"""
+struct GameCostTerm
+    name::Symbol
+    player::Symbol
+    type::Symbol        # :linear_state, :quadratic_state, :quadratic_control, :terminal_state
+    target::Symbol      # state or decision name
+    weight::Float64
+end
+
+"""
+    CostGameNet
+
+The complete game with dynamics AND cost structure. This is the most general
+schema: it contains everything needed to generate solvers for Nash MFG,
+social optimum, Stackelberg, and other equilibrium concepts.
+
+This generalizes `EpiGameNet` to arbitrary compartmental game models.
+"""
+struct CostGameNet
+    dynamics::DynamicGameNet
+    costs::Vector{GameCostTerm}
+end
+
+CostGameNet(dg::DynamicGameNet) = CostGameNet(dg, GameCostTerm[])
+
+function add_cost!(cg::CostGameNet, name::Symbol, player::Symbol,
+                   type::Symbol, target::Symbol, weight::Real)
+    push!(cg.costs, GameCostTerm(name, player, type, target, Float64(weight)))
+    cg
+end
+
+# Delegate dynamics queries
+nstates(cg::CostGameNet) = nstates(cg.dynamics)
+state_index(cg::CostGameNet, s::Symbol) = state_index(cg.dynamics, s)
+game_players(cg::CostGameNet) = game_players(cg.dynamics)
+player_decisions(cg::CostGameNet, p::Symbol) = player_decisions(cg.dynamics, p)
+all_decisions(cg::CostGameNet) = all_decisions(cg.dynamics)
+decision_index(cg::CostGameNet, d::Symbol) = decision_index(cg.dynamics, d)
+transition_controls(cg::CostGameNet, t::Symbol) = transition_controls(cg.dynamics, t)
+outgoing_transitions(cg::CostGameNet, s::Symbol) = outgoing_transitions(cg.dynamics, s)
+
+"""Cost terms for a given player."""
+player_costs(cg::CostGameNet, p::Symbol) = filter(c -> c.player == p, cg.costs)
+
+function Base.show(io::IO, cg::CostGameNet)
+    show(io, cg.dynamics)
+    println(io, "  Cost terms ($(length(cg.costs))):")
+    for p in game_players(cg)
+        pcs = player_costs(cg, p)
+        isempty(pcs) && continue
+        println(io, "    :$p objective: ",
+                join(["$(c.weight)·$(c.type)($(c.target))" for c in pcs], " + "))
+    end
+end
+
+# ============================================================================
+# COMPOSITION: Building complex games from simpler ones
+# ============================================================================
+
+"""
+    compose_sequential(g1::CostGameNet, g2::CostGameNet) -> CostGameNet
+
+Sequential composition: g1's output states feed into g2's input states.
+Models leader-follower / Stackelberg / time-stepping.
+
+States with the same name are identified (shared boundary).
+"""
+function compose_games_sequential(g1::CostGameNet, g2::CostGameNet)
+    # Merge states (union by name)
+    all_states = unique(vcat(g1.dynamics.states, g2.dynamics.states))
+
+    dg = DynamicGameNet(all_states)
+
+    # Merge players
+    for p in unique(vcat(game_players(g1), game_players(g2)))
+        add_player!(dg, p)
+    end
+
+    # Merge transitions
+    for tr in g1.dynamics.transitions
+        add_transition!(dg, tr.name, tr.rate, tr.inputs, tr.outputs)
+    end
+    for tr in g2.dynamics.transitions
+        name = tr.name ∈ [t.name for t in g1.dynamics.transitions] ?
+               Symbol(tr.name, :_2) : tr.name
+        add_transition!(dg, name, tr.rate, tr.inputs, tr.outputs)
+    end
+
+    # Merge decisions
+    for d in g1.dynamics.form.decisions
+        add_decision!(dg, d.name, d.player; observes=d.observes, actions=d.actions)
+    end
+    for d in g2.dynamics.form.decisions
+        name = d.name ∈ all_decisions(g1) ? Symbol(d.name, :_2) : d.name
+        add_decision!(dg, name, d.player; observes=d.observes, actions=d.actions)
+    end
+
+    # Merge control links
+    append!(dg.control_links, g1.dynamics.control_links)
+    append!(dg.control_links, g2.dynamics.control_links)
+
+    # Merge initial conditions
+    merge!(dg.initial, g1.dynamics.initial)
+    merge!(dg.initial, g2.dynamics.initial)
+
+    # Merge costs
+    cg = CostGameNet(dg)
+    append!(cg.costs, g1.costs)
+    append!(cg.costs, g2.costs)
+
+    cg
+end
+
+"""
+    compose_games_parallel(g1::CostGameNet, g2::CostGameNet; coupling=Dict()) -> CostGameNet
+
+Parallel composition: g1 and g2 run simultaneously with independent state spaces.
+Optional `coupling` dict adds cross-interactions (e.g., graphon infection).
+
+States are prefixed to avoid name collision unless in `coupling`.
+"""
+function compose_games_parallel(g1::CostGameNet, g2::CostGameNet;
+                                 prefix1::Symbol=:pop1, prefix2::Symbol=:pop2,
+                                 shared_states::Vector{Symbol}=Symbol[])
+    # Prefix states to distinguish populations
+    s1 = [s ∈ shared_states ? s : Symbol(prefix1, :_, s) for s in g1.dynamics.states]
+    s2 = [s ∈ shared_states ? s : Symbol(prefix2, :_, s) for s in g2.dynamics.states]
+    all_states = unique(vcat(s1, s2))
+
+    dg = DynamicGameNet(all_states)
+
+    # Merge players with prefixes
+    for p in game_players(g1)
+        add_player!(dg, Symbol(prefix1, :_, p))
+    end
+    for p in game_players(g2)
+        add_player!(dg, Symbol(prefix2, :_, p))
+    end
+
+    # Merge transitions with renamed states
+    rename1 = Dict(g1.dynamics.states[i] => s1[i] for i in eachindex(s1))
+    rename2 = Dict(g2.dynamics.states[i] => s2[i] for i in eachindex(s2))
+
+    for tr in g1.dynamics.transitions
+        add_transition!(dg, Symbol(prefix1, :_, tr.name), tr.rate,
+                       [get(rename1, s, s) for s in tr.inputs],
+                       [get(rename1, s, s) for s in tr.outputs])
+    end
+    for tr in g2.dynamics.transitions
+        add_transition!(dg, Symbol(prefix2, :_, tr.name), tr.rate,
+                       [get(rename2, s, s) for s in tr.inputs],
+                       [get(rename2, s, s) for s in tr.outputs])
+    end
+
+    # Merge initial conditions
+    for (k, v) in g1.dynamics.initial
+        dg.initial[get(rename1, k, k)] = v
+    end
+    for (k, v) in g2.dynamics.initial
+        dg.initial[get(rename2, k, k)] = v
+    end
+
+    CostGameNet(dg)
+end
+
+"""
+    add_leader!(game, leader_name; decisions, control_links, costs) -> CostGameNet
+
+Add a leader player to an existing game, transforming Nash → Stackelberg.
+This is the categorical operation of **sequential pre-composition** with a
+leader game.
+
+The leader's decisions modify existing transitions via control links,
+and the leader has their own cost function.
+"""
+function add_leader!(cg::CostGameNet, leader::Symbol;
+                     decisions::Vector{<:NamedTuple}=NamedTuple[],
+                     control_links::Vector{<:NamedTuple}=NamedTuple[],
+                     costs::Vector{<:NamedTuple}=NamedTuple[])
+    add_player!(cg.dynamics, leader)
+    for d in decisions
+        add_decision!(cg.dynamics, d.name, leader;
+                     observes=get(d, :observes, Symbol[]),
+                     actions=get(d, :actions, Symbol[]))
+    end
+    for cl in control_links
+        add_control_link!(cg.dynamics, cl.decision, cl.transition;
+                         modifier=get(cl, :modifier, :complement))
+    end
+    for c in costs
+        add_cost!(cg, c.name, leader, c.type, c.target, c.weight)
+    end
+    cg
+end
+
+# ============================================================================
+# CODE GENERATION: From schema to executable dynamics
+# ============================================================================
+
+"""
+    generate_vectorfield(game::CostGameNet) -> Function
+
+Generate ODE dynamics `(m, u, t) -> dm` from the game schema.
+Analogous to AlgebraicPetri's `vectorfield()`.
+
+For each transition: `rate × ∏ control_modifiers × ∏ input_states`.
+Stoichiometry: subtract inputs, add outputs.
+"""
+function generate_vectorfield(cg::CostGameNet)
+    dg = cg.dynamics
+    ns = nstates(dg)
+    decisions = all_decisions(dg)
+
+    (m, u, t) -> begin
+        dm = zeros(ns)
+        for tr in dg.transitions
+            rate = tr.rate
+            # Control modifiers
+            for cl in transition_controls(dg, tr.name)
+                didx = findfirst(==(cl.decision), decisions)
+                didx === nothing && continue
+                if cl.modifier == :complement
+                    rate *= (1 - u[didx])
+                elseif cl.modifier == :direct
+                    rate *= u[didx]
+                elseif cl.modifier == :scaling
+                    rate *= u[didx]
+                end
+            end
+            # Mass action
+            for s in tr.inputs
+                rate *= m[state_index(dg, s)]
+            end
+            # Stoichiometry
+            for s in tr.inputs
+                dm[state_index(dg, s)] -= rate
+            end
+            for s in tr.outputs
+                dm[state_index(dg, s)] += rate
+            end
+        end
+        dm
+    end
+end
+
+"""
+    generate_running_cost(game, player) -> Function
+
+Generate the running cost `(m, u, t) -> scalar` for a specific player.
+"""
+function generate_running_cost(cg::CostGameNet, player::Symbol)
+    dg = cg.dynamics
+    decisions = all_decisions(dg)
+
+    (m, u, t) -> begin
+        cost = 0.0
+        for ct in player_costs(cg, player)
+            if ct.type == :linear_state
+                cost += ct.weight * m[state_index(dg, ct.target)]
+            elseif ct.type == :quadratic_state
+                cost += 0.5 * ct.weight * m[state_index(dg, ct.target)]^2
+            elseif ct.type == :quadratic_control
+                didx = findfirst(==(ct.target), decisions)
+                didx !== nothing && (cost += 0.5 * ct.weight * u[didx]^2)
+            end
+        end
+        cost
+    end
+end
+
+# ============================================================================
+# STANDARD GAME CONSTRUCTORS
+# ============================================================================
+
+"""
+    sir_game(; β, γ) -> CostGameNet
+
+Construct an SIR compartmental game with no players/controls/costs —
+just the epidemiological dynamics. Add players via `add_player!`,
+controls via `add_decision!` + `add_control_link!`, costs via `add_cost!`.
+"""
+function sir_game(; β::Float64=0.5, γ::Float64=0.25,
+                    S0::Float64=0.99, I0::Float64=0.01)
+    dg = DynamicGameNet([:S, :I, :R])
+    add_transition!(dg, :infection, β, [:S, :I], [:I, :I])
+    add_transition!(dg, :recovery, γ, [:I], [:R])
+    set_initial!(dg, :S, S0)
+    set_initial!(dg, :I, I0)
+    set_initial!(dg, :R, 1.0 - S0 - I0)
+    CostGameNet(dg)
+end
+
+"""
+    seird_game(; β, σ, γ, δ) -> CostGameNet
+
+Construct an SEIRD compartmental game.
+"""
+function seird_game(; β::Float64=0.5, σ::Float64=0.2,
+                      γ::Float64=0.1, δ::Float64=0.01,
+                      S0::Float64=0.99, E0::Float64=0.0, I0::Float64=0.01)
+    dg = DynamicGameNet([:S, :E, :I, :R, :D])
+    add_transition!(dg, :exposure, β, [:S, :I], [:E, :I])
+    add_transition!(dg, :illness, σ, [:E], [:I])
+    add_transition!(dg, :recovery, γ, [:I], [:R])
+    add_transition!(dg, :death, δ, [:I], [:D])
+    set_initial!(dg, :S, S0)
+    set_initial!(dg, :E, E0)
+    set_initial!(dg, :I, I0)
+    set_initial!(dg, :R, 1.0 - S0 - E0 - I0)
+    set_initial!(dg, :D, 0.0)
+    CostGameNet(dg)
+end
+
+"""
+    nash_npi_game(; β, γ, c_I, c_u, ...) -> CostGameNet
+
+Build a complete Nash NPI game: SIR dynamics + individual player with
+distancing control and infection/distancing costs.
+"""
+function nash_npi_game(; β=0.5, γ=0.25, c_I=1.0, c_u=2.0, S0=0.99, I0=0.01)
+    cg = sir_game(β=β, γ=γ, S0=S0, I0=I0)
+
+    # Add individual player with distancing decision
+    add_player!(cg.dynamics, :individual)
+    add_decision!(cg.dynamics, :distancing, :individual;
+                 observes=[:I], actions=[:u])
+    add_control_link!(cg.dynamics, :distancing, :infection; modifier=:complement)
+
+    # Add costs
+    add_cost!(cg, :infection_cost, :individual, :linear_state, :I, c_I)
+    add_cost!(cg, :distancing_cost, :individual, :quadratic_control, :distancing, c_u)
+
+    cg
+end
+
+"""
+    stackelberg_npi_game(; β, γ, c_I, c_u, c_inf, c_lam, ...) -> CostGameNet
+
+Build a Stackelberg NPI game by composing a leader onto the Nash game.
+The leader adds lockdown control on infection.
+"""
+function stackelberg_npi_game(; β=0.5, γ=0.25, c_I=1.0, c_u=2.0,
+                                c_inf=5.0, c_lam=0.5, S0=0.99, I0=0.01)
+    # Start with Nash game
+    cg = nash_npi_game(β=β, γ=γ, c_I=c_I, c_u=c_u, S0=S0, I0=I0)
+
+    # Add leader via composition
+    add_leader!(cg, :regulator;
+        decisions=[(name=:lockdown, observes=[:I], actions=[:λ])],
+        control_links=[(decision=:lockdown, transition=:infection, modifier=:complement)],
+        costs=[(name=:reg_infection, type=:quadratic_state, target=:I, weight=c_inf),
+               (name=:lockdown_cost, type=:quadratic_control, target=:lockdown, weight=c_lam)])
+
+    cg
+end

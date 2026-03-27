@@ -1,0 +1,91 @@
+"""
+    AlgebraicGames
+
+A compositional game theory framework for Julia, inspired by the Haskell
+open-game-engine (Ghani, Hedges, Winschel & Zahn, 2018).
+
+Games are built from **lenses** (bidirectional transformations) and composed via:
+- Sequential composition (`;`) — models Stackelberg / leader-follower structure
+- Parallel composition (`⊗`) — models simultaneous moves / multi-group interaction
+- Trace / feedback — models mean field coupling (population aggregates feed back)
+
+The package provides:
+- **Core**: Lens, OpenGame, Context, composition operators
+- **Equilibria**: Nash equilibrium checking, diagnostics
+- **Mean Field Games**: Forward-backward ODE framework, SIR epidemic examples
+- **Examples**: Prisoner's Dilemma, Coordination, Trust Game
+"""
+module AlgebraicGames
+
+using LinearAlgebra
+using Printf
+using Catlab
+using Catlab.CategoricalAlgebra
+
+include("Lenses.jl")
+include("OpenGames.jl")
+include("Equilibria.jl")
+include("MeanFieldGames.jl")
+include("GameNets.jl")
+include("CategoricalGames.jl")
+include("ACSetGames.jl")
+include("Examples.jl")
+
+# Lenses
+export Lens, identity_lens, pure_lens, stateful_lens, payoff_lens
+export compose_seq, compose_par
+
+# Open Games
+export OpenGame, Context, trivial_context
+export decision, continuous_decision, structural, counit
+export compose_sequential, compose_parallel
+export simultaneous_game, sequential_game
+
+# Equilibria
+export DiagnosticInfo, check_equilibrium, is_nash_equilibrium, print_diagnostics
+
+# Mean Field Games
+export MFGProblem, MFGSolution, StackelbergMFG
+export forward_sweep, backward_sweep, compute_control
+export solve_nash_mfg, solve_social_optimum, solve_stackelberg_mfg
+export sir_npi_nash, sir_npi_social_optimum, sir_npi_stackelberg
+export welfare_metrics, mfg_as_lens
+
+# Game Nets (schema-based representation)
+export EpiGameNet, Transition, Control, CostTerm
+export add_transition!, add_player!, add_control!, add_cost!, set_initial!
+export ncompartments, ntransitions, nplayers, ncontrols, ncosts
+export player_controls, player_costs, transition_controls, outgoing_transitions
+export generate_forward, generate_cost, generate_social_cost
+export to_mfg_problem, to_stackelberg, add_leader!
+
+# Categorical Games (general framework)
+export Arena, tensor, unit_arena
+export GameForm, add_decision!, add_payoff!, arena, game_players, player_decisions, player_actions
+export OpenGameNet, boundary
+export DynamicGameNet, DynamicTransition, ControlLink
+export add_transition!, add_control_link!, nstates, state_index
+export outgoing_transitions, transition_controls
+export CostGameNet, GameCostTerm, add_cost!, player_costs
+export compose_games_sequential, compose_games_parallel
+export generate_vectorfield, generate_running_cost
+export sir_game, seird_game, nash_npi_game, stackelberg_npi_game
+
+# Re-export key Catlab functions for ACSet queries
+export nparts, parts, subpart, incident, add_part!, add_parts!
+
+# ACSet Games (Catlab-based representation)
+export SchGameNet, SchLabelledGameNet, GameNetACSet, GameNetUntyped
+export AbstractGameNet, OpenGameNetObACSet, OpenGameNetACSet
+export GameNet, SIRGameNet, NashNPIGameNet, StackelbergNPIGameNet
+export ns, nt, np, nd, ncl, nk
+export snames, tnames, pnames, dnames, sname, tname, pname, dname, trate
+export tinputs, toutputs, pdecisions, tcontrols, dcontrols, pcosts
+export player_idx, state_idx, decision_idx, transition_idx
+export acset_vectorfield, acset_running_cost
+export to_epi_game_net, acset_to_mfg_problem
+
+# Examples
+export prisoners_dilemma, coordination_game, trust_game
+
+end
