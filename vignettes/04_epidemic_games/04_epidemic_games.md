@@ -41,14 +41,13 @@ using Printf
 
 ## The Game Schema
 
-We build the SIR distancing game as a `GameNet` ACSet. The schema
-specifies the dynamics (SIR Petri net), the player (representative
-individual), the control ($u$ modifying infection as $(1-u)$), and the
-costs (infection penalty $c_I \cdot I$ + distancing effort
-$\frac{c_u}{2} u^2$).
+We build the SIR distancing game as a `GameNet` ACSet. We use $c_I = 5$
+(high infection cost) and $c_u = 0.5$ (low distancing cost), so
+individuals have strong incentive to distance — this makes the Nash-SO
+gap clearly visible.
 
 ``` julia
-game = NashNPIGameNet(β=0.5, γ=0.25, c_I=1.0, c_u=2.0)
+game = NashNPIGameNet(β=0.5, γ=0.25, c_I=5.0, c_u=0.5)
 show(stdout, MIME"text/plain"(), game)
 ```
 
@@ -58,8 +57,8 @@ show(stdout, MIME"text/plain"(), game)
       recovery: I → R  [rate=0.25]
       Player :individual
         Decision :u ∈ [0.0, 1.0] modifies infection
-        Cost :infection_cost = 1.0·linear_state(I)
-        Cost :distancing_cost = 2.0·quadratic_control(u)
+        Cost :infection_cost = 5.0·linear_state(I)
+        Cost :distancing_cost = 0.5·quadratic_control(u)
 
 ``` julia
 init = Dict(:S => 0.99, :I => 0.01, :R => 0.0)
@@ -92,7 +91,7 @@ nash_sol = solve_nash_mfg(nash_prob; maxiter=300, tol=1e-5)
         nash_sol.cost, maximum(m[2] for m in nash_sol.m_traj), nash_sol.converged)
 ```
 
-    Nash: cost=3.1760, peak I=0.1473, converged=true
+    Nash: cost=11.6322, peak I=0.0385, converged=true
 
 ## Social Optimum
 
@@ -111,12 +110,12 @@ distancing.
 
 ``` julia
 so_prob = acset_to_mfg_problem(game, init; T=T_val, Δt=Δt_val, type=:social_optimum)
-so_sol = solve_social_optimum(so_prob; maxiter=300, tol=1e-5)
+so_sol = solve_social_optimum(so_prob; maxiter=1000, tol=1e-5, damping=0.1)
 @printf("SO:   cost=%.4f, peak I=%.4f, converged=%s\n",
         so_sol.cost, maximum(m[2] for m in so_sol.m_traj), so_sol.converged)
 ```
 
-    SO:   cost=3.1662, peak I=0.1462, converged=true
+    SO:   cost=7.3834, peak I=0.0125, converged=true
 
 ## Stackelberg: Add a Leader
 
@@ -132,14 +131,14 @@ Categorically, this is **sequential pre-composition**:
 `Leader ; Follower`.
 
 ``` julia
-stack_game = StackelbergNPIGameNet(β=0.5, γ=0.25, c_I=1.0, c_u=2.0, c_inf=5.0, c_lam=0.5)
+stack_game = StackelbergNPIGameNet(β=0.5, γ=0.25, c_I=5.0, c_u=0.5, c_inf=5.0, c_lam=0.5)
 eg = to_epi_game_net(stack_game); eg.initial = init
 stack_prob = to_stackelberg(eg; leader=:regulator, T=T_val, Δt=Δt_val)
-stack_result = solve_stackelberg_mfg(stack_prob; maxiter=30, tol=1e-2, lr=0.005)
+stack_result = solve_stackelberg_mfg(stack_prob; maxiter=50, tol=1e-2, lr=0.01)
 @printf("Stackelberg: follower cost=%.4f\n", stack_result.follower.cost)
 ```
 
-    Stackelberg: follower cost=3.1735
+    Stackelberg: follower cost=11.6321
 
 ## Welfare Hierarchy
 
@@ -168,13 +167,13 @@ println("=" ^ 50)
 ```
 
     ==================================================
-      SO cost:     3.1662
-      Stack cost:  3.1735
-      Nash cost:   3.1760
+      SO cost:     7.3834
+      Stack cost:  11.6321
+      Nash cost:   11.6322
     --------------------------------------------------
-      PoA (Nash/SO):      1.0031
-      VoR (Nash/Stack):   1.0008
-      PoS (Stack/SO):     1.0023
+      PoA (Nash/SO):      1.5755
+      VoR (Nash/Stack):   1.0000
+      PoS (Stack/SO):     1.5755
     ==================================================
 
 ## Trajectory Comparison
@@ -234,9 +233,9 @@ m2, _ = double.run(nash_prob.m0)
 @printf("Double horizon: m(2T)=%s\n", round.(m2, digits=4))
 ```
 
-    Forward:  m(0)=[0.99, 0.01, 0.0] → m(T)=[0.2252, 0.0, 0.7748]
+    Forward:  m(0)=[0.99, 0.01, 0.0] → m(T)=[0.5123, 0.0064, 0.4813]
     S+I+R = 1.000000 (conservation ✓)
-    Double horizon: m(2T)=[0.2252, 0.0, 0.7748]
+    Double horizon: m(2T)=[0.4958, 0.0, 0.5042]
 
 ## Schema Comparison
 

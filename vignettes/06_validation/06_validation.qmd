@@ -44,9 +44,9 @@ using JuMP, Ipopt, Plots, Printf
 We use quadratic costs throughout, ensuring smooth interior solutions for accurate numerical comparison.
 
 ```{julia}
-game = NashNPIGameNet(β=0.5, γ=0.25, c_I=1.0, c_u=2.0)
+game = NashNPIGameNet(β=0.5, γ=0.25, c_I=5.0, c_u=0.5)
 init = Dict(:S=>0.99, :I=>0.01, :R=>0.0)
-β_v=0.5; γ_v=0.25; c_I_v=1.0; c_u_v=2.0
+β_v=0.5; γ_v=0.25; c_I_v=5.0; c_u_v=0.5
 T=100.0; N=1000; Δt=T/N; ts=collect(range(0.0,T,length=N+1))
 JI = [(c_I_v/γ_v)*(1-exp(-γ_v*(T-ts[t]))) for t in 1:N+1];
 ```
@@ -58,7 +58,7 @@ JI = [(c_I_v/γ_v)*(1-exp(-γ_v*(T-ts[t]))) for t in 1:N+1];
 ```{julia}
 so_fb = solve_social_optimum(
     acset_to_mfg_problem(game, init; T=T, Δt=Δt, type=:social_optimum);
-    maxiter=300, tol=1e-5)
+    maxiter=1000, tol=1e-5, damping=0.1)
 @printf("SO (FB sweep): cost = %.6f\n", so_fb.cost)
 ```
 

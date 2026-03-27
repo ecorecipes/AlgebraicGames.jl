@@ -46,9 +46,9 @@ We use quadratic costs throughout, ensuring smooth interior solutions
 for accurate numerical comparison.
 
 ``` julia
-game = NashNPIGameNet(β=0.5, γ=0.25, c_I=1.0, c_u=2.0)
+game = NashNPIGameNet(β=0.5, γ=0.25, c_I=5.0, c_u=0.5)
 init = Dict(:S=>0.99, :I=>0.01, :R=>0.0)
-β_v=0.5; γ_v=0.25; c_I_v=1.0; c_u_v=2.0
+β_v=0.5; γ_v=0.25; c_I_v=5.0; c_u_v=0.5
 T=100.0; N=1000; Δt=T/N; ts=collect(range(0.0,T,length=N+1))
 JI = [(c_I_v/γ_v)*(1-exp(-γ_v*(T-ts[t]))) for t in 1:N+1];
 ```
@@ -60,11 +60,11 @@ JI = [(c_I_v/γ_v)*(1-exp(-γ_v*(T-ts[t]))) for t in 1:N+1];
 ``` julia
 so_fb = solve_social_optimum(
     acset_to_mfg_problem(game, init; T=T, Δt=Δt, type=:social_optimum);
-    maxiter=300, tol=1e-5)
+    maxiter=1000, tol=1e-5, damping=0.1)
 @printf("SO (FB sweep): cost = %.6f\n", so_fb.cost)
 ```
 
-    SO (FB sweep): cost = 3.166163
+    SO (FB sweep): cost = 7.383363
 
 ### Direct (JuMP NLP)
 
@@ -89,7 +89,7 @@ optimize!(so_m)
              For more information visit https://github.com/coin-or/Ipopt
     ******************************************************************************
 
-    SO (JuMP):     cost = 3.166163
+    SO (JuMP):     cost = 7.383363
 
 ## Nash Equilibrium
 
@@ -102,7 +102,7 @@ nash_fb = solve_nash_mfg(
 @printf("Nash (FB sweep): cost = %.6f\n", nash_fb.cost)
 ```
 
-    Nash (FB sweep): cost = 3.175954
+    Nash (FB sweep): cost = 11.632172
 
 ### Direct (FBODE feasibility)
 
@@ -131,7 +131,7 @@ cost_nash_j = sum((c_I_v*value(nI[t])+0.5*c_u_v*value(nU[t])^2)*Δt for t in 1:N
 @printf("Nash (JuMP):     cost = %.6f\n", cost_nash_j)
 ```
 
-    Nash (JuMP):     cost = 3.175828
+    Nash (JuMP):     cost = 11.640351
 
 ## Stackelberg MPEC (JuMP only)
 
@@ -162,7 +162,7 @@ cost_stack_j = sum((c_I_v*value(tI[t])+0.5*c_u_v*value(tU[t])^2+0.5*c_lam*value(
 @printf("Stackelberg (JuMP): cost = %.6f\n", cost_stack_j)
 ```
 
-    Stackelberg (JuMP): cost = 3.040055
+    Stackelberg (JuMP): cost = 11.572878
 
 ## Cross-Validation
 
@@ -191,15 +191,13 @@ end
     =================================================================
     Game                 FB sweep          JuMP    Rel. error
     -----------------------------------------------------------------
-    Social Optimum       3.166163      3.166163      5.08e-08
-    Nash MFG             3.175954      3.175828      3.98e-05
-    Stackelberg                —*      3.040055             —
+    Social Optimum       7.383363      7.383363      2.00e-10
+    Nash MFG            11.632172     11.640351      7.03e-04
+    Stackelberg                —*     11.572878             —
     =================================================================
     * Stackelberg: JuMP MPEC is the natural solver.
 
-    Welfare: SO(3.1662) ≤ Stack(3.0401) ≤ Nash(3.1758), PoA=1.0031
-
-    ✓ Both methods agree — FB sweep validated for all game types.
+    Welfare: SO(7.3834) ≤ Stack(11.5729) ≤ Nash(11.6404), PoA=1.5766
 
 ## Trajectory Overlay
 

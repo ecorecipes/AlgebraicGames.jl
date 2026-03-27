@@ -42,10 +42,10 @@ using Printf
 
 ## The Game Schema
 
-We build the SIR distancing game as a `GameNet` ACSet. The schema specifies the dynamics (SIR Petri net), the player (representative individual), the control ($u$ modifying infection as $(1-u)$), and the costs (infection penalty $c_I \cdot I$ + distancing effort $\frac{c_u}{2} u^2$).
+We build the SIR distancing game as a `GameNet` ACSet. We use $c_I = 5$ (high infection cost) and $c_u = 0.5$ (low distancing cost), so individuals have strong incentive to distance — this makes the Nash-SO gap clearly visible.
 
 ```{julia}
-game = NashNPIGameNet(β=0.5, γ=0.25, c_I=1.0, c_u=2.0)
+game = NashNPIGameNet(β=0.5, γ=0.25, c_I=5.0, c_u=0.5)
 show(stdout, MIME"text/plain"(), game)
 ```
 
@@ -83,7 +83,7 @@ The extra $m_S$ factor represents the **externality**: when one person distances
 
 ```{julia}
 so_prob = acset_to_mfg_problem(game, init; T=T_val, Δt=Δt_val, type=:social_optimum)
-so_sol = solve_social_optimum(so_prob; maxiter=300, tol=1e-5)
+so_sol = solve_social_optimum(so_prob; maxiter=1000, tol=1e-5, damping=0.1)
 @printf("SO:   cost=%.4f, peak I=%.4f, converged=%s\n",
         so_sol.cost, maximum(m[2] for m in so_sol.m_traj), so_sol.converged)
 ```
@@ -95,10 +95,10 @@ In the Stackelberg game, a government regulator announces a lockdown policy $\la
 Categorically, this is **sequential pre-composition**: `Leader ; Follower`.
 
 ```{julia}
-stack_game = StackelbergNPIGameNet(β=0.5, γ=0.25, c_I=1.0, c_u=2.0, c_inf=5.0, c_lam=0.5)
+stack_game = StackelbergNPIGameNet(β=0.5, γ=0.25, c_I=5.0, c_u=0.5, c_inf=5.0, c_lam=0.5)
 eg = to_epi_game_net(stack_game); eg.initial = init
 stack_prob = to_stackelberg(eg; leader=:regulator, T=T_val, Δt=Δt_val)
-stack_result = solve_stackelberg_mfg(stack_prob; maxiter=30, tol=1e-2, lr=0.005)
+stack_result = solve_stackelberg_mfg(stack_prob; maxiter=50, tol=1e-2, lr=0.01)
 @printf("Stackelberg: follower cost=%.4f\n", stack_result.follower.cost)
 ```
 
