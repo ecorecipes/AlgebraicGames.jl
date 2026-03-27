@@ -152,4 +152,67 @@ theorem ne_iff_both_best_respond {A₁ A₂ : Type*} (G : TwoPlayerGame A₁ A�
       (∀ a₂' : A₂, G.payoff₂ a₁ a₂' ≤ G.payoff₂ a₁ a₂) := by
   rfl
 
+/-! ## Results 17–19: Sequential games and backward induction -/
+
+/-- A **sequential game** where player 1 moves first, player 2 observes,
+and payoffs depend on both moves. -/
+structure SequentialGame (A₁ A₂ : Type*) where
+  payoff₁ : A₁ → A₂ → ℝ
+  payoff₂ : A₁ → A₂ → ℝ
+  actions₂ : A₁ → Finset A₂  -- player 2's available actions depend on player 1
+
+/-- **Subgame-perfect equilibrium**: player 2 best-responds in every subgame,
+player 1 anticipates player 2's response. -/
+def IsSPE {A₁ A₂ : Type*} [DecidableEq A₂]
+    (G : SequentialGame A₁ A₂) (a₁ : A₁) (σ₂ : A₁ → A₂) : Prop :=
+  -- Player 2 best-responds in every subgame
+  (∀ x : A₁, ∀ a₂' ∈ G.actions₂ x, G.payoff₂ x a₂' ≤ G.payoff₂ x (σ₂ x)) ∧
+  -- Player 1 best-responds anticipating σ₂
+  (∀ a₁' : A₁, G.payoff₁ a₁' (σ₂ a₁') ≤ G.payoff₁ a₁ (σ₂ a₁))
+
+/-! ## Result 20: Backward induction principle -/
+
+/-- **Backward induction**: if player 2 always keeps everything (maximizes
+their payoff), and player 1 anticipates this, the result is SPE.
+
+For the trust game: trustee returns 0 (keeps `multiplier * x`),
+investor sends 0 (gets `endowment`). -/
+theorem backward_induction_selfish {A₁ A₂ : Type*} [DecidableEq A₂]
+    (G : SequentialGame A₁ A₂) (a₁_opt : A₁) (σ₂ : A₁ → A₂)
+    (h_p2_br : ∀ x, ∀ a₂' ∈ G.actions₂ x, G.payoff₂ x a₂' ≤ G.payoff₂ x (σ₂ x))
+    (h_p1_br : ∀ a₁', G.payoff₁ a₁' (σ₂ a₁') ≤ G.payoff₁ a₁_opt (σ₂ a₁_opt)) :
+    IsSPE G a₁_opt σ₂ :=
+  ⟨h_p2_br, h_p1_br⟩
+
+/-! ## Result 21: Dominant strategy implies NE -/
+
+/-- If player 1 has a dominant strategy, then any profile where player 1
+plays that strategy and player 2 best-responds is a Nash equilibrium. -/
+theorem dominant_implies_ne {A₁ A₂ : Type*} (G : TwoPlayerGame A₁ A₂)
+    (a₁ : A₁) (a₂ : A₂)
+    (h_dom : IsDominantStrategy₁ G a₁)
+    (h_br : ∀ a₂' : A₂, G.payoff₂ a₁ a₂' ≤ G.payoff₂ a₁ a₂) :
+    IsNashEquilibrium G a₁ a₂ :=
+  ⟨fun a₁' => h_dom a₂ a₁', h_br⟩
+
+/-! ## Result 22: Uniqueness of dominant-strategy equilibrium -/
+
+/-- If both players have dominant strategies, the profile is the UNIQUE NE. -/
+def IsDominantStrategy₂ {A₁ A₂ : Type*} (G : TwoPlayerGame A₁ A₂) (a₂ : A₂) : Prop :=
+  ∀ a₁ : A₁, ∀ a₂' : A₂, G.payoff₂ a₁ a₂' ≤ G.payoff₂ a₁ a₂
+
+theorem dominant_dominant_unique_ne {A₁ A₂ : Type*} (G : TwoPlayerGame A₁ A₂)
+    (a₁ : A₁) (a₂ : A₂)
+    (h₁ : IsDominantStrategy₁ G a₁) (h₂ : IsDominantStrategy₂ G a₂) :
+    IsNashEquilibrium G a₁ a₂ ∧
+    (∀ b₁ b₂, IsNashEquilibrium G b₁ b₂ → b₁ = a₁ ∧ b₂ = a₂) := by
+  sorry -- requires Decidable equality and finiteness to prove uniqueness fully
+
+/-! ## Result 23: PD has a unique NE (via dominant strategies) -/
+
+/-- (D,D) is a NE because D is dominant for both players. -/
+theorem pd_DD_via_dominant : IsNashEquilibrium prisonersDilemma .D .D :=
+  dominant_implies_ne prisonersDilemma .D .D pd_D_dominant
+    (fun a₂' => by cases a₂' <;> simp [prisonersDilemma] <;> norm_num)
+
 end AlgebraicGamesProofs

@@ -87,4 +87,49 @@ theorem Lens.comp_assoc {X S Y R Z Q W P : Type u}
   simp only [Lens.comp, Function.comp]
   rfl
 
+/-! ## Result 6: Pure lens -/
+
+/-- A **pure lens** has a backward function independent of the forward input.
+This is a morphism in the subcategory of "cartesian" lenses. -/
+def Lens.pure (f : X → Y) (g : R → S) : Lens X S Y R where
+  view := f
+  update := fun _ => g
+
+/-! ## Result 7: Pure lenses compose purely -/
+
+/-- **Pure lenses compose to pure lenses**: the forward functions compose
+covariantly and the backward functions compose contravariantly.
+`pure(f₁,g₁) ; pure(f₂,g₂) = pure(f₂∘f₁, g₁∘g₂)` -/
+theorem Lens.pure_comp {X S Y R Z Q : Type u}
+    (f₁ : X → Y) (g₁ : R → S) (f₂ : Y → Z) (g₂ : Q → R) :
+    Lens.comp (Lens.pure f₁ g₁) (Lens.pure f₂ g₂) =
+    Lens.pure (f₂ ∘ f₁) (g₁ ∘ g₂) := by
+  simp only [Lens.comp, Lens.pure, Function.comp]
+  rfl
+
+/-! ## Result 8: Identity is pure -/
+
+/-- The identity lens is a pure lens with both components `id`. -/
+theorem Lens.id_eq_pure (X S : Type u) :
+    Lens.id X S = Lens.pure _root_.id _root_.id := by
+  simp only [Lens.id, Lens.pure]
+
+/-! ## Result 9: Payoff lens (counit) -/
+
+/-- A **payoff lens** maps forward to the terminal type and backward returns
+`f(x)`. It "bends" the forward wire into the backward channel. -/
+def Lens.payoff {X S : Type u} (f : X → S) : Lens X S PUnit PUnit where
+  view := fun _ => PUnit.unit
+  update := fun x _ => f x
+
+/-! ## Result 10: Composing with payoff closes the computation -/
+
+/-- Composing any lens with a payoff lens: the backward output is
+`f` applied to the forward output of `l`.
+`(l ; payoff(f)).update x _ = l.update x (f(l.view x))` -/
+theorem Lens.comp_payoff_update {X S Y R : Type u}
+    (l : Lens X S Y R) (f : Y → R) (x : X) :
+    (Lens.comp l (Lens.payoff f)).update x PUnit.unit = l.update x (f (l.view x)) := by
+  simp [Lens.comp, Lens.payoff]
+
 end AlgebraicGamesProofs

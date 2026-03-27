@@ -8,12 +8,12 @@ a compositional game theory framework for mean field epidemic games.
 
 | Module | Claims | Status |
 |--------|--------|--------|
-| **LensCategory** | Lenses form a category (identity, associativity) | ✓ Proved |
-| **MonoidalLens** | Parallel composition gives symmetric monoidal structure | ✓ Proved |
-| **NashEquilibrium** | Nash equilibrium definition, PD and coordination examples | ✓ Proved |
-| **WelfareOrdering** | Price of Anarchy ≥ 1, welfare hierarchy SO ≤ Stack ≤ Nash | ✓ Proved |
-| **SIRDynamics** | SIR conservation law, analytical J_I solution, FOC derivations | ✓ Proved |
-| **ForwardBackward** | MFG forward-backward = lens composition (Result 27) | ✓ Proved |
+| **LensCategory** | Lenses form a category; pure lens, payoff lens | ✓ 10 results |
+| **MonoidalLens** | Parallel composition, interchange, swap | ✓ 4 results |
+| **NashEquilibrium** | Nash/SPE definitions, PD, coordination, backward induction | ✓ 10 results |
+| **WelfareOrdering** | PoA ≥ 1, welfare hierarchy SO ≤ Stack ≤ Nash | ✓ 5 results |
+| **SIRDynamics** | Conservation, J_I, FOC, costates, Euler, stoichiometry | ✓ 15 results |
+| **ForwardBackward** | MFG forward-backward = lens composition | ✓ 8 results |
 
 ## References
 

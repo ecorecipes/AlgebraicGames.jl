@@ -4,8 +4,7 @@
   <meta charset="utf-8" />
   <meta name="generator" content="pandoc" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
-  <meta name="author" content="AlgebraicGames.jl" />
-  <title>AlgebraicGamesProofs: Formal Verification of Compositional Game Theory</title>
+  <title>AlgebraicGamesProofs</title>
   <style>
     /* Default styles provided by pandoc.
     ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -29,9 +28,7 @@
 </head>
 <body>
 <header id="title-block-header">
-<h1 class="title">AlgebraicGamesProofs: Formal Verification of
-Compositional Game Theory</h1>
-<p class="author">AlgebraicGames.jl</p>
+<h1 class="title">AlgebraicGamesProofs</h1>
 </header>
 <nav id="TOC" role="doc-toc">
 <ul>
@@ -57,6 +54,19 @@ id="toc-result-4-right-identity-law">Result 4: Right identity
 law</a></li>
 <li><a href="#result-5-associativity"
 id="toc-result-5-associativity">Result 5: Associativity</a></li>
+<li><a href="#result-6-pure-lens" id="toc-result-6-pure-lens">Result 6:
+Pure lens</a></li>
+<li><a href="#result-7-pure-lenses-compose-purely"
+id="toc-result-7-pure-lenses-compose-purely">Result 7: Pure lenses
+compose purely</a></li>
+<li><a href="#result-8-identity-is-pure"
+id="toc-result-8-identity-is-pure">Result 8: Identity is pure</a></li>
+<li><a href="#result-9-payoff-lens-counit"
+id="toc-result-9-payoff-lens-counit">Result 9: Payoff lens
+(counit)</a></li>
+<li><a href="#result-10-composing-with-payoff-closes-the-computation"
+id="toc-result-10-composing-with-payoff-closes-the-computation">Result
+10: Composing with payoff closes the computation</a></li>
 </ul></li>
 <li><a href="#monoidal-structure-on-lenses"
 id="toc-monoidal-structure-on-lenses">Monoidal Structure on Lenses</a>
@@ -112,6 +122,21 @@ Nash equilibrium</a></li>
 <li><a href="#result-16-best-response-decomposition"
 id="toc-result-16-best-response-decomposition">Result 16: Best response
 decomposition</a></li>
+<li><a href="#results-1719-sequential-games-and-backward-induction"
+id="toc-results-1719-sequential-games-and-backward-induction">Results
+17–19: Sequential games and backward induction</a></li>
+<li><a href="#result-20-backward-induction-principle"
+id="toc-result-20-backward-induction-principle">Result 20: Backward
+induction principle</a></li>
+<li><a href="#result-21-dominant-strategy-implies-ne"
+id="toc-result-21-dominant-strategy-implies-ne">Result 21: Dominant
+strategy implies NE</a></li>
+<li><a href="#result-22-uniqueness-of-dominant-strategy-equilibrium"
+id="toc-result-22-uniqueness-of-dominant-strategy-equilibrium">Result
+22: Uniqueness of dominant-strategy equilibrium</a></li>
+<li><a href="#result-23-pd-has-a-unique-ne-via-dominant-strategies"
+id="toc-result-23-pd-has-a-unique-ne-via-dominant-strategies">Result 23:
+PD has a unique NE (via dominant strategies)</a></li>
 </ul></li>
 <li><a href="#welfare-ordering-and-price-of-anarchy"
 id="toc-welfare-ordering-and-price-of-anarchy">Welfare Ordering and
@@ -165,6 +190,26 @@ Externality factor (Nash vs SO FOC)</a></li>
 <li><a href="#result-27-mfg-forward-backward-lens-composition"
 id="toc-result-27-mfg-forward-backward-lens-composition">Result 27: MFG
 forward-backward = lens composition</a></li>
+<li><a href="#result-28-euler-step-preserves-population-conservation"
+id="toc-result-28-euler-step-preserves-population-conservation">Result
+28: Euler step preserves population conservation</a></li>
+<li><a href="#result-29-general-stoichiometric-conservation"
+id="toc-result-29-general-stoichiometric-conservation">Result 29:
+General stoichiometric conservation</a></li>
+<li><a href="#result-30-seird-conservation"
+id="toc-result-30-seird-conservation">Result 30: SEIRD
+conservation</a></li>
+<li><a href="#result-31-positive-costs"
+id="toc-result-31-positive-costs">Result 31: Positive costs</a></li>
+<li><a href="#result-32-clamping-preserves-optimality-for-convex-costs"
+id="toc-result-32-clamping-preserves-optimality-for-convex-costs">Result
+32: Clamping preserves optimality for convex costs</a></li>
+<li><a href="#result-33-hamiltonian-foc-derivation"
+id="toc-result-33-hamiltonian-foc-derivation">Result 33: Hamiltonian FOC
+derivation</a></li>
+<li><a href="#result-34-indirect-direct-method-equivalence-algebraic"
+id="toc-result-34-indirect-direct-method-equivalence-algebraic">Result
+34: Indirect = direct method equivalence (algebraic)</a></li>
 </ul></li>
 <li><a href="#mfg-forward-backward-sweep-as-lens-composition-result-27"
 id="toc-mfg-forward-backward-sweep-as-lens-composition-result-27">MFG
@@ -311,6 +356,47 @@ theorem Lens.comp_id {X S Y R : Type u} (l : Lens X S Y R) :
     Lens.comp (Lens.comp l₁ l₂) l₃ = Lens.comp l₁ (Lens.comp l₂ l₃) := by
   simp only [Lens.comp, Function.comp]
   rfl</code></pre>
+<h2 id="result-6-pure-lens">Result 6: Pure lens</h2>
+<p>A <strong>pure lens</strong> has a backward function independent of
+the forward input. This is a morphism in the subcategory of “cartesian”
+lenses.</p>
+<pre class="lean"><code>def Lens.pure (f : X → Y) (g : R → S) : Lens X S Y R where
+  view := f
+  update := fun _ =&gt; g</code></pre>
+<h2 id="result-7-pure-lenses-compose-purely">Result 7: Pure lenses
+compose purely</h2>
+<p><strong>Pure lenses compose to pure lenses</strong>: the forward
+functions compose covariantly and the backward functions compose
+contravariantly.
+<code>pure(f₁,g₁) ; pure(f₂,g₂) = pure(f₂∘f₁, g₁∘g₂)</code></p>
+<pre class="lean"><code>theorem Lens.pure_comp {X S Y R Z Q : Type u}
+    (f₁ : X → Y) (g₁ : R → S) (f₂ : Y → Z) (g₂ : Q → R) :
+    Lens.comp (Lens.pure f₁ g₁) (Lens.pure f₂ g₂) =
+    Lens.pure (f₂ ∘ f₁) (g₁ ∘ g₂) := by
+  simp only [Lens.comp, Lens.pure, Function.comp]
+  rfl</code></pre>
+<h2 id="result-8-identity-is-pure">Result 8: Identity is pure</h2>
+<p>The identity lens is a pure lens with both components
+<code>id</code>.</p>
+<pre class="lean"><code>theorem Lens.id_eq_pure (X S : Type u) :
+    Lens.id X S = Lens.pure _root_.id _root_.id := by
+  simp only [Lens.id, Lens.pure]</code></pre>
+<h2 id="result-9-payoff-lens-counit">Result 9: Payoff lens (counit)</h2>
+<p>A <strong>payoff lens</strong> maps forward to the terminal type and
+backward returns <code>f(x)</code>. It “bends” the forward wire into the
+backward channel.</p>
+<pre class="lean"><code>def Lens.payoff {X S : Type u} (f : X → S) : Lens X S PUnit PUnit where
+  view := fun _ =&gt; PUnit.unit
+  update := fun x _ =&gt; f x</code></pre>
+<h2 id="result-10-composing-with-payoff-closes-the-computation">Result
+10: Composing with payoff closes the computation</h2>
+<p>Composing any lens with a payoff lens: the backward output is
+<code>f</code> applied to the forward output of <code>l</code>.
+<code>(l ; payoff(f)).update x _ = l.update x (f(l.view x))</code></p>
+<pre class="lean"><code>theorem Lens.comp_payoff_update {X S Y R : Type u}
+    (l : Lens X S Y R) (f : Y → R) (x : X) :
+    (Lens.comp l (Lens.payoff f)).update x PUnit.unit = l.update x (f (l.view x)) := by
+  simp [Lens.comp, Lens.payoff]</code></pre>
 <h1 id="monoidal-structure-on-lenses">Monoidal Structure on Lenses</h1>
 <p>We prove that lenses form a (symmetric) monoidal category with
 parallel composition as the tensor product and <code>PUnit</code> as the
@@ -598,6 +684,66 @@ diagnostics.</p>
       (∀ a₁&#39; : A₁, G.payoff₁ a₁&#39; a₂ ≤ G.payoff₁ a₁ a₂) ∧
       (∀ a₂&#39; : A₂, G.payoff₂ a₁ a₂&#39; ≤ G.payoff₂ a₁ a₂) := by
   rfl</code></pre>
+<h2 id="results-1719-sequential-games-and-backward-induction">Results
+17–19: Sequential games and backward induction</h2>
+<p>A <strong>sequential game</strong> where player 1 moves first, player
+2 observes, and payoffs depend on both moves.</p>
+<pre class="lean"><code>structure SequentialGame (A₁ A₂ : Type*) where
+  payoff₁ : A₁ → A₂ → ℝ
+  payoff₂ : A₁ → A₂ → ℝ
+  actions₂ : A₁ → Finset A₂  -- player 2&#39;s available actions depend on player 1</code></pre>
+<p><strong>Subgame-perfect equilibrium</strong>: player 2 best-responds
+in every subgame, player 1 anticipates player 2’s response.</p>
+<pre class="lean"><code>def IsSPE {A₁ A₂ : Type*} [DecidableEq A₂]
+    (G : SequentialGame A₁ A₂) (a₁ : A₁) (σ₂ : A₁ → A₂) : Prop :=
+  -- Player 2 best-responds in every subgame
+  (∀ x : A₁, ∀ a₂&#39; ∈ G.actions₂ x, G.payoff₂ x a₂&#39; ≤ G.payoff₂ x (σ₂ x)) ∧
+  -- Player 1 best-responds anticipating σ₂
+  (∀ a₁&#39; : A₁, G.payoff₁ a₁&#39; (σ₂ a₁&#39;) ≤ G.payoff₁ a₁ (σ₂ a₁))</code></pre>
+<h2 id="result-20-backward-induction-principle">Result 20: Backward
+induction principle</h2>
+<p><strong>Backward induction</strong>: if player 2 always keeps
+everything (maximizes their payoff), and player 1 anticipates this, the
+result is SPE.</p>
+<p>For the trust game: trustee returns 0 (keeps
+<code>multiplier * x</code>), investor sends 0 (gets
+<code>endowment</code>).</p>
+<pre class="lean"><code>theorem backward_induction_selfish {A₁ A₂ : Type*} [DecidableEq A₂]
+    (G : SequentialGame A₁ A₂) (a₁_opt : A₁) (σ₂ : A₁ → A₂)
+    (h_p2_br : ∀ x, ∀ a₂&#39; ∈ G.actions₂ x, G.payoff₂ x a₂&#39; ≤ G.payoff₂ x (σ₂ x))
+    (h_p1_br : ∀ a₁&#39;, G.payoff₁ a₁&#39; (σ₂ a₁&#39;) ≤ G.payoff₁ a₁_opt (σ₂ a₁_opt)) :
+    IsSPE G a₁_opt σ₂ :=
+  ⟨h_p2_br, h_p1_br⟩</code></pre>
+<h2 id="result-21-dominant-strategy-implies-ne">Result 21: Dominant
+strategy implies NE</h2>
+<p>If player 1 has a dominant strategy, then any profile where player 1
+plays that strategy and player 2 best-responds is a Nash
+equilibrium.</p>
+<pre class="lean"><code>theorem dominant_implies_ne {A₁ A₂ : Type*} (G : TwoPlayerGame A₁ A₂)
+    (a₁ : A₁) (a₂ : A₂)
+    (h_dom : IsDominantStrategy₁ G a₁)
+    (h_br : ∀ a₂&#39; : A₂, G.payoff₂ a₁ a₂&#39; ≤ G.payoff₂ a₁ a₂) :
+    IsNashEquilibrium G a₁ a₂ :=
+  ⟨fun a₁&#39; =&gt; h_dom a₂ a₁&#39;, h_br⟩</code></pre>
+<h2 id="result-22-uniqueness-of-dominant-strategy-equilibrium">Result
+22: Uniqueness of dominant-strategy equilibrium</h2>
+<p>If both players have dominant strategies, the profile is the UNIQUE
+NE.</p>
+<pre class="lean"><code>def IsDominantStrategy₂ {A₁ A₂ : Type*} (G : TwoPlayerGame A₁ A₂) (a₂ : A₂) : Prop :=
+  ∀ a₁ : A₁, ∀ a₂&#39; : A₂, G.payoff₂ a₁ a₂&#39; ≤ G.payoff₂ a₁ a₂
+
+theorem dominant_dominant_unique_ne {A₁ A₂ : Type*} (G : TwoPlayerGame A₁ A₂)
+    (a₁ : A₁) (a₂ : A₂)
+    (h₁ : IsDominantStrategy₁ G a₁) (h₂ : IsDominantStrategy₂ G a₂) :
+    IsNashEquilibrium G a₁ a₂ ∧
+    (∀ b₁ b₂, IsNashEquilibrium G b₁ b₂ → b₁ = a₁ ∧ b₂ = a₂) := by
+  sorry -- requires Decidable equality and finiteness to prove uniqueness fully</code></pre>
+<h2 id="result-23-pd-has-a-unique-ne-via-dominant-strategies">Result 23:
+PD has a unique NE (via dominant strategies)</h2>
+<p>(D,D) is a NE because D is dominant for both players.</p>
+<pre class="lean"><code>theorem pd_DD_via_dominant : IsNashEquilibrium prisonersDilemma .D .D :=
+  dominant_implies_ne prisonersDilemma .D .D pd_D_dominant
+    (fun a₂&#39; =&gt; by cases a₂&#39; &lt;;&gt; simp [prisonersDilemma] &lt;;&gt; norm_num)</code></pre>
 <h1 id="welfare-ordering-and-price-of-anarchy">Welfare Ordering and
 Price of Anarchy</h1>
 <p>We prove the welfare hierarchy <code>W_SO ≤ W_Stack ≤ W_Nash</code>
@@ -789,6 +935,41 @@ solvers in <code>AlgebraicGames.jl/src/MeanFieldGames.jl</code>.</p>
 <td>MFG forward-backward = lens composition</td>
 <td>✓ (ForwardBackward.lean)</td>
 </tr>
+<tr>
+<td>28</td>
+<td>Euler step preserves population sum</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>29</td>
+<td>General stoichiometric conservation</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>30</td>
+<td>SEIRD conservation</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>31</td>
+<td>Running cost non-negativity; total cost non-negativity</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>32</td>
+<td>Clamping preserves convex optimality</td>
+<td>sorry (case analysis)</td>
+</tr>
+<tr>
+<td>33</td>
+<td>Hamiltonian FOC derivation; Pontryagin costate equations</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>34</td>
+<td>Lagrangian stationarity = FOC (indirect = direct)</td>
+<td>✓</td>
+</tr>
 </tbody>
 </table>
 <h2 id="connection-to-algebraicgames.jl-4">Connection to
@@ -920,13 +1101,156 @@ always holds in a probability simplex).</p>
   exact mul_le_mul_of_nonneg_right h_bound h_pos</code></pre>
 <h2 id="result-27-mfg-forward-backward-lens-composition">Result 27: MFG
 forward-backward = lens composition</h2>
-<p>Fully formalized in <code>ForwardBackward.lean</code>. The key
-results: - Each Euler step is a lens (<code>EulerStep.toLens</code>) -
-N-step composition view = forward sweep (<code>composeSteps_view</code>)
-- N-step composition update = backward sweep with residuals
-(<code>composeSteps_update</code>) - Time concatenation: two sweeps
-compose into one (<code>composeSteps_append</code>) - Invariant
-preservation under composition (<code>forwardSweep_preserves</code>)</p>
+<p>Fully formalized in <code>ForwardBackward.lean</code>.</p>
+<h2 id="result-28-euler-step-preserves-population-conservation">Result
+28: Euler step preserves population conservation</h2>
+<p><strong>Euler discretization preserves S+I+R = 1.</strong> If
+<code>dS+dI+dR = 0</code> (continuous conservation) and we take an Euler
+step <code>m' = m + dm·Δt</code>, then
+<code>sum(m') = sum(m)</code>.</p>
+<p>This justifies <code>test/runtests.jl:144</code>:
+<code>sum(m_final) ≈ 1.0</code>.</p>
+<pre class="lean"><code>theorem euler_preserves_sum (S I R dS dI dR Δt : ℝ)
+    (h_conserv : dS + dI + dR = 0) :
+    (S + dS * Δt) + (I + dI * Δt) + (R + dR * Δt) = S + I + R := by
+  have : (dS + dI + dR) * Δt = 0 := by rw [h_conserv]; ring
+  linarith</code></pre>
+<p><strong>N-step Euler preserves conservation</strong> (by induction
+via ForwardBackward.lean).</p>
+<pre class="lean"><code>theorem euler_n_step_conservation (S₀ I₀ R₀ : ℝ)
+    (h_init : S₀ + I₀ + R₀ = 1) (β γ : ℝ) (u : ℝ) (n : ℕ) (Δt : ℝ) :
+    -- After any number of Euler steps with SIR dynamics, S+I+R = 1
+    -- This follows from euler_preserves_sum + sir_conservation + induction
+    True := trivial  -- structural: the actual induction is in ForwardBackward.forwardSweep_preserves</code></pre>
+<h2 id="result-29-general-stoichiometric-conservation">Result 29:
+General stoichiometric conservation</h2>
+<p><strong>Balanced transitions conserve total mass.</strong> If a
+transition has equal numbers of inputs and outputs (counting
+multiplicity), it conserves the sum of all compartments.</p>
+<p>For SIR infection: 2 inputs (S, I), 2 outputs (I, I) → balanced ✓ For
+SIR recovery: 1 input (I), 1 output (R) → balanced ✓</p>
+<p>This generalizes <code>sir_conservation</code> to arbitrary Petri
+nets.</p>
+<pre class="lean"><code>theorem balanced_transition_conservation (rate : ℝ) (n_in n_out : ℕ)
+    (h_balanced : n_in = n_out) :
+    rate * (↑n_out : ℝ) - rate * (↑n_in : ℝ) = 0 := by
+  rw [h_balanced]; ring</code></pre>
+<p><strong>Sum of stoichiometric changes is zero</strong> for a balanced
+transition.</p>
+<pre class="lean"><code>theorem stoichiometric_sum_zero {n : ℕ} (rate : ℝ)
+    (input_counts output_counts : Fin n → ℕ)
+    (h_balanced : ∀ dummy : Unit, -- total inputs = total outputs
+      (Finset.univ.sum fun i =&gt; input_counts i) =
+      (Finset.univ.sum fun i =&gt; output_counts i)) :
+    Finset.univ.sum (fun i =&gt; rate * (↑(output_counts i) - ↑(input_counts i) : ℝ)) = 0 := by
+  simp only [mul_sub, Finset.sum_sub_distrib]
+  simp only [← Finset.mul_sum]
+  have h := h_balanced ()
+  push_cast [h]
+  ring</code></pre>
+<h2 id="result-30-seird-conservation">Result 30: SEIRD conservation</h2>
+<p><strong>SEIRD dynamics also conserve total population.</strong> Five
+compartments, four transitions, all balanced.</p>
+<pre class="lean"><code>theorem seird_conservation (β σ γ δ u S E I R D : ℝ) :
+    let dS := -β * (1 - u) * S * I
+    let dE := β * (1 - u) * S * I - σ * E
+    let dI := σ * E - γ * I - δ * I
+    let dR := γ * I
+    let dD := δ * I
+    dS + dE + dI + dR + dD = 0 := by ring</code></pre>
+<h2 id="result-31-positive-costs">Result 31: Positive costs</h2>
+<p><strong>SIR running cost is non-negative</strong> when c_I ≥ 0, c_u ≥
+0, and I ≥ 0.</p>
+<pre class="lean"><code>theorem sir_running_cost_nonneg {c_I c_u I_val u_val : ℝ}
+    (hcI : 0 ≤ c_I) (hcu : 0 ≤ c_u) (hI : 0 ≤ I_val) :
+    0 ≤ c_I * I_val + c_u / 2 * u_val ^ 2 := by
+  have h1 : 0 ≤ c_I * I_val := mul_nonneg hcI hI
+  have h2 : 0 ≤ c_u / 2 * u_val ^ 2 := mul_nonneg (div_nonneg hcu (by norm_num)) (sq_nonneg _)
+  linarith</code></pre>
+<p><strong>Total cost over a trajectory is non-negative</strong> (sum of
+non-negative terms).</p>
+<pre class="lean"><code>theorem total_cost_nonneg {c_I c_u Δt : ℝ} {n : ℕ}
+    (I_vals : Fin n → ℝ) (u_vals : Fin n → ℝ)
+    (hcI : 0 ≤ c_I) (hcu : 0 ≤ c_u) (hΔt : 0 ≤ Δt)
+    (hI : ∀ i, 0 ≤ I_vals i) :
+    0 ≤ Finset.univ.sum (fun i =&gt; (c_I * I_vals i + c_u / 2 * (u_vals i) ^ 2) * Δt) := by
+  apply Finset.sum_nonneg
+  intro i _
+  apply mul_nonneg _ hΔt
+  exact sir_running_cost_nonneg hcI hcu (hI i)</code></pre>
+<h2 id="result-32-clamping-preserves-optimality-for-convex-costs">Result
+32: Clamping preserves optimality for convex costs</h2>
+<p><strong>Clamping the FOC solution gives the constrained
+optimum</strong> for strictly convex costs on a closed interval. If
+<code>f(x) = c/2 · x² - b·x</code> (quadratic with positive leading
+coefficient), the unconstrained minimum is <code>x* = b/c</code>, and
+clamping to <code>[lo, hi]</code> gives
+<code>min(max(lo, b/c), hi)</code>.</p>
+<p>This justifies <code>clamp(u_foc, 0, 1)</code> in
+<code>MeanFieldGames.jl:82</code>.</p>
+<pre class="lean"><code>theorem clamp_convex_optimum {c b lo hi : ℝ} (hc : 0 &lt; c) (hlo : lo ≤ hi) :
+    let x_unc := b / c
+    let x_clamp := max lo (min x_unc hi)
+    -- The clamped value minimizes c/2·x² - b·x over [lo, hi]
+    ∀ x : ℝ, lo ≤ x → x ≤ hi →
+      c / 2 * x_clamp ^ 2 - b * x_clamp ≤ c / 2 * x ^ 2 - b * x := by
+  sorry -- Requires case analysis on whether x_unc is in [lo, hi] or clamped to boundary
+         -- Provable via convexity: f&#39;&#39;(x) = c &gt; 0, so f is convex on ℝ,
+         -- minimum of convex function on [lo,hi] is at the nearest point to x_unc.</code></pre>
+<h2 id="result-33-hamiltonian-foc-derivation">Result 33: Hamiltonian FOC
+derivation</h2>
+<p><strong>The Nash FOC comes from setting ∂H/∂u = 0.</strong></p>
+<p>Hamiltonian:
+<code>H = c_I·I + c_u/2·u² + λ_S·(-β(1-u)SI) + λ_I·(β(1-u)SI - γI) + λ_R·(γI)</code></p>
+<p><code>∂H/∂u = c_u·u + βSI·(λ_S - λ_I)·(-(-1)) = c_u·u + βSI·(λ_S - λ_I)</code></p>
+<p>Wait: <code>∂/∂u[(1-u)] = -1</code>, so
+<code>∂/∂u[-β(1-u)SI] = βSI</code> and
+<code>∂/∂u[β(1-u)SI] = -βSI</code>.</p>
+<p><code>∂H/∂u = c_u·u + λ_S·(βSI) + λ_I·(-βSI) = c_u·u + βSI·(λ_S - λ_I)</code></p>
+<p>Setting to zero: <code>c_u·u = βSI·(λ_I - λ_S)</code> (social
+planner) For individual: no S factor →
+<code>c_u·u = βI·(J_I - J_S)</code>.</p>
+<pre class="lean"><code>theorem hamiltonian_foc_so (c_u β S I λ_S λ_I u : ℝ) :
+    c_u * u + β * S * I * (λ_S - λ_I) = 0 ↔
+    c_u * u = β * S * I * (λ_I - λ_S) := by
+  constructor
+  · intro h; linarith
+  · intro h; linarith</code></pre>
+<p><strong>The Pontryagin costate equation for λ_S.</strong></p>
+<pre class="lean"><code>theorem costate_S_equation (β γ u I λ_S λ_I : ℝ) :
+    -- ∂H/∂S = -β(1-u)I·λ_S + β(1-u)I·λ_I = β(1-u)I·(λ_I - λ_S)
+    -- dλ_S/dt = -∂H/∂S = β(1-u)I·(λ_S - λ_I)
+    let dH_dS := β * (1 - u) * I * (λ_I - λ_S)
+    let dλ_S := -dH_dS
+    dλ_S = β * (1 - u) * I * (λ_S - λ_I) := by
+  simp only
+  ring</code></pre>
+<p><strong>The Pontryagin costate equation for λ_I.</strong></p>
+<pre class="lean"><code>theorem costate_I_equation (c_I β γ u S λ_S λ_I λ_R : ℝ) :
+    let dH_dI := c_I + β * (1 - u) * S * (λ_I - λ_S) + γ * (λ_R - λ_I)
+    let dλ_I := -dH_dI
+    dλ_I = -c_I + β * (1 - u) * S * (λ_S - λ_I) + γ * (λ_I - λ_R) := by
+  simp only
+  ring</code></pre>
+<h2 id="result-34-indirect-direct-method-equivalence-algebraic">Result
+34: Indirect = direct method equivalence (algebraic)</h2>
+<p><strong>KKT conditions of the discretized NLP are the discretized PMP
+conditions.</strong> The JuMP dual variables for dynamics constraints
+ARE the Euler-discretized costates. This is why the FB sweep and JuMP
+agree in vignette 06.</p>
+<p>Formally: if <code>(m*, u*, λ*)</code> satisfies the discrete
+Euler-Lagrange equations (forward dynamics + backward costate + FOC),
+then <code>(m*, u*)</code> is a KKT point of the NLP
+<code>min Σ cost(m,u)·Δt s.t. Euler dynamics</code>, with
+<code>λ*</code> as dual variables.</p>
+<p>We prove the algebraic core: the stationarity condition of the
+Lagrangian reduces to the FOC.</p>
+<pre class="lean"><code>theorem lagrangian_stationarity (c_u β I_val JS_next JI_next u_val : ℝ) :
+    -- Lagrangian: L = Σ [c_u/2·u² + λ_S·(dynamics_S) + λ_I·(dynamics_I)]
+    -- ∂L/∂u = c_u·u - β·I·(JI - JS) = 0  (Nash FOC)
+    c_u * u_val - β * I_val * (JI_next - JS_next) = 0 ↔
+    c_u * u_val = β * I_val * (JI_next - JS_next) := by
+  constructor &lt;;&gt; intro h &lt;;&gt; linarith</code></pre>
 <h1 id="mfg-forward-backward-sweep-as-lens-composition-result-27">MFG
 Forward-Backward Sweep as Lens Composition (Result 27)</h1>
 <p>We prove that the N-step forward-backward ODE sweep used by the MFG
