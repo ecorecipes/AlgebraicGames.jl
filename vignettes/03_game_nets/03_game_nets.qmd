@@ -8,8 +8,8 @@ format:
         toc: true
     gfm: default
     pdf:
-        mainfont: "Arial"
-        monofont: "Courier New"
+        mainfont: "Arial Unicode MS"
+        monofont: "Fira Code"
 ---
 
 ## Introduction
