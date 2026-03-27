@@ -53,6 +53,10 @@ We start with the SIR model as a Petri net. **Infection** ($S + I \to I + I$ at 
 game = GameNet([:S, :I, :R],
     (:infection, 0.5) => ((:S, :I) => (:I, :I)),
     (:recovery, 0.25) => (:I => :R))
+```
+
+```{julia}
+#| echo: false
 show(stdout, MIME"text/plain"(), game)
 ```
 
@@ -66,6 +70,10 @@ add_decision!(game, :u, :individual; lb=0.0, ub=1.0)
 add_control_link!(game, :u, :infection; modifier=:complement)
 add_cost!(game, :infection_cost, :individual, :linear_state, :I, 1.0)
 add_cost!(game, :distancing_cost, :individual, :quadratic_control, :u, 2.0)
+```
+
+```{julia}
+#| echo: false
 show(stdout, MIME"text/plain"(), game)
 ```
 
@@ -76,6 +84,7 @@ The printout now shows the control modifier: `infection: S + I → I + I [rate=0
 Because the game is a Catlab ACSet, every component is queryable.
 
 ```{julia}
+#| echo: false
 println("Tables: S=$(ns(game)) T=$(nt(game)) P=$(np(game)) D=$(nd(game)) K=$(nk(game))")
 println("States:      ", snames(game))
 println("Players:     ", pnames(game))
@@ -93,6 +102,10 @@ add_decision!(game, :λ, :regulator; lb=0.0, ub=0.5)
 add_control_link!(game, :λ, :infection; modifier=:complement)
 add_cost!(game, :reg_infection, :regulator, :quadratic_state, :I, 5.0)
 add_cost!(game, :lockdown_cost, :regulator, :quadratic_control, :λ, 0.5)
+```
+
+```{julia}
+#| echo: false
 show(stdout, MIME"text/plain"(), game)
 ```
 
@@ -105,6 +118,10 @@ The framework reads the schema to generate executable functions — no hand-writ
 ```{julia}
 vf = acset_vectorfield(game)
 m = [0.99, 0.01, 0.0]
+```
+
+```{julia}
+#| echo: false
 println("No controls:        dm = ", round.(vf(m, [0.0, 0.0], 0), digits=6))
 println("Distancing u=0.3:   dm = ", round.(vf(m, [0.3, 0.0], 0), digits=6))
 println("+ lockdown λ=0.2:   dm = ", round.(vf(m, [0.3, 0.2], 0), digits=6))
@@ -113,6 +130,10 @@ println("+ lockdown λ=0.2:   dm = ", round.(vf(m, [0.3, 0.2], 0), digits=6))
 ```{julia}
 cost_ind = acset_running_cost(game, :individual)
 cost_reg = acset_running_cost(game, :regulator)
+```
+
+```{julia}
+#| echo: false
 println("Individual cost(I=0.1, u=0.3): ", round(cost_ind([0.9,0.1,0.0], [0.3,0.0], 0), digits=4))
 println("Regulator cost(I=0.1, λ=0.2):  ", round(cost_reg([0.9,0.1,0.0], [0.0,0.2], 0), digits=4))
 ```
@@ -122,6 +143,10 @@ println("Regulator cost(I=0.1, λ=0.2):  ", round(cost_reg([0.9,0.1,0.0], [0.0,0
 ```{julia}
 nash = NashNPIGameNet(β=0.5, γ=0.25, c_I=1.0, c_u=2.0)
 stack = StackelbergNPIGameNet(β=0.5, γ=0.25, c_I=1.0, c_u=2.0, c_inf=5.0, c_lam=0.5)
+```
+
+```{julia}
+#| echo: false
 println("Nash:       $(np(nash)) player,  $(nd(nash)) decision,  $(nk(nash)) costs")
 println("Stackelberg: $(np(stack)) players, $(nd(stack)) decisions, $(nk(stack)) costs")
 ```

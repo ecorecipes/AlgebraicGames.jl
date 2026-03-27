@@ -181,9 +181,12 @@ window.Quarto = {
 <p>The simplest lens passes everything through unchanged — it is the identity morphism in the lens category. No transformation forward, no transformation backward.</p>
 <div id="6" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>id <span class="op">=</span> <span class="fu">identity_lens</span>()</span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>y, back <span class="op">=</span> id.<span class="fu">run</span>(<span class="fl">42</span>)</span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Forward:  42 → </span><span class="sc">$</span>y<span class="st">"</span>)</span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Backward: 10 → </span><span class="sc">$</span>(<span class="fu">back</span>(<span class="fl">10</span>))<span class="st">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>y, back <span class="op">=</span> id.<span class="fu">run</span>(<span class="fl">42</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<pre><code>(42, identity)</code></pre>
+</div>
+</div>
+<div id="8" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-stdout">
 <pre><code>Forward:  42 → 42
 Backward: 10 → 10</code></pre>
@@ -193,11 +196,14 @@ Backward: 10 → 10</code></pre>
 <section id="pure-lens" class="level2">
 <h2 class="anchored" data-anchor-id="pure-lens">Pure Lens</h2>
 <p>A <code>pure_lens(f, g)</code> applies independent functions in each direction. The backward function <code>g</code> does <strong>not</strong> depend on the forward input — there is no shared state between the two passes. This is the simplest non-trivial lens.</p>
-<div id="8" class="cell" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>double_halve <span class="op">=</span> <span class="fu">pure_lens</span>(x <span class="op">-&gt;</span> <span class="fl">2</span>x, r <span class="op">-&gt;</span> r <span class="op">/</span> <span class="fl">2</span>)</span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>y, back <span class="op">=</span> double_halve.<span class="fu">run</span>(<span class="fl">5</span>)</span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Forward:  5 → </span><span class="sc">$</span>y<span class="st">  (doubled)"</span>)</span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Backward: 8 → </span><span class="sc">$</span>(<span class="fu">back</span>(<span class="fl">8</span>))<span class="st">  (halved)"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="10" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>double_halve <span class="op">=</span> <span class="fu">pure_lens</span>(x <span class="op">-&gt;</span> <span class="fl">2</span>x, r <span class="op">-&gt;</span> r <span class="op">/</span> <span class="fl">2</span>)</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>y, back <span class="op">=</span> double_halve.<span class="fu">run</span>(<span class="fl">5</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<pre><code>(10, var"#5#6"())</code></pre>
+</div>
+</div>
+<div id="12" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-stdout">
 <pre><code>Forward:  5 → 10  (doubled)
 Backward: 8 → 4.0  (halved)</code></pre>
@@ -208,11 +214,14 @@ Backward: 8 → 4.0  (halved)</code></pre>
 <h2 class="anchored" data-anchor-id="stateful-lens">Stateful Lens</h2>
 <p>A <code>stateful_lens(get, set)</code> is the classic getter/setter pattern from functional programming. Crucially, the backward function depends on the forward input <code>x</code> — this is the <strong>residual</strong>, captured in a closure. This is what makes lenses more powerful than pairs of independent functions.</p>
 <p>In optimal control, the residual is the forward trajectory that the backward (adjoint) pass needs to compute costates.</p>
-<div id="10" class="cell" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>sq_lens <span class="op">=</span> <span class="fu">stateful_lens</span>(x <span class="op">-&gt;</span> x<span class="op">^</span><span class="fl">2</span>, (x, r) <span class="op">-&gt;</span> x <span class="op">+</span> r)</span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>y, back <span class="op">=</span> sq_lens.<span class="fu">run</span>(<span class="fl">3</span>)</span>
-<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Forward:  3 → </span><span class="sc">$</span>y<span class="st">  (squared)"</span>)</span>
-<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Backward: 1 → </span><span class="sc">$</span>(<span class="fu">back</span>(<span class="fl">1</span>))<span class="st">  (3 + 1 = 4, using residual x=3)"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="14" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>sq_lens <span class="op">=</span> <span class="fu">stateful_lens</span>(x <span class="op">-&gt;</span> x<span class="op">^</span><span class="fl">2</span>, (x, r) <span class="op">-&gt;</span> x <span class="op">+</span> r)</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>y, back <span class="op">=</span> sq_lens.<span class="fu">run</span>(<span class="fl">3</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<pre><code>(9, AlgebraicGames.var"#stateful_lens##2#stateful_lens##3"{Int64, var"#11#12"}(3, var"#11#12"()))</code></pre>
+</div>
+</div>
+<div id="16" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-stdout">
 <pre><code>Forward:  3 → 9  (squared)
 Backward: 1 → 4  (3 + 1 = 4, using residual x=3)</code></pre>
@@ -223,14 +232,17 @@ Backward: 1 → 4  (3 + 1 = 4, using residual x=3)</code></pre>
 <section id="sequential-composition" class="level2">
 <h2 class="anchored" data-anchor-id="sequential-composition">Sequential Composition</h2>
 <p>Sequential composition chains two lenses: <code>l1</code> then <code>l2</code>. The forward pass composes covariantly (<code>l2 ∘ l1</code>), while the backward pass composes <strong>contravariantly</strong> — in reverse order (<code>back1 ∘ back2</code>). This reversal is fundamental: it is why the backward sweep in optimal control goes from time <span class="math inline">\(T\)</span> back to time <span class="math inline">\(0\)</span>.</p>
-<div id="12" class="cell" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>l1 <span class="op">=</span> <span class="fu">pure_lens</span>(x <span class="op">-&gt;</span> x <span class="op">+</span> <span class="fl">1</span>, r <span class="op">-&gt;</span> r <span class="op">*</span> <span class="fl">2</span>)   <span class="co"># forward: +1, backward: ×2</span></span>
-<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>l2 <span class="op">=</span> <span class="fu">pure_lens</span>(x <span class="op">-&gt;</span> x <span class="op">*</span> <span class="fl">3</span>, r <span class="op">-&gt;</span> r <span class="op">-</span> <span class="fl">1</span>)   <span class="co"># forward: ×3, backward: -1</span></span>
-<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>l12 <span class="op">=</span> <span class="fu">compose_seq</span>(l1, l2)</span>
-<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>y, back <span class="op">=</span> l12.<span class="fu">run</span>(<span class="fl">5</span>)</span>
-<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Forward:  5 →(+1)→ 6 →(×3)→ </span><span class="sc">$</span>y<span class="st">"</span>)</span>
-<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Backward: 10 →(-1)→ 9 →(×2)→ </span><span class="sc">$</span>(<span class="fu">back</span>(<span class="fl">10</span>))<span class="st">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="18" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>l1 <span class="op">=</span> <span class="fu">pure_lens</span>(x <span class="op">-&gt;</span> x <span class="op">+</span> <span class="fl">1</span>, r <span class="op">-&gt;</span> r <span class="op">*</span> <span class="fl">2</span>)   <span class="co"># forward: +1, backward: ×2</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>l2 <span class="op">=</span> <span class="fu">pure_lens</span>(x <span class="op">-&gt;</span> x <span class="op">*</span> <span class="fl">3</span>, r <span class="op">-&gt;</span> r <span class="op">-</span> <span class="fl">1</span>)   <span class="co"># forward: ×3, backward: -1</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>l12 <span class="op">=</span> <span class="fu">compose_seq</span>(l1, l2)</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>y, back <span class="op">=</span> l12.<span class="fu">run</span>(<span class="fl">5</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<pre><code>(18, AlgebraicGames.var"#compose_seq##2#compose_seq##3"{var"#23#24", var"#17#18"}(var"#23#24"(), var"#17#18"()))</code></pre>
+</div>
+</div>
+<div id="20" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-stdout">
 <pre><code>Forward:  5 →(+1)→ 6 →(×3)→ 18
 Backward: 10 →(-1)→ 9 →(×2)→ 18</code></pre>
@@ -239,16 +251,18 @@ Backward: 10 →(-1)→ 9 →(×2)→ 18</code></pre>
 <section id="associativity" class="level3">
 <h3 class="anchored" data-anchor-id="associativity">Associativity</h3>
 <p>Lens composition is associative — <code>(l1;l2);l3 = l1;(l2;l3)</code>. This is proved formally in <code>LensCategory.lean</code> (Result 5) and is what makes lenses the morphisms of a category.</p>
-<div id="14" class="cell" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>l3 <span class="op">=</span> <span class="fu">pure_lens</span>(x <span class="op">-&gt;</span> x <span class="op">-</span> <span class="fl">2</span>, r <span class="op">-&gt;</span> r <span class="op">+</span> <span class="fl">5</span>)</span>
-<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>way1 <span class="op">=</span> <span class="fu">compose_seq</span>(<span class="fu">compose_seq</span>(l1, l2), l3)</span>
-<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>way2 <span class="op">=</span> <span class="fu">compose_seq</span>(l1, <span class="fu">compose_seq</span>(l2, l3))</span>
-<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>y1, b1 <span class="op">=</span> way1.<span class="fu">run</span>(<span class="fl">10</span>)</span>
-<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>y2, b2 <span class="op">=</span> way2.<span class="fu">run</span>(<span class="fl">10</span>)</span>
-<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"((l1;l2);l3)(10) = </span><span class="sc">$</span>y1<span class="st">,  backward(0) = </span><span class="sc">$</span>(<span class="fu">b1</span>(<span class="fl">0</span>))<span class="st">"</span>)</span>
-<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"(l1;(l2;l3))(10) = </span><span class="sc">$</span>y2<span class="st">,  backward(0) = </span><span class="sc">$</span>(<span class="fu">b2</span>(<span class="fl">0</span>))<span class="st">"</span>)</span>
-<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Associative: </span><span class="sc">$</span>(y1 <span class="op">==</span> y2 <span class="op">&amp;&amp;</span> <span class="fu">b1</span>(<span class="fl">0</span>) <span class="op">==</span> <span class="fu">b2</span>(<span class="fl">0</span>))<span class="st">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="22" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>l3 <span class="op">=</span> <span class="fu">pure_lens</span>(x <span class="op">-&gt;</span> x <span class="op">-</span> <span class="fl">2</span>, r <span class="op">-&gt;</span> r <span class="op">+</span> <span class="fl">5</span>)</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>way1 <span class="op">=</span> <span class="fu">compose_seq</span>(<span class="fu">compose_seq</span>(l1, l2), l3)</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>way2 <span class="op">=</span> <span class="fu">compose_seq</span>(l1, <span class="fu">compose_seq</span>(l2, l3))</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>y1, b1 <span class="op">=</span> way1.<span class="fu">run</span>(<span class="fl">10</span>)</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>y2, b2 <span class="op">=</span> way2.<span class="fu">run</span>(<span class="fl">10</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<pre><code>(31, AlgebraicGames.var"#compose_seq##2#compose_seq##3"{AlgebraicGames.var"#compose_seq##2#compose_seq##3"{var"#29#30", var"#23#24"}, var"#17#18"}(AlgebraicGames.var"#compose_seq##2#compose_seq##3"{var"#29#30", var"#23#24"}(var"#29#30"(), var"#23#24"()), var"#17#18"()))</code></pre>
+</div>
+</div>
+<div id="24" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-stdout">
 <pre><code>((l1;l2);l3)(10) = 31,  backward(0) = 8
 (l1;(l2;l3))(10) = 31,  backward(0) = 8
@@ -260,14 +274,17 @@ Associative: true</code></pre>
 <section id="parallel-composition" class="level2">
 <h2 class="anchored" data-anchor-id="parallel-composition">Parallel Composition</h2>
 <p>Parallel composition runs two lenses side-by-side on tuples — the monoidal product <code>⊗</code>. This models <strong>simultaneous</strong> independent computations: two players choosing actions at the same time, or two population groups evolving in parallel.</p>
-<div id="16" class="cell" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>la <span class="op">=</span> <span class="fu">pure_lens</span>(x <span class="op">-&gt;</span> x <span class="op">+</span> <span class="fl">1</span>, identity)</span>
-<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>lb <span class="op">=</span> <span class="fu">pure_lens</span>(x <span class="op">-&gt;</span> x <span class="op">*</span> <span class="fl">2</span>, identity)</span>
-<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>lab <span class="op">=</span> <span class="fu">compose_par</span>(la, lb)</span>
-<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>y, back <span class="op">=</span> lab.<span class="fu">run</span>((<span class="fl">5</span>, <span class="fl">3</span>))</span>
-<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Forward:  (5, 3) → </span><span class="sc">$</span>y<span class="st">"</span>)</span>
-<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Backward: (10, 20) → </span><span class="sc">$</span>(<span class="fu">back</span>((<span class="fl">10</span>, <span class="fl">20</span>)))<span class="st">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="26" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>la <span class="op">=</span> <span class="fu">pure_lens</span>(x <span class="op">-&gt;</span> x <span class="op">+</span> <span class="fl">1</span>, identity)</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>lb <span class="op">=</span> <span class="fu">pure_lens</span>(x <span class="op">-&gt;</span> x <span class="op">*</span> <span class="fl">2</span>, identity)</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>lab <span class="op">=</span> <span class="fu">compose_par</span>(la, lb)</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>y, back <span class="op">=</span> lab.<span class="fu">run</span>((<span class="fl">5</span>, <span class="fl">3</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<pre><code>((6, 6), AlgebraicGames.var"#compose_par##2#compose_par##3"{typeof(identity), typeof(identity)}(identity, identity))</code></pre>
+</div>
+</div>
+<div id="28" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-stdout">
 <pre><code>Forward:  (5, 3) → (6, 6)
 Backward: (10, 20) → (10, 20)</code></pre>
@@ -277,11 +294,14 @@ Backward: (10, 20) → (10, 20)</code></pre>
 <section id="payoff-lens" class="level2">
 <h2 class="anchored" data-anchor-id="payoff-lens">Payoff Lens</h2>
 <p>A <code>payoff_lens(f)</code> converts forward output into backward payoff — it “closes” a computation by bending the forward wire into the backward channel. In game theory, this is the <strong>counit</strong>: it takes the players’ actions and returns their payoffs, which then flow backward to inform future decisions.</p>
-<div id="18" class="cell" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>pl <span class="op">=</span> <span class="fu">payoff_lens</span>(x <span class="op">-&gt;</span> x <span class="op">*</span> <span class="fl">10</span>)</span>
-<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>y, back <span class="op">=</span> pl.<span class="fu">run</span>(<span class="fl">5</span>)</span>
-<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Forward:  5 → </span><span class="sc">$</span>y<span class="st">  (nothing — terminal)"</span>)</span>
-<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Backward: anything → </span><span class="sc">$</span>(<span class="fu">back</span>(<span class="op">:</span>ignored))<span class="st">  (payoff = 5 × 10)"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="30" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>pl <span class="op">=</span> <span class="fu">payoff_lens</span>(x <span class="op">-&gt;</span> x <span class="op">*</span> <span class="fl">10</span>)</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>y, back <span class="op">=</span> pl.<span class="fu">run</span>(<span class="fl">5</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<pre><code>(nothing, AlgebraicGames.var"#payoff_lens##2#payoff_lens##3"{Int64, var"#38#39"}(5, var"#38#39"()))</code></pre>
+</div>
+</div>
+<div id="32" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-stdout">
 <pre><code>Forward:  5 → nothing  (nothing — terminal)
 Backward: anything → 50  (payoff = 5 × 10)</code></pre>
@@ -291,24 +311,33 @@ Backward: anything → 50  (payoff = 5 × 10)</code></pre>
 <section id="connection-to-the-mfg-forward-backward-sweep" class="level2">
 <h2 class="anchored" data-anchor-id="connection-to-the-mfg-forward-backward-sweep">Connection to the MFG Forward-Backward Sweep</h2>
 <p>The lens structure directly encodes the forward-backward ODE sweep used in mean field games. Each Euler time step of the SIR model is a <strong>stateful lens</strong>: the forward pass advances the population state <span class="math inline">\((S, I, R)\)</span>, and the backward pass propagates the value function <span class="math inline">\((J_S, J_I, J_R)\)</span> using the population state as a residual.</p>
-<div id="20" class="cell" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>β, γ, Δt <span class="op">=</span> <span class="fl">0.5</span>, <span class="fl">0.25</span>, <span class="fl">0.1</span></span>
-<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>euler_step <span class="op">=</span> <span class="fu">stateful_lens</span>(</span>
-<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    m <span class="op">-&gt;</span> [m[<span class="fl">1</span>] <span class="op">-</span> β<span class="op">*</span>m[<span class="fl">1</span>]<span class="op">*</span>m[<span class="fl">2</span>]<span class="op">*</span>Δt, m[<span class="fl">2</span>] <span class="op">+</span> (β<span class="op">*</span>m[<span class="fl">1</span>]<span class="op">*</span>m[<span class="fl">2</span>] <span class="op">-</span> γ<span class="op">*</span>m[<span class="fl">2</span>])<span class="op">*</span>Δt, m[<span class="fl">3</span>] <span class="op">+</span> γ<span class="op">*</span>m[<span class="fl">2</span>]<span class="op">*</span>Δt],</span>
-<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    (m, J) <span class="op">-&gt;</span> J <span class="op">.+</span> [<span class="fl">0.0</span>, <span class="fl">1.0</span>, <span class="fl">0.0</span>] <span class="op">.*</span> Δt</span>
-<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>m0 <span class="op">=</span> [<span class="fl">0.99</span>, <span class="fl">0.01</span>, <span class="fl">0.0</span>]</span>
-<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>m1, back <span class="op">=</span> euler_step.<span class="fu">run</span>(m0)</span>
-<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Forward: S₀=</span><span class="sc">$</span>(m0[<span class="fl">1</span>])<span class="st"> → S₁=</span><span class="sc">$</span>(<span class="fu">round</span>(m1[<span class="fl">1</span>], digits<span class="op">=</span><span class="fl">4</span>))<span class="st">"</span>)</span>
-<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"         I₀=</span><span class="sc">$</span>(m0[<span class="fl">2</span>])<span class="st"> → I₁=</span><span class="sc">$</span>(<span class="fu">round</span>(m1[<span class="fl">2</span>], digits<span class="op">=</span><span class="fl">4</span>))<span class="st">"</span>)</span>
-<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a>J1 <span class="op">=</span> [<span class="fl">0.0</span>, <span class="fl">0.0</span>, <span class="fl">0.0</span>]</span>
-<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a>J0 <span class="op">=</span> <span class="fu">back</span>(J1)</span>
-<span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Backward: J(1)=</span><span class="sc">$</span>J1<span class="st"> → J(0)=</span><span class="sc">$</span>(<span class="fu">round</span>.(J0, digits<span class="op">=</span><span class="fl">4</span>))<span class="st">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="34" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb24"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a>β, γ, Δt <span class="op">=</span> <span class="fl">0.5</span>, <span class="fl">0.25</span>, <span class="fl">0.1</span></span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>euler_step <span class="op">=</span> <span class="fu">stateful_lens</span>(</span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>    m <span class="op">-&gt;</span> [m[<span class="fl">1</span>] <span class="op">-</span> β<span class="op">*</span>m[<span class="fl">1</span>]<span class="op">*</span>m[<span class="fl">2</span>]<span class="op">*</span>Δt, m[<span class="fl">2</span>] <span class="op">+</span> (β<span class="op">*</span>m[<span class="fl">1</span>]<span class="op">*</span>m[<span class="fl">2</span>] <span class="op">-</span> γ<span class="op">*</span>m[<span class="fl">2</span>])<span class="op">*</span>Δt, m[<span class="fl">3</span>] <span class="op">+</span> γ<span class="op">*</span>m[<span class="fl">2</span>]<span class="op">*</span>Δt],</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>    (m, J) <span class="op">-&gt;</span> J <span class="op">.+</span> [<span class="fl">0.0</span>, <span class="fl">1.0</span>, <span class="fl">0.0</span>] <span class="op">.*</span> Δt</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>m0 <span class="op">=</span> [<span class="fl">0.99</span>, <span class="fl">0.01</span>, <span class="fl">0.0</span>]</span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>m1, back <span class="op">=</span> euler_step.<span class="fu">run</span>(m0)</span>
+<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Forward: S₀=</span><span class="sc">$</span>(m0[<span class="fl">1</span>])<span class="st"> → S₁=</span><span class="sc">$</span>(<span class="fu">round</span>(m1[<span class="fl">1</span>], digits<span class="op">=</span><span class="fl">4</span>))<span class="st">"</span>)</span>
+<span id="cb24-10"><a href="#cb24-10" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"         I₀=</span><span class="sc">$</span>(m0[<span class="fl">2</span>])<span class="st"> → I₁=</span><span class="sc">$</span>(<span class="fu">round</span>(m1[<span class="fl">2</span>], digits<span class="op">=</span><span class="fl">4</span>))<span class="st">"</span>)</span>
+<span id="cb24-11"><a href="#cb24-11" aria-hidden="true" tabindex="-1"></a>J1 <span class="op">=</span> [<span class="fl">0.0</span>, <span class="fl">0.0</span>, <span class="fl">0.0</span>]</span>
+<span id="cb24-12"><a href="#cb24-12" aria-hidden="true" tabindex="-1"></a>J0 <span class="op">=</span> <span class="fu">back</span>(J1)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>Forward: S₀=0.99 → S₁=0.9895
-         I₀=0.01 → I₁=0.0102
-Backward: J(1)=[0.0, 0.0, 0.0] → J(0)=[0.0, 0.1, 0.0]</code></pre>
+         I₀=0.01 → I₁=0.0102</code></pre>
+</div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<pre><code>3-element Vector{Float64}:
+ 0.0
+ 0.1
+ 0.0</code></pre>
+</div>
+</div>
+<div id="36" class="cell" data-execution_count="1">
+<div class="cell-output cell-output-stdout">
+<pre><code>Backward: J(1)=[0.0, 0.0, 0.0] → J(0)=[0.0, 0.1, 0.0]</code></pre>
 </div>
 </div>
 <p>The key insight: <strong>composing <span class="math inline">\(N\)</span> Euler step lenses gives the full forward-backward sweep</strong>. The forward sweep computes <span class="math inline">\(m(0) \to m(1) \to \ldots \to m(T)\)</span>, and the backward sweep computes <span class="math inline">\(J(T) \to J(T{-}1) \to \ldots \to J(0)\)</span>, with each backward step using the stored forward state as its residual. This is proved formally in <code>ForwardBackward.lean</code> (Results 27b–27d).</p>

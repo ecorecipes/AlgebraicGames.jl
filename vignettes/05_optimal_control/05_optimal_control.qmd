@@ -57,6 +57,10 @@ m1 = Model(Ipopt.Optimizer); set_silent(m1)
 @constraint(m1, sum(v[t]*Δt for t in 1:N) <= v_total)
 @objective(m1, Min, mC[N+1])
 optimize!(m1)
+```
+
+```{julia}
+#| echo: false
 @printf("Lockdown: C(T)=%.4f, peak I=%.4f\n", value(mC[N+1]), maximum(value.(mI)))
 ```
 
@@ -86,6 +90,10 @@ m2 = Model(Ipopt.Optimizer); set_silent(m2)
 @constraint(m2, sum(vv[t]*vS[t]*Δt for t in 1:N) <= vax_total)
 @objective(m2, Min, vC[N+1])
 optimize!(m2)
+```
+
+```{julia}
+#| echo: false
 @printf("Vaccination: C(T)=%.4f, peak I=%.4f\n", value(vC[N+1]), maximum(value.(vI)))
 ```
 
@@ -114,6 +122,10 @@ m3 = Model(Ipopt.Optimizer); set_silent(m3)
 @constraint(m3, [t=1:N+1], fI[t]<=I_max)
 @objective(m3, Min, sum(fv[t]*Δt for t in 1:N))
 optimize!(m3)
+```
+
+```{julia}
+#| echo: false
 @printf("Flattening: cost=%.4f, peak I=%.4f\n", objective_value(m3), maximum(value.(fI)))
 ```
 

@@ -42,11 +42,9 @@ the benefit to others.
 
 ``` julia
 pd = prisoners_dilemma()
-println("(D,D) — the Nash equilibrium:")
-print_diagnostics(check_equilibrium(pd, Dict("player1"=>_->:D, "player2"=>_->:D); state=(nothing, nothing)))
-println("\n(C,C) — socially optimal but NOT stable:")
-print_diagnostics(check_equilibrium(pd, Dict("player1"=>_->:C, "player2"=>_->:C); state=(nothing, nothing)))
 ```
+
+    OpenGame(["player1", "player2"], AlgebraicGames.var"#compose_sequential##0#compose_sequential##1"{OpenGame, OpenGame}(OpenGame(["player1", "player2"], AlgebraicGames.var"#compose_parallel##0#compose_parallel##1"{OpenGame, OpenGame}(OpenGame(["player1"], AlgebraicGames.var"#decision##2#decision##3"{String}("player1"), AlgebraicGames.var"#decision##6#decision##7"{String, AlgebraicGames.var"#decision##0#decision##1"{Vector{Symbol}}}("player1", AlgebraicGames.var"#decision##0#decision##1"{Vector{Symbol}}([:C, :D]))), OpenGame(["player2"], AlgebraicGames.var"#decision##2#decision##3"{String}("player2"), AlgebraicGames.var"#decision##6#decision##7"{String, AlgebraicGames.var"#decision##0#decision##1"{Vector{Symbol}}}("player2", AlgebraicGames.var"#decision##0#decision##1"{Vector{Symbol}}([:C, :D])))), AlgebraicGames.var"#compose_parallel##2#compose_parallel##3"{OpenGame, OpenGame}(OpenGame(["player1"], AlgebraicGames.var"#decision##2#decision##3"{String}("player1"), AlgebraicGames.var"#decision##6#decision##7"{String, AlgebraicGames.var"#decision##0#decision##1"{Vector{Symbol}}}("player1", AlgebraicGames.var"#decision##0#decision##1"{Vector{Symbol}}([:C, :D]))), OpenGame(["player2"], AlgebraicGames.var"#decision##2#decision##3"{String}("player2"), AlgebraicGames.var"#decision##6#decision##7"{String, AlgebraicGames.var"#decision##0#decision##1"{Vector{Symbol}}}("player2", AlgebraicGames.var"#decision##0#decision##1"{Vector{Symbol}}([:C, :D]))))), OpenGame(String[], AlgebraicGames.var"#counit##0#counit##1"{AlgebraicGames.var"#simultaneous_game##2#simultaneous_game##3"{AlgebraicGames.var"#payoffs#330"{Float64, Float64, Float64, Float64}}}(AlgebraicGames.var"#simultaneous_game##2#simultaneous_game##3"{AlgebraicGames.var"#payoffs#330"{Float64, Float64, Float64, Float64}}(AlgebraicGames.var"#payoffs#330"{Float64, Float64, Float64, Float64}(3.0, 5.0, 0.0, 1.0))), AlgebraicGames.var"#counit##2#counit##3"())), AlgebraicGames.var"#compose_sequential##2#compose_sequential##3"{OpenGame, OpenGame}(OpenGame(["player1", "player2"], AlgebraicGames.var"#compose_parallel##0#compose_parallel##1"{OpenGame, OpenGame}(OpenGame(["player1"], AlgebraicGames.var"#decision##2#decision##3"{String}("player1"), AlgebraicGames.var"#decision##6#decision##7"{String, AlgebraicGames.var"#decision##0#decision##1"{Vector{Symbol}}}("player1", AlgebraicGames.var"#decision##0#decision##1"{Vector{Symbol}}([:C, :D]))), OpenGame(["player2"], AlgebraicGames.var"#decision##2#decision##3"{String}("player2"), AlgebraicGames.var"#decision##6#decision##7"{String, AlgebraicGames.var"#decision##0#decision##1"{Vector{Symbol}}}("player2", AlgebraicGames.var"#decision##0#decision##1"{Vector{Symbol}}([:C, :D])))), AlgebraicGames.var"#compose_parallel##2#compose_parallel##3"{OpenGame, OpenGame}(OpenGame(["player1"], AlgebraicGames.var"#decision##2#decision##3"{String}("player1"), AlgebraicGames.var"#decision##6#decision##7"{String, AlgebraicGames.var"#decision##0#decision##1"{Vector{Symbol}}}("player1", AlgebraicGames.var"#decision##0#decision##1"{Vector{Symbol}}([:C, :D]))), OpenGame(["player2"], AlgebraicGames.var"#decision##2#decision##3"{String}("player2"), AlgebraicGames.var"#decision##6#decision##7"{String, AlgebraicGames.var"#decision##0#decision##1"{Vector{Symbol}}}("player2", AlgebraicGames.var"#decision##0#decision##1"{Vector{Symbol}}([:C, :D]))))), OpenGame(String[], AlgebraicGames.var"#counit##0#counit##1"{AlgebraicGames.var"#simultaneous_game##2#simultaneous_game##3"{AlgebraicGames.var"#payoffs#330"{Float64, Float64, Float64, Float64}}}(AlgebraicGames.var"#simultaneous_game##2#simultaneous_game##3"{AlgebraicGames.var"#payoffs#330"{Float64, Float64, Float64, Float64}}(AlgebraicGames.var"#payoffs#330"{Float64, Float64, Float64, Float64}(3.0, 5.0, 0.0, 1.0))), AlgebraicGames.var"#counit##2#counit##3"())))
 
     (D,D) — the Nash equilibrium:
     Equilibrium: YES
@@ -88,9 +86,9 @@ This sequential structure is the foundation for Stackelberg games.
 
 ``` julia
 tg = trust_game(endowment=10.0, multiplier=3.0, granularity=2.0)
-println("SPE (0, 0) — trust breakdown:")
-print_diagnostics(check_equilibrium(tg, Dict("investor"=>_->0.0, "trustee"=>_->0.0); state=nothing))
 ```
+
+    OpenGame(["investor", "trustee"], AlgebraicGames.var"#49#50"{Vector{String}, Int64}(["investor", "trustee"], 2), AlgebraicGames.var"#53#54"{Vector{String}, Vector{Any}, AlgebraicGames.var"#payoffs#335"{Float64, Float64}, Int64}(["investor", "trustee"], Any[[0.0, 2.0, 4.0, 6.0, 8.0, 10.0], AlgebraicGames.var"#return_actions#334"{Float64, Float64}(3.0, 2.0)], AlgebraicGames.var"#payoffs#335"{Float64, Float64}(10.0, 3.0), 2))
 
     SPE (0, 0) — trust breakdown:
     Equilibrium: YES
@@ -111,10 +109,9 @@ alice = decision("Alice", [0, 1, 2, 3])
 bob = decision("Bob", [0, 1, 2, 3])
 payoffs(a, b) = (1.5(a+b)/2 - a, 1.5(a+b)/2 - b)
 game = compose_sequential(compose_parallel(alice, bob), counit(actions -> payoffs(actions...)))
-
-println("Public Goods (0,0) — free-riding:")
-print_diagnostics(check_equilibrium(game, Dict("Alice"=>_->0, "Bob"=>_->0); state=(nothing, nothing)))
 ```
+
+    OpenGame(["Alice", "Bob"], AlgebraicGames.var"#compose_sequential##0#compose_sequential##1"{OpenGame, OpenGame}(OpenGame(["Alice", "Bob"], AlgebraicGames.var"#compose_parallel##0#compose_parallel##1"{OpenGame, OpenGame}(OpenGame(["Alice"], AlgebraicGames.var"#decision##2#decision##3"{String}("Alice"), AlgebraicGames.var"#decision##6#decision##7"{String, AlgebraicGames.var"#decision##0#decision##1"{Vector{Int64}}}("Alice", AlgebraicGames.var"#decision##0#decision##1"{Vector{Int64}}([0, 1, 2, 3]))), OpenGame(["Bob"], AlgebraicGames.var"#decision##2#decision##3"{String}("Bob"), AlgebraicGames.var"#decision##6#decision##7"{String, AlgebraicGames.var"#decision##0#decision##1"{Vector{Int64}}}("Bob", AlgebraicGames.var"#decision##0#decision##1"{Vector{Int64}}([0, 1, 2, 3])))), AlgebraicGames.var"#compose_parallel##2#compose_parallel##3"{OpenGame, OpenGame}(OpenGame(["Alice"], AlgebraicGames.var"#decision##2#decision##3"{String}("Alice"), AlgebraicGames.var"#decision##6#decision##7"{String, AlgebraicGames.var"#decision##0#decision##1"{Vector{Int64}}}("Alice", AlgebraicGames.var"#decision##0#decision##1"{Vector{Int64}}([0, 1, 2, 3]))), OpenGame(["Bob"], AlgebraicGames.var"#decision##2#decision##3"{String}("Bob"), AlgebraicGames.var"#decision##6#decision##7"{String, AlgebraicGames.var"#decision##0#decision##1"{Vector{Int64}}}("Bob", AlgebraicGames.var"#decision##0#decision##1"{Vector{Int64}}([0, 1, 2, 3]))))), OpenGame(String[], AlgebraicGames.var"#counit##0#counit##1"{var"#26#27"}(var"#26#27"()), AlgebraicGames.var"#counit##2#counit##3"())), AlgebraicGames.var"#compose_sequential##2#compose_sequential##3"{OpenGame, OpenGame}(OpenGame(["Alice", "Bob"], AlgebraicGames.var"#compose_parallel##0#compose_parallel##1"{OpenGame, OpenGame}(OpenGame(["Alice"], AlgebraicGames.var"#decision##2#decision##3"{String}("Alice"), AlgebraicGames.var"#decision##6#decision##7"{String, AlgebraicGames.var"#decision##0#decision##1"{Vector{Int64}}}("Alice", AlgebraicGames.var"#decision##0#decision##1"{Vector{Int64}}([0, 1, 2, 3]))), OpenGame(["Bob"], AlgebraicGames.var"#decision##2#decision##3"{String}("Bob"), AlgebraicGames.var"#decision##6#decision##7"{String, AlgebraicGames.var"#decision##0#decision##1"{Vector{Int64}}}("Bob", AlgebraicGames.var"#decision##0#decision##1"{Vector{Int64}}([0, 1, 2, 3])))), AlgebraicGames.var"#compose_parallel##2#compose_parallel##3"{OpenGame, OpenGame}(OpenGame(["Alice"], AlgebraicGames.var"#decision##2#decision##3"{String}("Alice"), AlgebraicGames.var"#decision##6#decision##7"{String, AlgebraicGames.var"#decision##0#decision##1"{Vector{Int64}}}("Alice", AlgebraicGames.var"#decision##0#decision##1"{Vector{Int64}}([0, 1, 2, 3]))), OpenGame(["Bob"], AlgebraicGames.var"#decision##2#decision##3"{String}("Bob"), AlgebraicGames.var"#decision##6#decision##7"{String, AlgebraicGames.var"#decision##0#decision##1"{Vector{Int64}}}("Bob", AlgebraicGames.var"#decision##0#decision##1"{Vector{Int64}}([0, 1, 2, 3]))))), OpenGame(String[], AlgebraicGames.var"#counit##0#counit##1"{var"#26#27"}(var"#26#27"()), AlgebraicGames.var"#counit##2#counit##3"())))
 
     Public Goods (0,0) — free-riding:
     Equilibrium: YES
@@ -132,9 +129,9 @@ ug = sequential_game(
     players=["proposer", "responder"],
     action_spaces=[[0, 1, 2, 3, 4, 5], _ -> [:accept, :reject]],
     payoffs=(p, r) -> r == :accept ? (5.0-p, Float64(p)) : (0.0, 0.0))
-println("Ultimatum SPE:")
-print_diagnostics(check_equilibrium(ug, Dict("proposer"=>_->0, "responder"=>_->:accept); state=nothing))
 ```
+
+    OpenGame(["proposer", "responder"], AlgebraicGames.var"#49#50"{Vector{String}, Int64}(["proposer", "responder"], 2), AlgebraicGames.var"#53#54"{Vector{String}, Vector{Any}, var"#38#39", Int64}(["proposer", "responder"], Any[[0, 1, 2, 3, 4, 5], var"#36#37"()], var"#38#39"(), 2))
 
     Ultimatum SPE:
     Equilibrium: YES

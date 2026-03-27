@@ -53,8 +53,35 @@ players, no decisions — just disease dynamics.
 game = GameNet([:S, :I, :R],
     (:infection, 0.5) => ((:S, :I) => (:I, :I)),
     (:recovery, 0.25) => (:I => :R))
-show(stdout, MIME"text/plain"(), game)
 ```
+
+<div class="c-set">
+<span class="c-set-summary">AlgebraicGames.GameNetACSet {S:3, T:2, I:3, O:3, P:0, D:0, CL:0, K:0, Name:0, Rate:0, Weight:0, Bound:0, CostType:0, Modifier:0, Target:0}</span>
+
+|   S | sname |
+|----:|------:|
+|   1 |     S |
+|   2 |     I |
+|   3 |     R |
+
+|   T |     tname | trate |
+|----:|----------:|------:|
+|   1 | infection |   0.5 |
+|   2 |  recovery |  0.25 |
+
+|   I |  it |  is |
+|----:|----:|----:|
+|   1 |   1 |   1 |
+|   2 |   1 |   2 |
+|   3 |   2 |   2 |
+
+|   O |  ot |  os |
+|----:|----:|----:|
+|   1 |   1 |   2 |
+|   2 |   1 |   2 |
+|   3 |   2 |   3 |
+
+</div>
 
     GameNet with 3 states, 2 transitions, 0 players, 0 decisions, 0 costs
       States: S, I, R
@@ -74,8 +101,9 @@ add_decision!(game, :u, :individual; lb=0.0, ub=1.0)
 add_control_link!(game, :u, :infection; modifier=:complement)
 add_cost!(game, :infection_cost, :individual, :linear_state, :I, 1.0)
 add_cost!(game, :distancing_cost, :individual, :quadratic_control, :u, 2.0)
-show(stdout, MIME"text/plain"(), game)
 ```
+
+    2
 
     GameNet with 3 states, 2 transitions, 1 players, 1 decisions, 2 costs
       States: S, I, R
@@ -92,14 +120,6 @@ The printout now shows the control modifier:
 ### Step 3: Query the ACSet
 
 Because the game is a Catlab ACSet, every component is queryable.
-
-``` julia
-println("Tables: S=$(ns(game)) T=$(nt(game)) P=$(np(game)) D=$(nd(game)) K=$(nk(game))")
-println("States:      ", snames(game))
-println("Players:     ", pnames(game))
-println("Infection inputs:   ", [sname(game, s) for s in tinputs(game, 1)])
-println("Infection controls: ", [dname(game, subpart(game, cl, :cld)) for cl in tcontrols(game, 1)])
-```
 
     Tables: S=3 T=2 P=1 D=1 K=2
     States:      [:S, :I, :R]
@@ -120,8 +140,9 @@ add_decision!(game, :λ, :regulator; lb=0.0, ub=0.5)
 add_control_link!(game, :λ, :infection; modifier=:complement)
 add_cost!(game, :reg_infection, :regulator, :quadratic_state, :I, 5.0)
 add_cost!(game, :lockdown_cost, :regulator, :quadratic_control, :λ, 0.5)
-show(stdout, MIME"text/plain"(), game)
 ```
+
+    4
 
     GameNet with 3 states, 2 transitions, 2 players, 2 decisions, 4 costs
       States: S, I, R
@@ -146,10 +167,12 @@ hand-written ODEs.
 ``` julia
 vf = acset_vectorfield(game)
 m = [0.99, 0.01, 0.0]
-println("No controls:        dm = ", round.(vf(m, [0.0, 0.0], 0), digits=6))
-println("Distancing u=0.3:   dm = ", round.(vf(m, [0.3, 0.0], 0), digits=6))
-println("+ lockdown λ=0.2:   dm = ", round.(vf(m, [0.3, 0.2], 0), digits=6))
 ```
+
+    3-element Vector{Float64}:
+     0.99
+     0.01
+     0.0
 
     No controls:        dm = [-0.00495, 0.00245, 0.0025]
     Distancing u=0.3:   dm = [-0.003465, 0.000965, 0.0025]
@@ -158,9 +181,9 @@ println("+ lockdown λ=0.2:   dm = ", round.(vf(m, [0.3, 0.2], 0), digits=6))
 ``` julia
 cost_ind = acset_running_cost(game, :individual)
 cost_reg = acset_running_cost(game, :regulator)
-println("Individual cost(I=0.1, u=0.3): ", round(cost_ind([0.9,0.1,0.0], [0.3,0.0], 0), digits=4))
-println("Regulator cost(I=0.1, λ=0.2):  ", round(cost_reg([0.9,0.1,0.0], [0.0,0.2], 0), digits=4))
 ```
+
+    #acset_running_cost##0 (generic function with 1 method)
 
     Individual cost(I=0.1, u=0.3): 0.19
     Regulator cost(I=0.1, λ=0.2):  0.035
@@ -170,9 +193,57 @@ println("Regulator cost(I=0.1, λ=0.2):  ", round(cost_reg([0.9,0.1,0.0], [0.0,0
 ``` julia
 nash = NashNPIGameNet(β=0.5, γ=0.25, c_I=1.0, c_u=2.0)
 stack = StackelbergNPIGameNet(β=0.5, γ=0.25, c_I=1.0, c_u=2.0, c_inf=5.0, c_lam=0.5)
-println("Nash:       $(np(nash)) player,  $(nd(nash)) decision,  $(nk(nash)) costs")
-println("Stackelberg: $(np(stack)) players, $(nd(stack)) decisions, $(nk(stack)) costs")
 ```
+
+<div class="c-set">
+<span class="c-set-summary">AlgebraicGames.GameNetACSet {S:3, T:2, I:3, O:3, P:2, D:2, CL:2, K:4, Name:0, Rate:0, Weight:0, Bound:0, CostType:0, Modifier:0, Target:0}</span>
+
+|   S | sname |
+|----:|------:|
+|   1 |     S |
+|   2 |     I |
+|   3 |     R |
+
+|   T |     tname | trate |
+|----:|----------:|------:|
+|   1 | infection |   0.5 |
+|   2 |  recovery |  0.25 |
+
+|   I |  it |  is |
+|----:|----:|----:|
+|   1 |   1 |   1 |
+|   2 |   1 |   2 |
+|   3 |   2 |   2 |
+
+|   O |  ot |  os |
+|----:|----:|----:|
+|   1 |   1 |   2 |
+|   2 |   1 |   2 |
+|   3 |   2 |   3 |
+
+|   P |      pname |
+|----:|-----------:|
+|   1 | individual |
+|   2 |  regulator |
+
+|   D |  dp | dname | dlb | dub |
+|----:|----:|------:|----:|----:|
+|   1 |   1 |     u | 0.0 | 1.0 |
+|   2 |   2 |     λ | 0.0 | 0.5 |
+
+|  CL | cld | clt |      clmod |
+|----:|----:|----:|-----------:|
+|   1 |   1 |   1 | complement |
+|   2 |   2 |   1 | complement |
+
+|   K |  kp |           kname | kweight |             ktype | ktarget |
+|----:|----:|----------------:|--------:|------------------:|--------:|
+|   1 |   1 |  infection_cost |     1.0 |      linear_state |       I |
+|   2 |   1 | distancing_cost |     2.0 | quadratic_control |       u |
+|   3 |   2 |   reg_infection |     5.0 |   quadratic_state |       I |
+|   4 |   2 |   lockdown_cost |     0.5 | quadratic_control |       λ |
+
+</div>
 
     Nash:       1 player,  1 decision,  2 costs
     Stackelberg: 2 players, 2 decisions, 4 costs

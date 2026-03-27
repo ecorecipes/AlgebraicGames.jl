@@ -57,7 +57,6 @@ m1 = Model(Ipopt.Optimizer); set_silent(m1)
 @constraint(m1, sum(v[t]*Δt for t in 1:N) <= v_total)
 @objective(m1, Min, mC[N+1])
 optimize!(m1)
-@printf("Lockdown: C(T)=%.4f, peak I=%.4f\n", value(mC[N+1]), maximum(value.(mI)))
 ```
 
 
@@ -77,7 +76,7 @@ xlabel!(p2, "Time (days)"); ylabel!(p2, "Lockdown"); title!(p2, "Bang-bang: full
 plot(p1, p2, layout=(2,1), size=(700,400))
 ```
 
-![](05_optimal_control_files/figure-commonmark/cell-6-output-1.svg)
+![](05_optimal_control_files/figure-commonmark/cell-7-output-1.svg)
 
 The optimal lockdown is **bang-bang**: full intensity until the budget
 is exhausted, timed to coincide with the epidemic’s exponential growth
@@ -102,7 +101,6 @@ m2 = Model(Ipopt.Optimizer); set_silent(m2)
 @constraint(m2, sum(vv[t]*vS[t]*Δt for t in 1:N) <= vax_total)
 @objective(m2, Min, vC[N+1])
 optimize!(m2)
-@printf("Vaccination: C(T)=%.4f, peak I=%.4f\n", value(vC[N+1]), maximum(value.(vI)))
 ```
 
     Vaccination: C(T)=0.1843, peak I=0.0346
@@ -115,7 +113,7 @@ xlabel!(p2, "Time (days)"); title!(p2, "Bang-bang: vaccinate early, exhaust supp
 plot(p1, p2, layout=(2,1), size=(700,400))
 ```
 
-![](05_optimal_control_files/figure-commonmark/cell-8-output-1.svg)
+![](05_optimal_control_files/figure-commonmark/cell-10-output-1.svg)
 
 Vaccinate at maximum rate from the start — early vaccination is optimal
 because it permanently depletes the susceptible pool.
@@ -137,7 +135,6 @@ m3 = Model(Ipopt.Optimizer); set_silent(m3)
 @constraint(m3, [t=1:N+1], fI[t]<=I_max)
 @objective(m3, Min, sum(fv[t]*Δt for t in 1:N))
 optimize!(m3)
-@printf("Flattening: cost=%.4f, peak I=%.4f\n", objective_value(m3), maximum(value.(fI)))
 ```
 
     Flattening: cost=2.3631, peak I=0.1000
@@ -151,7 +148,7 @@ xlabel!(p2, "Time (days)"); title!(p2, "Intervention rides the capacity boundary
 plot(p1, p2, layout=(2,1), size=(700,400))
 ```
 
-![](05_optimal_control_files/figure-commonmark/cell-10-output-1.svg)
+![](05_optimal_control_files/figure-commonmark/cell-13-output-1.svg)
 
 Unlike the bang-bang policies above, the capacity-constrained solution
 rides a **singular arc**: the intervention maintains $R_e \approx 1$
@@ -168,7 +165,7 @@ hline!([I_max], label="I_max", ls=:dash, color=:black, alpha=0.5)
 xlabel!("Time (days)"); ylabel!("Infected"); title!("Three Optimal Control Strategies")
 ```
 
-![](05_optimal_control_files/figure-commonmark/cell-11-output-1.svg)
+![](05_optimal_control_files/figure-commonmark/cell-14-output-1.svg)
 
 These single-planner problems are the degenerate case of the game
 framework: one player, no strategic interaction. The game schema

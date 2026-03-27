@@ -45,9 +45,9 @@ transformation backward.
 ``` julia
 id = identity_lens()
 y, back = id.run(42)
-println("Forward:  42 → $y")
-println("Backward: 10 → $(back(10))")
 ```
+
+    (42, identity)
 
     Forward:  42 → 42
     Backward: 10 → 10
@@ -62,9 +62,9 @@ non-trivial lens.
 ``` julia
 double_halve = pure_lens(x -> 2x, r -> r / 2)
 y, back = double_halve.run(5)
-println("Forward:  5 → $y  (doubled)")
-println("Backward: 8 → $(back(8))  (halved)")
 ```
+
+    (10, var"#5#6"())
 
     Forward:  5 → 10  (doubled)
     Backward: 8 → 4.0  (halved)
@@ -83,9 +83,9 @@ backward (adjoint) pass needs to compute costates.
 ``` julia
 sq_lens = stateful_lens(x -> x^2, (x, r) -> x + r)
 y, back = sq_lens.run(3)
-println("Forward:  3 → $y  (squared)")
-println("Backward: 1 → $(back(1))  (3 + 1 = 4, using residual x=3)")
 ```
+
+    (9, AlgebraicGames.var"#stateful_lens##2#stateful_lens##3"{Int64, var"#11#12"}(3, var"#11#12"()))
 
     Forward:  3 → 9  (squared)
     Backward: 1 → 4  (3 + 1 = 4, using residual x=3)
@@ -108,9 +108,9 @@ l2 = pure_lens(x -> x * 3, r -> r - 1)   # forward: ×3, backward: -1
 l12 = compose_seq(l1, l2)
 
 y, back = l12.run(5)
-println("Forward:  5 →(+1)→ 6 →(×3)→ $y")
-println("Backward: 10 →(-1)→ 9 →(×2)→ $(back(10))")
 ```
+
+    (18, AlgebraicGames.var"#compose_seq##2#compose_seq##3"{var"#23#24", var"#17#18"}(var"#23#24"(), var"#17#18"()))
 
     Forward:  5 →(+1)→ 6 →(×3)→ 18
     Backward: 10 →(-1)→ 9 →(×2)→ 18
@@ -128,10 +128,9 @@ way2 = compose_seq(l1, compose_seq(l2, l3))
 
 y1, b1 = way1.run(10)
 y2, b2 = way2.run(10)
-println("((l1;l2);l3)(10) = $y1,  backward(0) = $(b1(0))")
-println("(l1;(l2;l3))(10) = $y2,  backward(0) = $(b2(0))")
-println("Associative: $(y1 == y2 && b1(0) == b2(0))")
 ```
+
+    (31, AlgebraicGames.var"#compose_seq##2#compose_seq##3"{AlgebraicGames.var"#compose_seq##2#compose_seq##3"{var"#29#30", var"#23#24"}, var"#17#18"}(AlgebraicGames.var"#compose_seq##2#compose_seq##3"{var"#29#30", var"#23#24"}(var"#29#30"(), var"#23#24"()), var"#17#18"()))
 
     ((l1;l2);l3)(10) = 31,  backward(0) = 8
     (l1;(l2;l3))(10) = 31,  backward(0) = 8
@@ -150,9 +149,9 @@ lb = pure_lens(x -> x * 2, identity)
 lab = compose_par(la, lb)
 
 y, back = lab.run((5, 3))
-println("Forward:  (5, 3) → $y")
-println("Backward: (10, 20) → $(back((10, 20)))")
 ```
+
+    ((6, 6), AlgebraicGames.var"#compose_par##2#compose_par##3"{typeof(identity), typeof(identity)}(identity, identity))
 
     Forward:  (5, 3) → (6, 6)
     Backward: (10, 20) → (10, 20)
@@ -168,9 +167,9 @@ future decisions.
 ``` julia
 pl = payoff_lens(x -> x * 10)
 y, back = pl.run(5)
-println("Forward:  5 → $y  (nothing — terminal)")
-println("Backward: anything → $(back(:ignored))  (payoff = 5 × 10)")
 ```
+
+    (nothing, AlgebraicGames.var"#payoff_lens##2#payoff_lens##3"{Int64, var"#38#39"}(5, var"#38#39"()))
 
     Forward:  5 → nothing  (nothing — terminal)
     Backward: anything → 50  (payoff = 5 × 10)
@@ -196,11 +195,16 @@ println("Forward: S₀=$(m0[1]) → S₁=$(round(m1[1], digits=4))")
 println("         I₀=$(m0[2]) → I₁=$(round(m1[2], digits=4))")
 J1 = [0.0, 0.0, 0.0]
 J0 = back(J1)
-println("Backward: J(1)=$J1 → J(0)=$(round.(J0, digits=4))")
 ```
 
     Forward: S₀=0.99 → S₁=0.9895
              I₀=0.01 → I₁=0.0102
+
+    3-element Vector{Float64}:
+     0.0
+     0.1
+     0.0
+
     Backward: J(1)=[0.0, 0.0, 0.0] → J(0)=[0.0, 0.1, 0.0]
 
 The key insight: **composing $N$ Euler step lenses gives the full

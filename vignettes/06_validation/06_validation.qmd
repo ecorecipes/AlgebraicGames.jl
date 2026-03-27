@@ -59,6 +59,10 @@ JI = [(c_I_v/γ_v)*(1-exp(-γ_v*(T-ts[t]))) for t in 1:N+1];
 so_fb = solve_social_optimum(
     acset_to_mfg_problem(game, init; T=T, Δt=Δt, type=:social_optimum);
     maxiter=1000, tol=1e-5, damping=0.1)
+```
+
+```{julia}
+#| echo: false
 @printf("SO (FB sweep): cost = %.6f\n", so_fb.cost)
 ```
 
@@ -75,6 +79,10 @@ set_optimizer_attribute(so_m, "tol", 1e-8)
 @constraint(so_m, [t=1:N], sR[t+1]==sR[t]+γ_v*sI[t]*Δt)
 @objective(so_m, Min, sum((c_I_v*sI[t]+0.5*c_u_v*sU[t]^2)*Δt for t in 1:N))
 optimize!(so_m)
+```
+
+```{julia}
+#| echo: false
 @printf("SO (JuMP):     cost = %.6f\n", objective_value(so_m))
 ```
 
@@ -86,6 +94,10 @@ optimize!(so_m)
 nash_fb = solve_nash_mfg(
     acset_to_mfg_problem(game, init; T=T, Δt=Δt, type=:nash, player=:individual);
     maxiter=300, tol=1e-5)
+```
+
+```{julia}
+#| echo: false
 @printf("Nash (FB sweep): cost = %.6f\n", nash_fb.cost)
 ```
 
@@ -110,6 +122,10 @@ set_start_value.(nS, value.(sS)); set_start_value.(nI, value.(sI))
 set_start_value.(nR, value.(sR)); set_start_value.(nU, value.(sU))
 optimize!(n_m)
 cost_nash_j = sum((c_I_v*value(nI[t])+0.5*c_u_v*value(nU[t])^2)*Δt for t in 1:N)
+```
+
+```{julia}
+#| echo: false
 @printf("Nash (JuMP):     cost = %.6f\n", cost_nash_j)
 ```
 
@@ -136,6 +152,10 @@ set_start_value.(tR, value.(nR)); set_start_value.(tU, value.(nU))
 set_start_value.(tJS, value.(nJS)); set_start_value.(tL, fill(0.0, N+1))
 optimize!(st)
 cost_stack_j = sum((c_I_v*value(tI[t])+0.5*c_u_v*value(tU[t])^2+0.5*c_lam*value(tL[t])^2)*Δt for t in 1:N)
+```
+
+```{julia}
+#| echo: false
 @printf("Stackelberg (JuMP): cost = %.6f\n", cost_stack_j)
 ```
 

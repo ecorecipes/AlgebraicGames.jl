@@ -43,6 +43,10 @@ The simplest lens passes everything through unchanged — it is the identity mor
 ```{julia}
 id = identity_lens()
 y, back = id.run(42)
+```
+
+```{julia}
+#| echo: false
 println("Forward:  42 → $y")
 println("Backward: 10 → $(back(10))")
 ```
@@ -54,6 +58,10 @@ A `pure_lens(f, g)` applies independent functions in each direction. The backwar
 ```{julia}
 double_halve = pure_lens(x -> 2x, r -> r / 2)
 y, back = double_halve.run(5)
+```
+
+```{julia}
+#| echo: false
 println("Forward:  5 → $y  (doubled)")
 println("Backward: 8 → $(back(8))  (halved)")
 ```
@@ -67,6 +75,10 @@ In optimal control, the residual is the forward trajectory that the backward (ad
 ```{julia}
 sq_lens = stateful_lens(x -> x^2, (x, r) -> x + r)
 y, back = sq_lens.run(3)
+```
+
+```{julia}
+#| echo: false
 println("Forward:  3 → $y  (squared)")
 println("Backward: 1 → $(back(1))  (3 + 1 = 4, using residual x=3)")
 ```
@@ -83,6 +95,10 @@ l2 = pure_lens(x -> x * 3, r -> r - 1)   # forward: ×3, backward: -1
 l12 = compose_seq(l1, l2)
 
 y, back = l12.run(5)
+```
+
+```{julia}
+#| echo: false
 println("Forward:  5 →(+1)→ 6 →(×3)→ $y")
 println("Backward: 10 →(-1)→ 9 →(×2)→ $(back(10))")
 ```
@@ -98,6 +114,10 @@ way2 = compose_seq(l1, compose_seq(l2, l3))
 
 y1, b1 = way1.run(10)
 y2, b2 = way2.run(10)
+```
+
+```{julia}
+#| echo: false
 println("((l1;l2);l3)(10) = $y1,  backward(0) = $(b1(0))")
 println("(l1;(l2;l3))(10) = $y2,  backward(0) = $(b2(0))")
 println("Associative: $(y1 == y2 && b1(0) == b2(0))")
@@ -113,6 +133,10 @@ lb = pure_lens(x -> x * 2, identity)
 lab = compose_par(la, lb)
 
 y, back = lab.run((5, 3))
+```
+
+```{julia}
+#| echo: false
 println("Forward:  (5, 3) → $y")
 println("Backward: (10, 20) → $(back((10, 20)))")
 ```
@@ -124,6 +148,10 @@ A `payoff_lens(f)` converts forward output into backward payoff — it "closes" 
 ```{julia}
 pl = payoff_lens(x -> x * 10)
 y, back = pl.run(5)
+```
+
+```{julia}
+#| echo: false
 println("Forward:  5 → $y  (nothing — terminal)")
 println("Backward: anything → $(back(:ignored))  (payoff = 5 × 10)")
 ```
@@ -145,6 +173,10 @@ println("Forward: S₀=$(m0[1]) → S₁=$(round(m1[1], digits=4))")
 println("         I₀=$(m0[2]) → I₁=$(round(m1[2], digits=4))")
 J1 = [0.0, 0.0, 0.0]
 J0 = back(J1)
+```
+
+```{julia}
+#| echo: false
 println("Backward: J(1)=$J1 → J(0)=$(round.(J0, digits=4))")
 ```
 

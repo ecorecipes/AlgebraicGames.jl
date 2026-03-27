@@ -46,6 +46,10 @@ We build the SIR distancing game as a `GameNet` ACSet. We use $c_I = 5$ (high in
 
 ```{julia}
 game = NashNPIGameNet(β=0.5, γ=0.25, c_I=5.0, c_u=0.5)
+```
+
+```{julia}
+#| echo: false
 show(stdout, MIME"text/plain"(), game)
 ```
 
@@ -99,6 +103,10 @@ stack_game = StackelbergNPIGameNet(β=0.5, γ=0.25, c_I=5.0, c_u=0.5, c_inf=50.0
 eg = to_epi_game_net(stack_game); eg.initial = init
 stack_prob = to_stackelberg(eg; leader=:regulator, T=T_val, Δt=Δt_val)
 stack_result = solve_stackelberg_mfg(stack_prob; maxiter=60, lr=0.2, n_basis=15)
+```
+
+```{julia}
+#| echo: false
 @printf("Stackelberg: follower cost=%.4f\n", stack_result.follower.cost)
 ```
 
@@ -136,6 +144,10 @@ println("-" ^ 55)
         maximum(m[2] for m in nash_sol.m_traj),
         maximum(m[2] for m in stack_result.follower.m_traj),
         maximum(m[2] for m in so_sol.m_traj))
+```
+
+```{julia}
+#| echo: false
 println("=" ^ 55)
 ```
 
@@ -182,6 +194,10 @@ m_final, back = lens.run(nash_prob.m0)
 
 double = compose_seq(lens, lens)
 m2, _ = double.run(nash_prob.m0)
+```
+
+```{julia}
+#| echo: false
 @printf("Double horizon: m(2T)=%s\n", round.(m2, digits=4))
 ```
 
@@ -190,6 +206,7 @@ m2, _ = double.run(nash_prob.m0)
 The transition from Nash to Stackelberg is just adding structure to the schema:
 
 ```{julia}
+#| echo: false
 println("Nash:       $(np(game)) player,  $(nd(game)) decision, $(nk(game)) costs")
 println("Stackelberg: $(np(stack_game)) players, $(nd(stack_game)) decisions, $(nk(stack_game)) costs")
 println("\nComposition = add_player!(:regulator) + add_decision!(:λ) + add_control_link! + add_cost!")

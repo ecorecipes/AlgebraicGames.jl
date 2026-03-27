@@ -62,7 +62,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </style>
 
 
-<script src="03_game_nets_files/libs/clipboard/clipboard.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.5.1/dist/jquery.min.js" integrity="sha384-ZvpUoO/+PpLXR1lu4jmpXWu80pZlYUAfxl5NsBMWOEPSjUn/6Z/hRTt8+pR6L4N2" crossorigin="anonymous"></script><script src="03_game_nets_files/libs/clipboard/clipboard.min.js"></script>
 <script src="03_game_nets_files/libs/quarto-html/quarto.js" type="module"></script>
 <script src="03_game_nets_files/libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="03_game_nets_files/libs/quarto-html/popper.min.js"></script>
@@ -73,6 +73,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="03_game_nets_files/libs/bootstrap/bootstrap.min.js"></script>
 <link href="03_game_nets_files/libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
 <link href="03_game_nets_files/libs/bootstrap/bootstrap-e5aac6255e56e914aa88ebe61abbe2ca.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script src="https://cdn.jsdelivr.net/npm/requirejs@2.3.6/require.min.js" integrity="sha384-c9c+LnTbwQ3aujuU7ULEPVvgLs+Fn6fJUvIGTsuu1ZcCf11fiEubah0ttpca4ntM sha384-6V1/AdqZRWk1KAlWbKBlGhN7VG4iE/yAZcO6NZPMF8od0vukrvr0tg4qY6NSrItx" crossorigin="anonymous"></script>
+
+<script type="application/javascript">define('jquery', [],function() {return window.jQuery;})</script>
 
   <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
   <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
@@ -225,8 +228,117 @@ window.Quarto = {
 <div id="6" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>game <span class="op">=</span> <span class="fu">GameNet</span>([<span class="op">:</span>S, <span class="op">:</span>I, <span class="op">:</span>R],</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    (<span class="op">:</span>infection, <span class="fl">0.5</span>) <span class="op">=&gt;</span> ((<span class="op">:</span>S, <span class="op">:</span>I) <span class="op">=&gt;</span> (<span class="op">:</span>I, <span class="op">:</span>I)),</span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    (<span class="op">:</span>recovery, <span class="fl">0.25</span>) <span class="op">=&gt;</span> (<span class="op">:</span>I <span class="op">=&gt;</span> <span class="op">:</span>R))</span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="fu">show</span>(<span class="cn">stdout</span>, MIME<span class="st">"text/plain"</span>(), game)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    (<span class="op">:</span>recovery, <span class="fl">0.25</span>) <span class="op">=&gt;</span> (<span class="op">:</span>I <span class="op">=&gt;</span> <span class="op">:</span>R))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<div class="c-set">
+<span class="c-set-summary">AlgebraicGames.GameNetACSet {S:3, T:2, I:3, O:3, P:0, D:0, CL:0, K:0, Name:0, Rate:0, Weight:0, Bound:0, CostType:0, Modifier:0, Target:0}</span>
+
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="columnLabelRow header">
+<th class="stubheadLabel" data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">S</th>
+<th data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">sname</th>
+</tr>
+</thead>
+<tbody>
+<tr class="dataRow odd">
+<td class="rowLabel" style="text-align: right; font-weight: bold;">1</td>
+<td style="text-align: right;">S</td>
+</tr>
+<tr class="dataRow even">
+<td class="rowLabel" style="text-align: right; font-weight: bold;">2</td>
+<td style="text-align: right;">I</td>
+</tr>
+<tr class="dataRow odd">
+<td class="rowLabel" style="text-align: right; font-weight: bold;">3</td>
+<td style="text-align: right;">R</td>
+</tr>
+</tbody>
+</table>
+
+
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="columnLabelRow header">
+<th class="stubheadLabel" data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">T</th>
+<th data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">tname</th>
+<th data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">trate</th>
+</tr>
+</thead>
+<tbody>
+<tr class="dataRow odd">
+<td class="rowLabel" style="text-align: right; font-weight: bold;">1</td>
+<td style="text-align: right;">infection</td>
+<td style="text-align: right;">0.5</td>
+</tr>
+<tr class="dataRow even">
+<td class="rowLabel" style="text-align: right; font-weight: bold;">2</td>
+<td style="text-align: right;">recovery</td>
+<td style="text-align: right;">0.25</td>
+</tr>
+</tbody>
+</table>
+
+
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="columnLabelRow header">
+<th class="stubheadLabel" data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">I</th>
+<th data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">it</th>
+<th data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">is</th>
+</tr>
+</thead>
+<tbody>
+<tr class="dataRow odd">
+<td class="rowLabel" style="text-align: right; font-weight: bold;">1</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr class="dataRow even">
+<td class="rowLabel" style="text-align: right; font-weight: bold;">2</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr class="dataRow odd">
+<td class="rowLabel" style="text-align: right; font-weight: bold;">3</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">2</td>
+</tr>
+</tbody>
+</table>
+
+
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="columnLabelRow header">
+<th class="stubheadLabel" data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">O</th>
+<th data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">ot</th>
+<th data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">os</th>
+</tr>
+</thead>
+<tbody>
+<tr class="dataRow odd">
+<td class="rowLabel" style="text-align: right; font-weight: bold;">1</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr class="dataRow even">
+<td class="rowLabel" style="text-align: right; font-weight: bold;">2</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr class="dataRow odd">
+<td class="rowLabel" style="text-align: right; font-weight: bold;">3</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">3</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<div id="8" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-stdout">
 <pre><code>GameNet with 3 states, 2 transitions, 0 players, 0 decisions, 0 costs
   States: S, I, R
@@ -238,13 +350,17 @@ window.Quarto = {
 <section id="step-2-add-a-player-with-a-decision" class="level3">
 <h3 class="anchored" data-anchor-id="step-2-add-a-player-with-a-decision">Step 2: Add a player with a decision</h3>
 <p>We add a representative <strong>individual</strong> who chooses distancing <span class="math inline">\(u \in [0, 1]\)</span>. The control link with modifier <code>:complement</code> means the effective transmission becomes <span class="math inline">\(\beta(1-u)SI\)</span> — when <span class="math inline">\(u = 0\)</span> there is no distancing, when <span class="math inline">\(u = 1\)</span> the individual is completely isolated.</p>
-<div id="8" class="cell" data-execution_count="1">
+<div id="10" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">add_player!</span>(game, <span class="op">:</span>individual)</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="fu">add_decision!</span>(game, <span class="op">:</span>u, <span class="op">:</span>individual; lb<span class="op">=</span><span class="fl">0.0</span>, ub<span class="op">=</span><span class="fl">1.0</span>)</span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="fu">add_control_link!</span>(game, <span class="op">:</span>u, <span class="op">:</span>infection; modifier<span class="op">=:</span>complement)</span>
 <span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="fu">add_cost!</span>(game, <span class="op">:</span>infection_cost, <span class="op">:</span>individual, <span class="op">:</span>linear_state, <span class="op">:</span>I, <span class="fl">1.0</span>)</span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="fu">add_cost!</span>(game, <span class="op">:</span>distancing_cost, <span class="op">:</span>individual, <span class="op">:</span>quadratic_control, <span class="op">:</span>u, <span class="fl">2.0</span>)</span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="fu">show</span>(<span class="cn">stdout</span>, MIME<span class="st">"text/plain"</span>(), game)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="fu">add_cost!</span>(game, <span class="op">:</span>distancing_cost, <span class="op">:</span>individual, <span class="op">:</span>quadratic_control, <span class="op">:</span>u, <span class="fl">2.0</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<pre><code>2</code></pre>
+</div>
+</div>
+<div id="12" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-stdout">
 <pre><code>GameNet with 3 states, 2 transitions, 1 players, 1 decisions, 2 costs
   States: S, I, R
@@ -261,12 +377,7 @@ window.Quarto = {
 <section id="step-3-query-the-acset" class="level3">
 <h3 class="anchored" data-anchor-id="step-3-query-the-acset">Step 3: Query the ACSet</h3>
 <p>Because the game is a Catlab ACSet, every component is queryable.</p>
-<div id="10" class="cell" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Tables: S=</span><span class="sc">$</span>(<span class="fu">ns</span>(game))<span class="st"> T=</span><span class="sc">$</span>(<span class="fu">nt</span>(game))<span class="st"> P=</span><span class="sc">$</span>(<span class="fu">np</span>(game))<span class="st"> D=</span><span class="sc">$</span>(<span class="fu">nd</span>(game))<span class="st"> K=</span><span class="sc">$</span>(<span class="fu">nk</span>(game))<span class="st">"</span>)</span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"States:      "</span>, <span class="fu">snames</span>(game))</span>
-<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Players:     "</span>, <span class="fu">pnames</span>(game))</span>
-<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Infection inputs:   "</span>, [<span class="fu">sname</span>(game, s) for s <span class="kw">in</span> <span class="fu">tinputs</span>(game, <span class="fl">1</span>)])</span>
-<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Infection controls: "</span>, [<span class="fu">dname</span>(game, <span class="fu">subpart</span>(game, cl, <span class="op">:</span>cld)) for cl <span class="kw">in</span> <span class="fu">tcontrols</span>(game, <span class="fl">1</span>)])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="14" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-stdout">
 <pre><code>Tables: S=3 T=2 P=1 D=1 K=2
 States:      [:S, :I, :R]
@@ -280,13 +391,17 @@ Infection controls: [:u]</code></pre>
 <section id="composition-add-a-leader-stackelberg" class="level2">
 <h2 class="anchored" data-anchor-id="composition-add-a-leader-stackelberg">Composition: Add a Leader → Stackelberg</h2>
 <p>We add a government <strong>regulator</strong> with lockdown <span class="math inline">\(\lambda \in [0, 0.5]\)</span>. The effective rate becomes <span class="math inline">\(\beta(1-u)(1-\lambda)SI\)</span>. The regulator minimizes hospital overload (<span class="math inline">\(\frac{c_{\text{inf}}}{2} I^2\)</span>) plus economic damage (<span class="math inline">\(\frac{c_\lambda}{2} \lambda^2\)</span>).</p>
-<div id="12" class="cell" data-execution_count="1">
+<div id="16" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="fu">add_player!</span>(game, <span class="op">:</span>regulator)</span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="fu">add_decision!</span>(game, <span class="op">:</span>λ, <span class="op">:</span>regulator; lb<span class="op">=</span><span class="fl">0.0</span>, ub<span class="op">=</span><span class="fl">0.5</span>)</span>
 <span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="fu">add_control_link!</span>(game, <span class="op">:</span>λ, <span class="op">:</span>infection; modifier<span class="op">=:</span>complement)</span>
 <span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="fu">add_cost!</span>(game, <span class="op">:</span>reg_infection, <span class="op">:</span>regulator, <span class="op">:</span>quadratic_state, <span class="op">:</span>I, <span class="fl">5.0</span>)</span>
-<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="fu">add_cost!</span>(game, <span class="op">:</span>lockdown_cost, <span class="op">:</span>regulator, <span class="op">:</span>quadratic_control, <span class="op">:</span>λ, <span class="fl">0.5</span>)</span>
-<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="fu">show</span>(<span class="cn">stdout</span>, MIME<span class="st">"text/plain"</span>(), game)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="fu">add_cost!</span>(game, <span class="op">:</span>lockdown_cost, <span class="op">:</span>regulator, <span class="op">:</span>quadratic_control, <span class="op">:</span>λ, <span class="fl">0.5</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<pre><code>4</code></pre>
+</div>
+</div>
+<div id="18" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-stdout">
 <pre><code>GameNet with 3 states, 2 transitions, 2 players, 2 decisions, 4 costs
   States: S, I, R
@@ -307,23 +422,31 @@ Infection controls: [:u]</code></pre>
 <section id="code-generation" class="level2">
 <h2 class="anchored" data-anchor-id="code-generation">Code Generation</h2>
 <p>The framework reads the schema to generate executable functions — no hand-written ODEs.</p>
-<div id="14" class="cell" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>vf <span class="op">=</span> <span class="fu">acset_vectorfield</span>(game)</span>
-<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>m <span class="op">=</span> [<span class="fl">0.99</span>, <span class="fl">0.01</span>, <span class="fl">0.0</span>]</span>
-<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"No controls:        dm = "</span>, <span class="fu">round</span>.(<span class="fu">vf</span>(m, [<span class="fl">0.0</span>, <span class="fl">0.0</span>], <span class="fl">0</span>), digits<span class="op">=</span><span class="fl">6</span>))</span>
-<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Distancing u=0.3:   dm = "</span>, <span class="fu">round</span>.(<span class="fu">vf</span>(m, [<span class="fl">0.3</span>, <span class="fl">0.0</span>], <span class="fl">0</span>), digits<span class="op">=</span><span class="fl">6</span>))</span>
-<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"+ lockdown λ=0.2:   dm = "</span>, <span class="fu">round</span>.(<span class="fu">vf</span>(m, [<span class="fl">0.3</span>, <span class="fl">0.2</span>], <span class="fl">0</span>), digits<span class="op">=</span><span class="fl">6</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="20" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>vf <span class="op">=</span> <span class="fu">acset_vectorfield</span>(game)</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>m <span class="op">=</span> [<span class="fl">0.99</span>, <span class="fl">0.01</span>, <span class="fl">0.0</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<pre><code>3-element Vector{Float64}:
+ 0.99
+ 0.01
+ 0.0</code></pre>
+</div>
+</div>
+<div id="22" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-stdout">
 <pre><code>No controls:        dm = [-0.00495, 0.00245, 0.0025]
 Distancing u=0.3:   dm = [-0.003465, 0.000965, 0.0025]
 + lockdown λ=0.2:   dm = [-0.002772, 0.000272, 0.0025]</code></pre>
 </div>
 </div>
-<div id="16" class="cell" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>cost_ind <span class="op">=</span> <span class="fu">acset_running_cost</span>(game, <span class="op">:</span>individual)</span>
-<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>cost_reg <span class="op">=</span> <span class="fu">acset_running_cost</span>(game, <span class="op">:</span>regulator)</span>
-<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Individual cost(I=0.1, u=0.3): "</span>, <span class="fu">round</span>(<span class="fu">cost_ind</span>([<span class="fl">0.9</span>,<span class="fl">0.1</span>,<span class="fl">0.0</span>], [<span class="fl">0.3</span>,<span class="fl">0.0</span>], <span class="fl">0</span>), digits<span class="op">=</span><span class="fl">4</span>))</span>
-<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Regulator cost(I=0.1, λ=0.2):  "</span>, <span class="fu">round</span>(<span class="fu">cost_reg</span>([<span class="fl">0.9</span>,<span class="fl">0.1</span>,<span class="fl">0.0</span>], [<span class="fl">0.0</span>,<span class="fl">0.2</span>], <span class="fl">0</span>), digits<span class="op">=</span><span class="fl">4</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="24" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>cost_ind <span class="op">=</span> <span class="fu">acset_running_cost</span>(game, <span class="op">:</span>individual)</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>cost_reg <span class="op">=</span> <span class="fu">acset_running_cost</span>(game, <span class="op">:</span>regulator)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<pre><code>#acset_running_cost##0 (generic function with 1 method)</code></pre>
+</div>
+</div>
+<div id="26" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-stdout">
 <pre><code>Individual cost(I=0.1, u=0.3): 0.19
 Regulator cost(I=0.1, λ=0.2):  0.035</code></pre>
@@ -332,11 +455,242 @@ Regulator cost(I=0.1, λ=0.2):  0.035</code></pre>
 </section>
 <section id="convenience-constructors" class="level2">
 <h2 class="anchored" data-anchor-id="convenience-constructors">Convenience Constructors</h2>
-<div id="18" class="cell" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>nash <span class="op">=</span> <span class="fu">NashNPIGameNet</span>(β<span class="op">=</span><span class="fl">0.5</span>, γ<span class="op">=</span><span class="fl">0.25</span>, c_I<span class="op">=</span><span class="fl">1.0</span>, c_u<span class="op">=</span><span class="fl">2.0</span>)</span>
-<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>stack <span class="op">=</span> <span class="fu">StackelbergNPIGameNet</span>(β<span class="op">=</span><span class="fl">0.5</span>, γ<span class="op">=</span><span class="fl">0.25</span>, c_I<span class="op">=</span><span class="fl">1.0</span>, c_u<span class="op">=</span><span class="fl">2.0</span>, c_inf<span class="op">=</span><span class="fl">5.0</span>, c_lam<span class="op">=</span><span class="fl">0.5</span>)</span>
-<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Nash:       </span><span class="sc">$</span>(<span class="fu">np</span>(nash))<span class="st"> player,  </span><span class="sc">$</span>(<span class="fu">nd</span>(nash))<span class="st"> decision,  </span><span class="sc">$</span>(<span class="fu">nk</span>(nash))<span class="st"> costs"</span>)</span>
-<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Stackelberg: </span><span class="sc">$</span>(<span class="fu">np</span>(stack))<span class="st"> players, </span><span class="sc">$</span>(<span class="fu">nd</span>(stack))<span class="st"> decisions, </span><span class="sc">$</span>(<span class="fu">nk</span>(stack))<span class="st"> costs"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="28" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>nash <span class="op">=</span> <span class="fu">NashNPIGameNet</span>(β<span class="op">=</span><span class="fl">0.5</span>, γ<span class="op">=</span><span class="fl">0.25</span>, c_I<span class="op">=</span><span class="fl">1.0</span>, c_u<span class="op">=</span><span class="fl">2.0</span>)</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>stack <span class="op">=</span> <span class="fu">StackelbergNPIGameNet</span>(β<span class="op">=</span><span class="fl">0.5</span>, γ<span class="op">=</span><span class="fl">0.25</span>, c_I<span class="op">=</span><span class="fl">1.0</span>, c_u<span class="op">=</span><span class="fl">2.0</span>, c_inf<span class="op">=</span><span class="fl">5.0</span>, c_lam<span class="op">=</span><span class="fl">0.5</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<div class="c-set">
+<span class="c-set-summary">AlgebraicGames.GameNetACSet {S:3, T:2, I:3, O:3, P:2, D:2, CL:2, K:4, Name:0, Rate:0, Weight:0, Bound:0, CostType:0, Modifier:0, Target:0}</span>
+
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="columnLabelRow header">
+<th class="stubheadLabel" data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">S</th>
+<th data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">sname</th>
+</tr>
+</thead>
+<tbody>
+<tr class="dataRow odd">
+<td class="rowLabel" style="text-align: right; font-weight: bold;">1</td>
+<td style="text-align: right;">S</td>
+</tr>
+<tr class="dataRow even">
+<td class="rowLabel" style="text-align: right; font-weight: bold;">2</td>
+<td style="text-align: right;">I</td>
+</tr>
+<tr class="dataRow odd">
+<td class="rowLabel" style="text-align: right; font-weight: bold;">3</td>
+<td style="text-align: right;">R</td>
+</tr>
+</tbody>
+</table>
+
+
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="columnLabelRow header">
+<th class="stubheadLabel" data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">T</th>
+<th data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">tname</th>
+<th data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">trate</th>
+</tr>
+</thead>
+<tbody>
+<tr class="dataRow odd">
+<td class="rowLabel" style="text-align: right; font-weight: bold;">1</td>
+<td style="text-align: right;">infection</td>
+<td style="text-align: right;">0.5</td>
+</tr>
+<tr class="dataRow even">
+<td class="rowLabel" style="text-align: right; font-weight: bold;">2</td>
+<td style="text-align: right;">recovery</td>
+<td style="text-align: right;">0.25</td>
+</tr>
+</tbody>
+</table>
+
+
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="columnLabelRow header">
+<th class="stubheadLabel" data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">I</th>
+<th data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">it</th>
+<th data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">is</th>
+</tr>
+</thead>
+<tbody>
+<tr class="dataRow odd">
+<td class="rowLabel" style="text-align: right; font-weight: bold;">1</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr class="dataRow even">
+<td class="rowLabel" style="text-align: right; font-weight: bold;">2</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr class="dataRow odd">
+<td class="rowLabel" style="text-align: right; font-weight: bold;">3</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">2</td>
+</tr>
+</tbody>
+</table>
+
+
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="columnLabelRow header">
+<th class="stubheadLabel" data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">O</th>
+<th data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">ot</th>
+<th data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">os</th>
+</tr>
+</thead>
+<tbody>
+<tr class="dataRow odd">
+<td class="rowLabel" style="text-align: right; font-weight: bold;">1</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr class="dataRow even">
+<td class="rowLabel" style="text-align: right; font-weight: bold;">2</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr class="dataRow odd">
+<td class="rowLabel" style="text-align: right; font-weight: bold;">3</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">3</td>
+</tr>
+</tbody>
+</table>
+
+
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="columnLabelRow header">
+<th class="stubheadLabel" data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">P</th>
+<th data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">pname</th>
+</tr>
+</thead>
+<tbody>
+<tr class="dataRow odd">
+<td class="rowLabel" style="text-align: right; font-weight: bold;">1</td>
+<td style="text-align: right;">individual</td>
+</tr>
+<tr class="dataRow even">
+<td class="rowLabel" style="text-align: right; font-weight: bold;">2</td>
+<td style="text-align: right;">regulator</td>
+</tr>
+</tbody>
+</table>
+
+
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="columnLabelRow header">
+<th class="stubheadLabel" data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">D</th>
+<th data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">dp</th>
+<th data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">dname</th>
+<th data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">dlb</th>
+<th data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">dub</th>
+</tr>
+</thead>
+<tbody>
+<tr class="dataRow odd">
+<td class="rowLabel" style="text-align: right; font-weight: bold;">1</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">u</td>
+<td style="text-align: right;">0.0</td>
+<td style="text-align: right;">1.0</td>
+</tr>
+<tr class="dataRow even">
+<td class="rowLabel" style="text-align: right; font-weight: bold;">2</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">λ</td>
+<td style="text-align: right;">0.0</td>
+<td style="text-align: right;">0.5</td>
+</tr>
+</tbody>
+</table>
+
+
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="columnLabelRow header">
+<th class="stubheadLabel" data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">CL</th>
+<th data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">cld</th>
+<th data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">clt</th>
+<th data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">clmod</th>
+</tr>
+</thead>
+<tbody>
+<tr class="dataRow odd">
+<td class="rowLabel" style="text-align: right; font-weight: bold;">1</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">complement</td>
+</tr>
+<tr class="dataRow even">
+<td class="rowLabel" style="text-align: right; font-weight: bold;">2</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">complement</td>
+</tr>
+</tbody>
+</table>
+
+
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="columnLabelRow header">
+<th class="stubheadLabel" data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">K</th>
+<th data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">kp</th>
+<th data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">kname</th>
+<th data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">kweight</th>
+<th data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">ktype</th>
+<th data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">ktarget</th>
+</tr>
+</thead>
+<tbody>
+<tr class="dataRow odd">
+<td class="rowLabel" style="text-align: right; font-weight: bold;">1</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">infection_cost</td>
+<td style="text-align: right;">1.0</td>
+<td style="text-align: right;">linear_state</td>
+<td style="text-align: right;">I</td>
+</tr>
+<tr class="dataRow even">
+<td class="rowLabel" style="text-align: right; font-weight: bold;">2</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">distancing_cost</td>
+<td style="text-align: right;">2.0</td>
+<td style="text-align: right;">quadratic_control</td>
+<td style="text-align: right;">u</td>
+</tr>
+<tr class="dataRow odd">
+<td class="rowLabel" style="text-align: right; font-weight: bold;">3</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">reg_infection</td>
+<td style="text-align: right;">5.0</td>
+<td style="text-align: right;">quadratic_state</td>
+<td style="text-align: right;">I</td>
+</tr>
+<tr class="dataRow even">
+<td class="rowLabel" style="text-align: right; font-weight: bold;">4</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">lockdown_cost</td>
+<td style="text-align: right;">0.5</td>
+<td style="text-align: right;">quadratic_control</td>
+<td style="text-align: right;">λ</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<div id="30" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-stdout">
 <pre><code>Nash:       1 player,  1 decision,  2 costs
 Stackelberg: 2 players, 2 decisions, 4 costs</code></pre>

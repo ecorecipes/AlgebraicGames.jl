@@ -40,6 +40,10 @@ This same tension drives the Price of Anarchy in epidemic games: individuals und
 
 ```{julia}
 pd = prisoners_dilemma()
+```
+
+```{julia}
+#| echo: false
 println("(D,D) — the Nash equilibrium:")
 print_diagnostics(check_equilibrium(pd, Dict("player1"=>_->:D, "player2"=>_->:D); state=(nothing, nothing)))
 println("\n(C,C) — socially optimal but NOT stable:")
@@ -64,6 +68,10 @@ An **investor** sends amount $x$ from endowment 10; the amount triples; a **trus
 
 ```{julia}
 tg = trust_game(endowment=10.0, multiplier=3.0, granularity=2.0)
+```
+
+```{julia}
+#| echo: false
 println("SPE (0, 0) — trust breakdown:")
 print_diagnostics(check_equilibrium(tg, Dict("investor"=>_->0.0, "trustee"=>_->0.0); state=nothing))
 ```
@@ -80,6 +88,10 @@ bob = decision("Bob", [0, 1, 2, 3])
 payoffs(a, b) = (1.5(a+b)/2 - a, 1.5(a+b)/2 - b)
 game = compose_sequential(compose_parallel(alice, bob), counit(actions -> payoffs(actions...)))
 
+```
+
+```{julia}
+#| echo: false
 println("Public Goods (0,0) — free-riding:")
 print_diagnostics(check_equilibrium(game, Dict("Alice"=>_->0, "Bob"=>_->0); state=(nothing, nothing)))
 ```
@@ -93,6 +105,10 @@ ug = sequential_game(
     players=["proposer", "responder"],
     action_spaces=[[0, 1, 2, 3, 4, 5], _ -> [:accept, :reject]],
     payoffs=(p, r) -> r == :accept ? (5.0-p, Float64(p)) : (0.0, 0.0))
+```
+
+```{julia}
+#| echo: false
 println("Ultimatum SPE:")
 print_diagnostics(check_equilibrium(ug, Dict("proposer"=>_->0, "responder"=>_->:accept); state=nothing))
 ```
