@@ -1,3 +1,5 @@
+import Mathlib
+
 /-!
 # SIR Dynamics: Conservation Laws, Analytical Solutions, and Externality
 
@@ -18,7 +20,7 @@ in `AlgebraicGames.jl/src/MeanFieldGames.jl`.
 | 29 | General stoichiometric conservation | ✓ |
 | 30 | SEIRD conservation | ✓ |
 | 31 | Running cost non-negativity; total cost non-negativity | ✓ |
-| 32 | Clamping preserves convex optimality | sorry (case analysis) |
+| 32 | Clamping preserves convex optimality | ✓ |
 | 33 | Hamiltonian FOC derivation; Pontryagin costate equations | ✓ |
 | 34 | Lagrangian stationarity = FOC (indirect = direct) | ✓ |
 
@@ -29,12 +31,6 @@ in `AlgebraicGames.jl/src/MeanFieldGames.jl`.
 - Result 26 ↔ `src/MeanFieldGames.jl` line 260: "The extra m_S factor is the
   externality the planner internalizes"
 -/
-
-import Mathlib.Analysis.SpecialFunctions.ExpDeriv
-import Mathlib.Tactic.Ring
-import Mathlib.Tactic.Linarith
-import Mathlib.Tactic.NormNum
-import Mathlib.Tactic.FieldSimp
 
 namespace AlgebraicGamesProofs
 
@@ -55,9 +51,9 @@ theorem sir_conservation (β γ u S I : ℝ) :
 
 /-- **Conservation for SIR with lockdown.**
 `dS + dI + dR = 0` also holds with the Stackelberg `(1-λ)(1-u)` formulation. -/
-theorem sir_conservation_lockdown (β γ u λ S I : ℝ) :
-    (-β * (1 - λ) * (1 - u) * S * I) +
-    (β * (1 - λ) * (1 - u) * S * I - γ * I) + (γ * I) = 0 := by
+theorem sir_conservation_lockdown (β γ u lam S I : ℝ) :
+    (-β * (1 - lam) * (1 - u) * S * I) +
+    (β * (1 - lam) * (1 - u) * S * I - γ * I) + (γ * I) = 0 := by
   ring
 
 /-! ## Result 23: Analytical Solution for J_I -/
@@ -105,8 +101,12 @@ iff `u = β · m_I · ΔJ / c_u`. -/
 theorem nash_foc_optimality (c_u β m_I ΔJ u : ℝ) (hc : c_u ≠ 0) :
     c_u * u - β * m_I * ΔJ = 0 ↔ u = β * m_I * ΔJ / c_u := by
   constructor
-  · intro h; field_simp at h ⊢; linarith
-  · intro h; rw [h]; field_simp; ring
+  · intro h
+    rw [eq_div_iff hc]
+    linarith
+  · intro h
+    rw [h]
+    field_simp [hc]
 
 /-- **The Nash individual cost is convex in `u`** (the second derivative is `c_u > 0`),
 confirming that the FOC gives a minimum. -/
@@ -208,7 +208,9 @@ theorem stoichiometric_sum_zero {n : ℕ} (rate : ℝ)
   simp only [mul_sub, Finset.sum_sub_distrib]
   simp only [← Finset.mul_sum]
   have h := h_balanced ()
-  push_cast [h]
+  have h' : (∑ i, (output_counts i : ℝ)) = ∑ i, (input_counts i : ℝ) := by
+    exact_mod_cast h.symm
+  rw [h']
   ring
 
 /-! ## Result 30: SEIRD conservation -/
@@ -258,9 +260,61 @@ theorem clamp_convex_optimum {c b lo hi : ℝ} (hc : 0 < c) (hlo : lo ≤ hi) :
     -- The clamped value minimizes c/2·x² - b·x over [lo, hi]
     ∀ x : ℝ, lo ≤ x → x ≤ hi →
       c / 2 * x_clamp ^ 2 - b * x_clamp ≤ c / 2 * x ^ 2 - b * x := by
-  sorry -- Requires case analysis on whether x_unc is in [lo, hi] or clamped to boundary
-         -- Provable via convexity: f''(x) = c > 0, so f is convex on ℝ,
-         -- minimum of convex function on [lo,hi] is at the nearest point to x_unc.
+  dsimp
+  intro x hxlo hxhi
+  let xu := b / c
+  change c / 2 * (max lo (min xu hi)) ^ 2 - b * (max lo (min xu hi)) ≤
+    c / 2 * x ^ 2 - b * x
+  have hb : b = c * xu := by
+    dsimp [xu]
+    field_simp [ne_of_gt hc]
+  have hc2 : 0 ≤ c / 2 := div_nonneg (le_of_lt hc) (by norm_num)
+  by_cases hleft : xu ≤ lo
+  · have hxuhi : xu ≤ hi := le_trans hleft hlo
+    have hclamp : max lo (min xu hi) = lo := by
+      rw [min_eq_left hxuhi, max_eq_left hleft]
+    rw [hclamp]
+    have hprod_terms : 0 ≤ (x - lo) * (x + lo - 2 * xu) := by
+      apply mul_nonneg
+      · linarith
+      · nlinarith
+    have hprod : 0 ≤ c / 2 * ((x - lo) * (x + lo - 2 * xu)) :=
+      mul_nonneg hc2 hprod_terms
+    have hdiff :
+        c / 2 * x ^ 2 - b * x - (c / 2 * lo ^ 2 - b * lo) =
+          c / 2 * ((x - lo) * (x + lo - 2 * xu)) := by
+      rw [hb]
+      ring
+    nlinarith
+  · have hloxu : lo ≤ xu := le_of_lt (lt_of_not_ge hleft)
+    by_cases hright : xu ≤ hi
+    · have hclamp : max lo (min xu hi) = xu := by
+        rw [min_eq_left hright, max_eq_right hloxu]
+      rw [hclamp]
+      have hsq : 0 ≤ c / 2 * (x - xu) ^ 2 :=
+        mul_nonneg hc2 (sq_nonneg (x - xu))
+      have hdiff :
+          c / 2 * x ^ 2 - b * x - (c / 2 * xu ^ 2 - b * xu) =
+            c / 2 * (x - xu) ^ 2 := by
+        rw [hb]
+        ring
+      nlinarith
+    · have hhixu : hi ≤ xu := le_of_lt (lt_of_not_ge hright)
+      have hclamp : max lo (min xu hi) = hi := by
+        rw [min_eq_right hhixu, max_eq_right hlo]
+      rw [hclamp]
+      have hprod_terms : 0 ≤ (hi - x) * (2 * xu - x - hi) := by
+        apply mul_nonneg
+        · linarith
+        · nlinarith
+      have hprod : 0 ≤ c / 2 * ((hi - x) * (2 * xu - x - hi)) :=
+        mul_nonneg hc2 hprod_terms
+      have hdiff :
+          c / 2 * x ^ 2 - b * x - (c / 2 * hi ^ 2 - b * hi) =
+            c / 2 * ((hi - x) * (2 * xu - x - hi)) := by
+        rw [hb]
+        ring
+      nlinarith
 
 /-! ## Result 33: Hamiltonian FOC derivation -/
 
@@ -276,28 +330,28 @@ Wait: `∂/∂u[(1-u)] = -1`, so `∂/∂u[-β(1-u)SI] = βSI` and `∂/∂u[β(
 
 Setting to zero: `c_u·u = βSI·(λ_I - λ_S)` (social planner)
 For individual: no S factor → `c_u·u = βI·(J_I - J_S)`. -/
-theorem hamiltonian_foc_so (c_u β S I λ_S λ_I u : ℝ) :
-    c_u * u + β * S * I * (λ_S - λ_I) = 0 ↔
-    c_u * u = β * S * I * (λ_I - λ_S) := by
+theorem hamiltonian_foc_so (c_u β S I lamS lamI u : ℝ) :
+    c_u * u + β * S * I * (lamS - lamI) = 0 ↔
+    c_u * u = β * S * I * (lamI - lamS) := by
   constructor
   · intro h; linarith
   · intro h; linarith
 
 /-- **The Pontryagin costate equation for λ_S.** -/
-theorem costate_S_equation (β γ u I λ_S λ_I : ℝ) :
+theorem costate_S_equation (β γ u I lamS lamI : ℝ) :
     -- ∂H/∂S = -β(1-u)I·λ_S + β(1-u)I·λ_I = β(1-u)I·(λ_I - λ_S)
     -- dλ_S/dt = -∂H/∂S = β(1-u)I·(λ_S - λ_I)
-    let dH_dS := β * (1 - u) * I * (λ_I - λ_S)
-    let dλ_S := -dH_dS
-    dλ_S = β * (1 - u) * I * (λ_S - λ_I) := by
+    let dH_dS := β * (1 - u) * I * (lamI - lamS)
+    let dlamS := -dH_dS
+    dlamS = β * (1 - u) * I * (lamS - lamI) := by
   simp only
   ring
 
 /-- **The Pontryagin costate equation for λ_I.** -/
-theorem costate_I_equation (c_I β γ u S λ_S λ_I λ_R : ℝ) :
-    let dH_dI := c_I + β * (1 - u) * S * (λ_I - λ_S) + γ * (λ_R - λ_I)
-    let dλ_I := -dH_dI
-    dλ_I = -c_I + β * (1 - u) * S * (λ_S - λ_I) + γ * (λ_I - λ_R) := by
+theorem costate_I_equation (c_I β γ u S lamS lamI lamR : ℝ) :
+    let dH_dI := c_I + β * (1 - u) * S * (lamI - lamS) + γ * (lamR - lamI)
+    let dlamI := -dH_dI
+    dlamI = -c_I + β * (1 - u) * S * (lamS - lamI) + γ * (lamI - lamR) := by
   simp only
   ring
 

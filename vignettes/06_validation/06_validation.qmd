@@ -1,5 +1,5 @@
 ---
-title: "Validation: Forward-Backward Sweep vs JuMP for All Game Types"
+title: "Validation: Forward-Backward Sweep vs JuMP for Nash and Social Optimum"
 author: "Simon Frost"
 engine: julia
 format:
@@ -20,7 +20,7 @@ The AlgebraicGames framework provides two independent solution methods for the s
 
 2. **Direct** (NLP transcription): discretize all variables and let Ipopt solve the resulting nonlinear program. This requires no analytical derivation — the optimizer finds the solution numerically.
 
-If both methods agree, we have high confidence that the automatically-generated costate equations and FOCs are correct. This vignette validates agreement for Nash and Social Optimum, and shows the Stackelberg MPEC via JuMP.
+If both methods agree, we have high confidence that the automatically-generated costate equations and FOCs are correct. This vignette validates agreement for **Nash** and **Social Optimum**, and includes the corresponding **Stackelberg MPEC benchmark** from the same schema.
 
 **Why this matters**: the indirect method is fast and exploits structure, but requires correctly derived costates. A sign error in the costate equation (which we found and fixed during development) would give a wrong answer silently. The direct method is a "black box" that serves as ground truth.
 
@@ -47,7 +47,7 @@ We use quadratic costs throughout, ensuring smooth interior solutions for accura
 game = NashNPIGameNet(β=0.5, γ=0.25, c_I=5.0, c_u=0.5)
 init = Dict(:S=>0.99, :I=>0.01, :R=>0.0)
 β_v=0.5; γ_v=0.25; c_I_v=5.0; c_u_v=0.5
-T=100.0; N=1000; Δt=T/N; ts=collect(range(0.0,T,length=N+1))
+T=50.0; N=250; Δt=T/N; ts=collect(range(0.0,T,length=N+1))
 JI = [(c_I_v/γ_v)*(1-exp(-γ_v*(T-ts[t]))) for t in 1:N+1];
 ```
 
@@ -131,7 +131,7 @@ cost_nash_j = sum((c_I_v*value(nI[t])+0.5*c_u_v*value(nU[t])^2)*Δt for t in 1:N
 
 ## Stackelberg MPEC (JuMP only)
 
-The Stackelberg is naturally a single NLP: the leader minimizes their cost subject to follower dynamics, backward $J_S$, and follower FOC (which now includes $(1-\lambda)$). JuMP handles this bilevel problem efficiently as an MPEC.
+The Stackelberg is naturally a single NLP: the leader minimizes their cost subject to follower dynamics, backward $J_S$, and follower FOC (which now includes $(1-\lambda)$). JuMP handles this bilevel problem efficiently as an MPEC. We use this section as the **direct benchmark** for the leadership scenario, while the strict indirect/direct equality checks below are for Nash and Social Optimum.
 
 ```{julia}
 c_inf=5.0; c_lam=0.5; λ_max=0.5
@@ -173,15 +173,66 @@ println("-" ^ 65)
 @printf("%-15s  %12.6f  %12.6f  %12.2e\n", "Nash MFG", nash_fb.cost, cost_nash_j, err_nash)
 @printf("%-15s  %12s  %12.6f  %12s\n", "Stackelberg", "—*", cost_stack_j, "—")
 println("=" ^ 65)
-println("* Stackelberg: JuMP MPEC is the natural solver.\n")
+println("* Stackelberg is shown here as the direct benchmark from the same schema.\n")
 
 PoA = cost_nash_j / cost_so_j
 println("Welfare: SO($(round(cost_so_j,digits=4))) ≤ Stack($(round(cost_stack_j,digits=4))) ≤ Nash($(round(cost_nash_j,digits=4))), PoA=$(round(PoA,digits=4))")
 
 if err_so < 1e-4 && err_nash < 1e-4
-    println("\n✓ Both methods agree — FB sweep validated for all game types.")
+    println("\n✓ Both methods agree — FB sweep validated for Nash and Social Optimum.")
 end
 ```
+
+## Pointwise Error
+
+```{julia}
+I_so_fb = [m[2] for m in so_fb.m_traj]
+I_nash_fb = [m[2] for m in nash_fb.m_traj]
+u_so_fb = [u[1] for u in so_fb.u_traj]
+u_nash_fb = [u[1] for u in nash_fb.u_traj]
+I_so_jump = value.(sI)
+I_nash_jump = value.(nI)
+u_so_jump = value.(sU[1:N])
+u_nash_jump = value.(nU[1:N])
+ts_ctrl = ts[1:N]
+
+err_I_so = max.(abs.(I_so_fb .- I_so_jump), 1e-12)
+err_I_nash = max.(abs.(I_nash_fb .- I_nash_jump), 1e-12)
+err_u_so = max.(abs.(u_so_fb .- u_so_jump), 1e-12)
+err_u_nash = max.(abs.(u_nash_fb .- u_nash_jump), 1e-12)
+```
+
+```{julia}
+p_err1 = plot(ts, err_I_so, label="SO |ΔI|", lw=2, color=:green, yscale=:log10)
+plot!(p_err1, ts, err_I_nash, label="Nash |ΔI|", lw=2, color=:red, ls=:dot)
+xlabel!(p_err1, "Time (days)")
+ylabel!(p_err1, "Absolute error")
+title!(p_err1, "State error: FB sweep vs JuMP")
+
+p_err2 = plot(ts_ctrl, err_u_so, label="SO |Δu|", lw=2, color=:green, yscale=:log10)
+plot!(p_err2, ts_ctrl, err_u_nash, label="Nash |Δu|", lw=2, color=:red, ls=:dot)
+xlabel!(p_err2, "Time (days)")
+ylabel!(p_err2, "Absolute error")
+title!(p_err2, "Control error: FB sweep vs JuMP")
+
+plot(p_err1, p_err2, layout=(1, 2), size=(800, 320))
+```
+
+```{julia}
+#| echo: false
+println("=" ^ 65)
+@printf("%-15s  %12s  %12s  %12s  %12s\n", "Game", "max |ΔI|", "mean |ΔI|", "max |Δu|", "mean |Δu|")
+println("-" ^ 65)
+@printf("%-15s  %12.2e  %12.2e  %12.2e  %12.2e\n",
+        "Social Optimum", maximum(err_I_so), sum(err_I_so) / length(err_I_so),
+        maximum(err_u_so), sum(err_u_so) / length(err_u_so))
+@printf("%-15s  %12.2e  %12.2e  %12.2e  %12.2e\n",
+        "Nash MFG", maximum(err_I_nash), sum(err_I_nash) / length(err_I_nash),
+        maximum(err_u_nash), sum(err_u_nash) / length(err_u_nash))
+println("=" ^ 65)
+```
+
+The direct NLP and the indirect forward-backward sweep solve the same discretized optimality system: the KKT conditions of the JuMP problem are the Euler-discretized Pontryagin equations. The error plots above confirm that the automatically generated costates and FOCs line up with the direct solver.
 
 ## Trajectory Overlay
 

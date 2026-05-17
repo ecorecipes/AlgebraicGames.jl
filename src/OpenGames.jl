@@ -6,7 +6,7 @@ An OpenGame G: (X, S) → (Y, R) is:
 - evaluate: (strategies, context) → diagnostics  (check equilibrium)
 
 Composition operators mirror the lens composition:
-- Sequential (;): leader-follower / Stackelberg structure
+- Sequential (⋅, or ∘ in Base's right-to-left order): leader-follower / Stackelberg structure
 - Parallel (⊗): simultaneous moves / multi-group structure
 =#
 
@@ -126,6 +126,9 @@ function counit(f=identity)
     OpenGame(String[], _ -> payoff_lens(f), (_, _) -> DiagnosticInfo[])
 end
 
+"""Identity open game: no players, identity play lens, and no equilibrium constraints."""
+identity_game() = structural(identity, identity)
+
 # --- Composition ---
 
 """
@@ -161,6 +164,22 @@ function compose_sequential(g1::OpenGame, g2::OpenGame)
         end
     )
 end
+
+"""
+    g1 ⋅ g2
+
+Left-to-right categorical composition for open games. `g1 ⋅ g2` means
+run `g1` first, then `g2`. This mirrors `compose_sequential(g1, g2)`.
+"""
+(⋅)(g1::OpenGame, g2::OpenGame) = compose_sequential(g1, g2)
+
+"""
+    g2 ∘ g1
+
+Base Julia's right-to-left composition order for open games. `g2 ∘ g1`
+means run `g1` first, then `g2`.
+"""
+Base.:∘(g2::OpenGame, g1::OpenGame) = compose_sequential(g1, g2)
 
 """
     compose_parallel(g1, g2) -> OpenGame
@@ -201,6 +220,31 @@ function compose_parallel(g1::OpenGame, g2::OpenGame)
     )
 end
 
+"""
+    g1 ⊗ g2
+
+Tensor product / parallel composition for open games. Equivalent to
+`compose_parallel(g1, g2)`.
+"""
+(⊗)(g1::OpenGame, g2::OpenGame) = compose_parallel(g1, g2)
+
+"""
+    𝟙(OpenGame)
+
+Identity morphism for the executable open-game layer.
+"""
+𝟙(::Type{OpenGame}) = identity_game()
+
+"""
+    braid_game() -> OpenGame
+    braid(OpenGame) -> OpenGame
+
+Structural symmetry morphism for the binary tensor product of open games.
+"""
+braid_game() = structural(x -> (x[2], x[1]), r -> (r[2], r[1]))
+
+braid(::Type{OpenGame}) = braid_game()
+
 # --- Convenience Constructors ---
 
 """
@@ -214,11 +258,58 @@ Build a simultaneous-move game where all players choose independently.
 """
 function simultaneous_game(players::Vector{String}, action_spaces, payoffs::Function)
     n = length(players)
-    decisions = [decision(players[i], action_spaces[i]) for i in 1:n]
-    # Parallel compose all decision nodes
-    par_game = reduce(compose_parallel, decisions)
-    # Add payoff counit
-    compose_sequential(par_game, counit(actions -> payoffs(actions...)))
+    if n == 0
+        return OpenGame(
+            String[],
+            _ -> payoff_lens(_ -> payoffs()),
+            (_, _) -> DiagnosticInfo[]
+        )
+    end
+
+    function observations(state)
+        if n == 1
+            return (state,)
+        elseif state isa Tuple && length(state) == n
+            return state
+        end
+        error("Simultaneous game with $n players expects a state tuple of length $n")
+    end
+
+    OpenGame(
+        collect(players),
+        strategies -> Lens(state -> begin
+            obs = observations(state)
+            actions = ntuple(i -> strategies[players[i]](obs[i]), n)
+            (nothing, _ -> payoffs(actions...))
+        end),
+        (strategies, ctx) -> begin
+            obs = observations(ctx.state)
+            current_actions = ntuple(i -> strategies[players[i]](obs[i]), n)
+            current_payoffs = payoffs(current_actions...)
+
+            diagnostics = DiagnosticInfo[]
+            for i in 1:n
+                as = action_spaces[i] isa Function ? action_spaces[i](obs[i]) : action_spaces[i]
+                current_action = current_actions[i]
+                current_payoff = Float64(current_payoffs[i])
+                best_payoff = -Inf
+                best_action = current_action
+                for alt in as
+                    alt_actions = collect(current_actions)
+                    alt_actions[i] = alt
+                    alt_payoffs = payoffs(alt_actions...)
+                    if Float64(alt_payoffs[i]) > best_payoff
+                        best_payoff = Float64(alt_payoffs[i])
+                        best_action = alt
+                    end
+                end
+                push!(diagnostics, DiagnosticInfo(
+                    players[i], current_payoff >= best_payoff - 1e-10,
+                    current_payoff, best_payoff, best_action, current_action))
+            end
+            diagnostics
+        end
+    )
 end
 
 """
@@ -233,6 +324,13 @@ Build a sequential game where player i observes all previous players' actions.
 """
 function sequential_game(; players, action_spaces, payoffs)
     n = length(players)
+    if n == 0
+        return OpenGame(
+            String[],
+            _ -> payoff_lens(_ -> payoffs()),
+            (_, _) -> DiagnosticInfo[]
+        )
+    end
     OpenGame(
         collect(players),
         strategies -> Lens(x -> begin

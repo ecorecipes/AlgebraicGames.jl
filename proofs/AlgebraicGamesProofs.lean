@@ -1,3 +1,11 @@
+import AlgebraicGamesProofs.LensCategory
+import AlgebraicGamesProofs.MonoidalLens
+import AlgebraicGamesProofs.NashEquilibrium
+import AlgebraicGamesProofs.WelfareOrdering
+import AlgebraicGamesProofs.SIRDynamics
+import AlgebraicGamesProofs.ForwardBackward
+import AlgebraicGamesProofs.DiscreteTimeOpenGames
+
 /-!
 # AlgebraicGamesProofs
 
@@ -14,6 +22,7 @@ a compositional game theory framework for mean field epidemic games.
 | **WelfareOrdering** | PoA ≥ 1, welfare hierarchy SO ≤ Stack ≤ Nash | ✓ 5 results |
 | **SIRDynamics** | Conservation, J_I, FOC, costates, Euler, stoichiometry | ✓ 15 results |
 | **ForwardBackward** | MFG forward-backward = lens composition | ✓ 8 results |
+| **DiscreteTimeOpenGames** | Deterministic stages as open games, Bellman recursion | ✓ 13 results |
 
 ## References
 
@@ -22,10 +31,3 @@ a compositional game theory framework for mean field epidemic games.
 - Capucci et al. (2021), "Towards Foundations of Categorical Cybernetics"
 - `AlgebraicGames.jl` source code in `../src/`
 -/
-
-import AlgebraicGamesProofs.LensCategory
-import AlgebraicGamesProofs.MonoidalLens
-import AlgebraicGamesProofs.NashEquilibrium
-import AlgebraicGamesProofs.WelfareOrdering
-import AlgebraicGamesProofs.SIRDynamics
-import AlgebraicGamesProofs.ForwardBackward

@@ -21,7 +21,7 @@ schema:
 3.  **Stackelberg** — a government leader chooses lockdown policy,
     individuals respond optimally
 
-The welfare ordering
+For the calibration below, the social-cost ordering
 $W_{\text{SO}} \leq W_{\text{Stack}} \leq W_{\text{Nash}}$ quantifies
 the cost of decentralized decision-making.
 
@@ -106,7 +106,7 @@ game = NashNPIGameNet(β=0.5, γ=0.25, c_I=5.0, c_u=0.5)
 
 ``` julia
 init = Dict(:S => 0.99, :I => 0.01, :R => 0.0)
-T_val = 100.0; Δt_val = 0.1
+T_val = 50.0; Δt_val = 0.5
 N = round(Int, T_val / Δt_val)
 ts = range(0.0, T_val, length=N+1);
 ```
@@ -130,12 +130,12 @@ until convergence.
 
 ``` julia
 nash_prob = acset_to_mfg_problem(game, init; T=T_val, Δt=Δt_val, type=:nash, player=:individual)
-nash_sol = solve_nash_mfg(nash_prob; maxiter=300, tol=1e-5)
+nash_sol = solve_nash_mfg(nash_prob; maxiter=200, tol=1e-5)
 @printf("Nash: cost=%.4f, peak I=%.4f, converged=%s\n",
         nash_sol.cost, maximum(m[2] for m in nash_sol.m_traj), nash_sol.converged)
 ```
 
-    Nash: cost=11.6322, peak I=0.0385, converged=true
+    Nash: cost=7.5038, peak I=0.0295, converged=true
 
 ## Social Optimum
 
@@ -154,12 +154,12 @@ distancing.
 
 ``` julia
 so_prob = acset_to_mfg_problem(game, init; T=T_val, Δt=Δt_val, type=:social_optimum)
-so_sol = solve_social_optimum(so_prob; maxiter=1000, tol=1e-5, damping=0.1)
+so_sol = solve_social_optimum(so_prob; maxiter=400, tol=1e-5, damping=0.2)
 @printf("SO:   cost=%.4f, peak I=%.4f, converged=%s\n",
         so_sol.cost, maximum(m[2] for m in so_sol.m_traj), so_sol.converged)
 ```
 
-    SO:   cost=7.3834, peak I=0.0125, converged=true
+    SO:   cost=4.1381, peak I=0.0143, converged=true
 
 ## Stackelberg: Add a Leader
 
@@ -178,16 +178,17 @@ Categorically, this is **sequential pre-composition**:
 stack_game = StackelbergNPIGameNet(β=0.5, γ=0.25, c_I=5.0, c_u=0.5, c_inf=50.0, c_lam=0.1)
 eg = to_epi_game_net(stack_game); eg.initial = init
 stack_prob = to_stackelberg(eg; leader=:regulator, T=T_val, Δt=Δt_val)
-stack_result = solve_stackelberg_mfg(stack_prob; maxiter=60, lr=0.2, n_basis=15)
+stack_result = solve_stackelberg_mfg(stack_prob; maxiter=25, lr=0.15, n_basis=10)
 ```
 
-    (follower = MFGSolution([[0.99, 0.01, 0.0], [0.9896844467756741, 0.01006555322432584, 0.00025], [0.9893671534154752, 0.010131207753916667, 0.0005016388306081461], [0.989048121985751, 0.010196958989792922, 0.0007549190244560628], [0.9887273547105083, 0.010262802290290717, 0.0010098429992008858], [0.9884048539715881, 0.01032873297195372, 0.0012664130564581538], [0.9880806223087955, 0.010394746310447442, 0.001524631380756997], [0.9877546624199861, 0.010460837541495594, 0.001784500038518183], [0.9874269771611061, 0.010527001861838237, 0.0020460209770555727], [0.987097569546187, 0.010593234430211367, 0.0023091960236015286]  …  [0.6717965113741725, 0.011946370631256092, 0.3162571179945722], [0.671436269672544, 0.012007953067103234, 0.31655577726035355], [0.6710726764733969, 0.01207134743957277, 0.31685597608703114], [0.6707056017038627, 0.012136638523117537, 0.31715775977302046], [0.6703349085266175, 0.012203915737284875, 0.3174611757360984], [0.6699604528984895, 0.012273273471980697, 0.3177662736295305], [0.6695820830930879, 0.012344811440582781, 0.31807310546633005], [0.6691996391839377, 0.012418635063718401, 0.31838172575234464], [0.6688129524842124, 0.012494855886850755, 0.3186921916289376], [0.6684218449387, 0.012573592035191813, 0.31900456302610886]], [[6.687132162991001, 20.013601827086767, 0.0], [6.682663452358802, 20.01372540261291, 0.0], [6.678165416710623, 20.01384901971602, 0.0], [6.673638005231429, 20.013972650113008, 0.0], [6.669081168976973, 20.014096264823195, 0.0], [6.664494860890199, 20.01421983415748, 0.0], [6.65987903581727, 20.014343327707323, 0.0], [6.655233650523219, 20.014466714333505, 0.0], [6.650558663707205, 20.014589962154695, 0.0], [6.6458540360173775, 20.014713038535774, 0.0]  …  [0.009465913171206526, 4.075425522640853, 0.0], [0.007461665581952603, 3.667060189502847, 0.0], [0.005672583749706809, 3.248232825180978, 0.0], [0.004107756867767373, 2.818674418399648, 0.0], [0.0027767399863924645, 2.3781089508297817, 0.0], [0.0016895852081713222, 1.926253206246708, 0.0], [0.0008568754729548855, 1.4628165736268877, 0.0], [0.00028976118940673295, 0.9875008438939665, 0.0], [0.0, 0.5, 0.0], [0.0, 0.0, 0.0]], [[0.09371436158443358], [0.09436278711230187], [0.09501281089131292], [0.09566439471269486], [0.09631749989525681], [0.09697208729136095], [0.09762811729310644], [0.09828554983872403], [0.09894434441917946], [0.09960446008498383]  …  [0.04522357387963925], [0.040908617956393514], [0.03643347438459101], [0.03179134556519599], [0.02697505559624823], [0.021977023676151387], [0.01678923523270262], [0.0114032105482352], [0.0058099706244333525], [0.0]], 6.91081450627353, true, 22), λ_traj = [[0.2966000626702936], [0.2966000626702936], [0.2966000626702936], [0.2966000626702936], [0.2966000626702936], [0.2966000626702936], [0.2966000626702936], [0.2966000626702936], [0.2966000626702936], [0.2966000626702936]  …  [0.06396893196480846], [0.06396893196480846], [0.06396893196480846], [0.06396893196480846], [0.06396893196480846], [0.06396893196480846], [0.06396893196480846], [0.06396893196480846], [0.06396893196480846], [0.06396893196480846]], leader_cost = 0.8147265706420123, converged = true, iterations = 60)
+    (follower = MFGSolution([[0.99, 0.01, 0.0], [0.9885271762991554, 0.010222823700844512, 0.00125], [0.9870279278736414, 0.010444219163753049, 0.002527852962605564], [0.9855027647177981, 0.010663854924127147, 0.003833380358074695], [0.9839522369012081, 0.010881400875201204, 0.005166362223590588], [0.9823769329059071, 0.011096529761102123, 0.006526537332990738], [0.9807774777885703, 0.011308918658301144, 0.007913603553128503], [0.9791545311834545, 0.011518250431129206, 0.009327218385416145], [0.9775087851634122, 0.011724215147280313, 0.010766999689307296], [0.9758409619775773, 0.011926511439705158, 0.012232526582717335]  …  [0.7963976667038579, 0.017286826053867766, 0.18631550724227464], [0.7939422214189618, 0.017581418082030422, 0.1884763604990081], [0.7914172813201296, 0.017908680920608825, 0.1906740377592619], [0.7888098871970877, 0.01827748992857464, 0.192912622874338], [0.7861037690221363, 0.018698921862454178, 0.19519730911540983], [0.783278310488442, 0.01918701516334175, 0.19753467434821662], [0.7803070766150069, 0.01975987214135917, 0.19993305124363434], [0.7771556709260082, 0.02044129381268786, 0.20240303526130424], [0.7737785338691975, 0.02126326914291266, 0.20495819698789022], [0.7701140133210164, 0.022269881048229696, 0.2076161056307543]], [[4.490360788769901, 20.015206351295497, 0.0], [4.465897440554803, 20.015859076588015, 0.0], [4.440880338222635, 20.016531159235964, 0.0], [4.415311730065517, 20.017223709290064, 0.0], [4.389194585740865, 20.017938106380345, 0.0], [4.362532592018758, 20.018676048078543, 0.0], [4.335330145314253, 20.019439604662647, 0.0], [4.307592341040391, 20.020231281096297, 0.0], [4.279324959844444, 20.02105408715641, 0.0], [4.250534450815319, 20.021911616781757, 0.0]  …  [0.25257845726973444, 14.003300097124539, 0.0], [0.20774194066237683, 13.140959023419358, 0.0], [0.16519712006490256, 12.156055096789082, 0.0], [0.12548181247834456, 11.03116517269617, 0.0], [0.08925999098345841, 9.7463695560361, 0.0], [0.05736437885643782, 8.278884796124498, 0.0], [0.030857694907108532, 6.602636622526159, 0.0], [0.011122906545038577, 4.687759133741364, 0.0], [0.0, 2.5, 0.0], [0.0, 0.0, 0.0]], [[0.1031371623027955], [0.10561485715739402], [0.10808935589249985], [0.11055735913138989], [0.11301554978391974], [0.11546060795709034], [0.1178892260857868], [0.12029812415616992], [0.12268406489432275], [0.1250438687952785]  …  [0.20851472606013433], [0.19921750189381845], [0.18784703838839095], [0.17402461159120813], [0.15727202331201656], [0.13697764568471432], [0.1123477250008164], [0.08233495017137321], [0.045530977706579046], [0.0]], 4.7042909506014885, true, 23), λ_traj = [[0.3364868537786281], [0.3364868537786281], [0.3364868537786281], [0.3364868537786281], [0.3364868537786281], [0.3364868537786281], [0.3364868537786281], [0.3364868537786281], [0.3364868537786281], [0.3364868537786281]  …  [0.10909696412431114], [0.10909696412431114], [0.10909696412431114], [0.10909696412431114], [0.10909696412431114], [0.10909696412431114], [0.10909696412431114], [0.10909696412431114], [0.10909696412431114], [0.10909696412431114]], leader_cost = 0.513686792960468, converged = false, iterations = 25)
 
-    Stackelberg: follower cost=6.9108
+    Stackelberg: follower cost=4.7043
 
 ## Welfare Hierarchy
 
-The three equilibrium concepts form a strict ordering:
+For this example, the three equilibrium concepts form a strict
+social-cost ordering:
 
 - **Social Optimum** ≤ **Stackelberg** ≤ **Nash** (in terms of social
   cost)
@@ -197,6 +198,10 @@ The **Price of Anarchy**
 welfare is lost from selfish behavior. The **Value of Regulation**
 ($\text{VoR} = W_{\text{Nash}} / W_{\text{Stack}}$) measures how much
 the government improves upon the unregulated Nash outcome.
+
+Because `stack_result.follower.cost` is the follower’s **private**
+objective, we compute a comparable social cost for all three scenarios
+before comparing them.
 
 ``` julia
 # Compute comparable social costs: c_I·I + c_u/2·u² (+ c_lam/2·λ² for Stackelberg)
@@ -229,13 +234,13 @@ println("-" ^ 55)
     =======================================================
     Comparable social cost: c_I·I + c_u/2·u² (+ c_lam/2·λ²)
     =======================================================
-      SO cost:     7.3834
-      Stack cost:  7.3028  (includes lockdown cost)
-      Nash cost:   11.6322
+      SO cost:     4.1381
+      Stack cost:  4.8640  (includes lockdown cost)
+      Nash cost:   7.5038
     -------------------------------------------------------
-      PoA (Nash/SO):      1.5755
-      VoR (Nash/Stack):   1.5928
-      Peak I:  Nash=0.038  Stack=0.017  SO=0.012
+      PoA (Nash/SO):      1.8133
+      VoR (Nash/Stack):   1.5427
+      Peak I:  Nash=0.029  Stack=0.022  SO=0.014
 
     =======================================================
 
@@ -278,6 +283,32 @@ drops below the Nash level (red dotted). The planner’s distancing (green
 dashed) is higher than Nash because the planner internalizes the
 externality.
 
+## Cost Decomposition
+
+``` julia
+nash_inf = sum(c_I_val * nash_sol.m_traj[t][2] * Δt_val for t in 1:n)
+nash_dist = sum(0.5 * c_u_val * nash_sol.u_traj[t][1]^2 * Δt_val for t in 1:n)
+so_inf = sum(c_I_val * so_sol.m_traj[t][2] * Δt_val for t in 1:n)
+so_dist = sum(0.5 * c_u_val * so_sol.u_traj[t][1]^2 * Δt_val for t in 1:n)
+stack_inf = sum(c_I_val * stack_result.follower.m_traj[t][2] * Δt_val for t in 1:n)
+stack_dist = sum(0.5 * c_u_val * stack_result.follower.u_traj[t][1]^2 * Δt_val for t in 1:n)
+stack_lock = sum(0.5 * c_lam_val * stack_result.λ_traj[t][1]^2 * Δt_val for t in 1:n)
+```
+
+    0.15974430059500075
+
+    ==================================================================
+    Scenario          Infection   Distancing     Lockdown        Total
+    ------------------------------------------------------------------
+    Nash                 5.8182       1.6856            —       7.5038
+    Social Opt.          0.9500       3.1881            —       4.1381
+    Stackelberg          4.1523       0.5520       0.1597       4.8640
+    ==================================================================
+
+The planner spends more on control but saves more on infections.
+Stackelberg sits in between: the regulator pays an explicit lockdown
+cost to partially correct the Nash free-riding problem.
+
 ## The Lens Interpretation
 
 The forward-backward sweep IS a lens: forward maps $m(0) \to m(T)$
@@ -295,84 +326,84 @@ double = compose_seq(lens, lens)
 m2, _ = double.run(nash_prob.m0)
 ```
 
-    Forward:  m(0)=[0.99, 0.01, 0.0] → m(T)=[0.5123, 0.0064, 0.4813]
+    Forward:  m(0)=[0.99, 0.01, 0.0] → m(T)=[0.6846, 0.0245, 0.2909]
     S+I+R = 1.000000 (conservation ✓)
 
-    ([0.4957796278359954, 8.2188291156051e-6, 0.5042121533348896], AlgebraicGames.var"#compose_seq##2#compose_seq##3"{AlgebraicGames.var"#mfg_as_lens##2#mfg_as_lens##3"{Vector{Vector{Float64}}, MFGProblem, Vector{Vector{Float64}}}, AlgebraicGames.var"#mfg_as_lens##2#mfg_as_lens##3"{Vector{Vector{Float64}}, MFGProblem, Vector{Vector{Float64}}}}(AlgebraicGames.var"#mfg_as_lens##2#mfg_as_lens##3"{Vector{Vector{Float64}}, MFGProblem, Vector{Vector{Float64}}}([[0.5123380834802297, 0.006364939583726555, 0.48129697693604423], [0.5121896839781158, 0.0063542155962472945, 0.4814561004256374], [0.512041879318254, 0.006343164866202971, 0.4816149558155436], [0.5118946802824129, 0.0063317847803889184, 0.48177353493719866], [0.5117480976408202, 0.006320072802471946, 0.4819318295567084], [0.5116021421456997, 0.006308026477530709, 0.4820898313767702], [0.5114568245246425, 0.0062956434366495725, 0.48224753203870846], [0.5113121554738167, 0.006282921401559059, 0.4824049231246247], [0.5111681456510213, 0.006269858189315489, 0.48256199615966366], [0.5110248056685919, 0.006256451717011996, 0.48271874261439657]  …  [0.495781443230504, 8.256485697112944e-6, 0.5042103002837997], [0.4957812433165524, 8.249987506321039e-6, 0.504210506695942], [0.495781043018281, 8.244036090024049e-6, 0.5042107129456297], [0.49578084230925673, 8.23864421206426e-6, 0.5042109190465319], [0.4957806411621906, 8.233825172856764e-6, 0.5042111250126372], [0.4957804395488982, 8.229592835917207e-6, 0.5042113308582665], [0.49578023744025723, 8.225961656009762e-6, 0.5042115365980874], [0.4957800348061628, 8.222946709031835e-6, 0.5042117422471287], [0.49577983161548034, 8.220563723761597e-6, 0.5042119478207965], [0.4957796278359954, 8.2188291156051e-6, 0.5042121533348896]], MFGProblem(1000, 0.1, [0.99, 0.01, 0.0], [0.0, 0.0, 0.0], AlgebraicGames.var"#generate_forward##0#generate_forward##1"{EpiGameNet, Int64}(EpiGameNet
+    ([0.5742466855584579, 0.0014702139281887127, 0.4242831005133534], AlgebraicGames.var"#compose_seq##2#compose_seq##3"{AlgebraicGames.var"#mfg_as_lens##2#mfg_as_lens##3"{Vector{Vector{Float64}}, MFGProblem, Vector{Vector{Float64}}}, AlgebraicGames.var"#mfg_as_lens##2#mfg_as_lens##3"{Vector{Vector{Float64}}, MFGProblem, Vector{Vector{Float64}}}}(AlgebraicGames.var"#mfg_as_lens##2#mfg_as_lens##3"{Vector{Vector{Float64}}, MFGProblem, Vector{Vector{Float64}}}([[0.6846302360206687, 0.024461855168698404, 0.29090790881063316], [0.6809859322391261, 0.025048427054153766, 0.2939656407067205], [0.6773258866224043, 0.025577419289106233, 0.2970966940884897], [0.6736641662504829, 0.02604196224988938, 0.300293871499628], [0.6700151027444858, 0.026435780474650204, 0.30354911678086416], [0.6663930067439696, 0.026753403915835118, 0.3068535893401954], [0.662811868009295, 0.02699036716103026, 0.3101977648296748], [0.6592850554241854, 0.0271433838510111, 0.3135715607248036], [0.6558250324464233, 0.027210483847396768, 0.31696448370617997], [0.6524431034654992, 0.027191102347396325, 0.32036579418710454]  …  [0.5758344714437921, 0.001515881882990353, 0.4226496466732177], [0.5756722473303875, 0.0014886207610212152, 0.4228391319085915], [0.575509384869634, 0.001465405626647036, 0.4230252095037192], [0.5753450115657942, 0.0014466032271558855, 0.42320838520705006], [0.5751780857848694, 0.0014327036046861816, 0.42338921061044454], [0.5750073380715941, 0.001424363367375675, 0.42356829856103034], [0.574831186662312, 0.0014224693557357325, 0.4237463439819523], [0.574647612630876, 0.0014282347177047338, 0.4239241526514193], [0.5744539698310998, 0.001443348177767887, 0.4241026819911324], [0.5742466855584579, 0.0014702139281887127, 0.4242831005133534]], MFGProblem(100, 0.5, [0.99, 0.01, 0.0], [0.0, 0.0, 0.0], AlgebraicGames.var"#generate_forward##2#generate_forward##3"{EpiGameNet, Dict{Symbol, Int64}, Vector{Control}, Int64}(EpiGameNet
       Compartments (3): S, I, R
       Transitions (2):
         infection: S + I → I + I  [rate=0.5 × (1-u)]
         recovery: I → R  [rate=0.25]
       Players (1): individual
-        individual controls: u ∈ [0.0, 1.0] on infection
+        individual controls: u ∈ [0.0, 1.0] on infection (1-u)
         individual costs: 5.0·linear_state(I) + 0.5·quadratic_control(u)
       Initial: I=0.01, R=0.0, S=0.99
-    , 3), AlgebraicGames.var"#generate_nash_backward##2#generate_nash_backward##3"{EpiGameNet, Symbol, Float64, Dict{Int64, Vector{Float64}}, Dict{Symbol, Float64}, Dict{Symbol, Float64}}(EpiGameNet
+    , Dict(:u => 1), Control[Control(:u, :individual, :infection, 0.0, 1.0, :complement)], 3), AlgebraicGames.var"#generate_nash_backward##4#generate_nash_backward##5"{EpiGameNet, Float64, Dict{Int64, Vector{Float64}}, Dict{Symbol, Float64}, Dict{Symbol, Float64}, Vector{Control}, Dict{Symbol, Int64}, Vector{Control}}(EpiGameNet
       Compartments (3): S, I, R
       Transitions (2):
         infection: S + I → I + I  [rate=0.5 × (1-u)]
         recovery: I → R  [rate=0.25]
       Players (1): individual
-        individual controls: u ∈ [0.0, 1.0] on infection
+        individual controls: u ∈ [0.0, 1.0] on infection (1-u)
         individual costs: 5.0·linear_state(I) + 0.5·quadratic_control(u)
       Initial: I=0.01, R=0.0, S=0.99
-    , :individual, 0.1, Dict(3 => [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0  …  0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]), Dict(:u => 0.5), Dict(:I => 5.0)), AlgebraicGames.var"#generate_nash_foc##0#generate_nash_foc##1"{EpiGameNet, Symbol, Dict{Int64, Vector{Float64}}, Dict{Symbol, Float64}}(EpiGameNet
+    , 0.5, Dict(3 => [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0  …  0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]), Dict(:u => 0.5), Dict(:I => 5.0), Control[Control(:u, :individual, :infection, 0.0, 1.0, :complement)], Dict(:u => 1), Control[Control(:u, :individual, :infection, 0.0, 1.0, :complement)]), AlgebraicGames.var"#generate_nash_foc##2#generate_nash_foc##3"{EpiGameNet, Symbol, Vector{Control}, Dict{Symbol, Int64}, Vector{Control}, Dict{Int64, Vector{Float64}}, Dict{Symbol, Float64}}(EpiGameNet
       Compartments (3): S, I, R
       Transitions (2):
         infection: S + I → I + I  [rate=0.5 × (1-u)]
         recovery: I → R  [rate=0.25]
       Players (1): individual
-        individual controls: u ∈ [0.0, 1.0] on infection
+        individual controls: u ∈ [0.0, 1.0] on infection (1-u)
         individual costs: 5.0·linear_state(I) + 0.5·quadratic_control(u)
       Initial: I=0.01, R=0.0, S=0.99
-    , :individual, Dict(3 => [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0  …  0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]), Dict(:u => 0.5)), AlgebraicGames.var"#generate_cost##0#generate_cost##1"{EpiGameNet, Symbol}(EpiGameNet
+    , :individual, Control[Control(:u, :individual, :infection, 0.0, 1.0, :complement)], Dict(:u => 1), Control[Control(:u, :individual, :infection, 0.0, 1.0, :complement)], Dict(3 => [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0  …  0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]), Dict(:u => 0.5)), AlgebraicGames.var"#_generate_cost##0#_generate_cost##1"{EpiGameNet, Symbol, Dict{Symbol, Int64}}(EpiGameNet
       Compartments (3): S, I, R
       Transitions (2):
         infection: S + I → I + I  [rate=0.5 × (1-u)]
         recovery: I → R  [rate=0.25]
       Players (1): individual
-        individual controls: u ∈ [0.0, 1.0] on infection
+        individual controls: u ∈ [0.0, 1.0] on infection (1-u)
         individual costs: 5.0·linear_state(I) + 0.5·quadratic_control(u)
       Initial: I=0.01, R=0.0, S=0.99
-    , :individual), (0.0, 1.0)), [[0.08985305745282483], [0.09170829347585109], [0.09359252423872731], [0.09550581591922436], [0.09744821759361502], [0.09941976063776208], [0.10142045813516337], [0.10345030429364115], [0.10550927387241765], [0.10759732162137164]  …  [0.02582337099421623], [0.023240600513694684], [0.020591624178526946], [0.017874258073963253], [0.01508623092512153], [0.012225179756136585], [0.009288645286800219], [0.00627406704795295], [0.0031787781953452874], [0.0]]), AlgebraicGames.var"#mfg_as_lens##2#mfg_as_lens##3"{Vector{Vector{Float64}}, MFGProblem, Vector{Vector{Float64}}}([[0.99, 0.01, 0.0], [0.9895494772634391, 0.010200522736560852, 0.00025], [0.9890910659841382, 0.010403920947447768, 0.0005050130684140213], [0.9886247000649021, 0.010610188842997673, 0.0007651110921002155], [0.9881503157145689, 0.010819318472255915, 0.0010303658131751573], [0.9876678515614826, 0.011031299663535776, 0.0013008487749815551], [0.9871772487668081, 0.01124611996662188, 0.0015766312665699495], [0.9866784511374367, 0.011463764596827762, 0.0018577842657354965], [0.9861714052382218, 0.011684216381121982, 0.0021443783806561903], [0.985656060503275, 0.01190745570654065, 0.00243648379018424]  …  [0.5137870694152594, 0.0063449285231986785, 0.47986800206154245], [0.5136278604544353, 0.006345514270942791, 0.4800266252746224], [0.5134682544534803, 0.006346482415124225, 0.480185263131396], [0.5133082309487533, 0.0063478438594731, 0.4803439251917741], [0.5131477687727819, 0.006349609938957656, 0.48050262128826093], [0.5129868460220747, 0.006351792441190935, 0.4806613615367349], [0.5128254400230996, 0.006354403629136229, 0.48082015634776465], [0.5126635272963032, 0.006357456265204246, 0.48097901643849306], [0.5125010835180347, 0.006360963636842587, 0.4811379528451232], [0.5123380834802297, 0.006364939583726555, 0.48129697693604423]], MFGProblem(1000, 0.1, [0.99, 0.01, 0.0], [0.0, 0.0, 0.0], AlgebraicGames.var"#generate_forward##0#generate_forward##1"{EpiGameNet, Int64}(EpiGameNet
+    , :individual, Dict(:u => 1)), (0.0, 1.0)), [[0.1295795276958716], [0.14172217858064204], [0.15454446734412788], [0.1679982091673639], [0.18201899427643553], [0.19652631025663125], [0.2114244552942812], [0.2266042974226301], [0.24194586517947164], [0.25732167522504584]  …  [0.27125702994586454], [0.2566174224965377], [0.23981093320867045], [0.22038352006576545], [0.19775757249473258], [0.17118767105894564], [0.13969602285949306], [0.10197589243721493], [0.05624307351911005], [0.0]]), AlgebraicGames.var"#mfg_as_lens##2#mfg_as_lens##3"{Vector{Vector{Float64}}, MFGProblem, Vector{Vector{Float64}}}([[0.99, 0.01, 0.0], [0.9878457093310473, 0.010904290668952718, 0.00125], [0.9855344193518513, 0.011852544314529732, 0.00261303633361909], [0.9830654587297857, 0.012839936897279084, 0.004094604372935306], [0.9804399733997452, 0.01386043011515966, 0.005699596485095191], [0.9776610220440854, 0.014906827706424411, 0.007432150249490148], [0.9747336009258114, 0.015970895361395405, 0.0092955037127932], [0.9716645894326155, 0.017043544934416892, 0.011291865632967624], [0.9684626134568206, 0.018115077793409692, 0.013422308749769737], [0.9651378305515983, 0.019175475974455774, 0.015686693473945947]  …  [0.7130045457429339, 0.01990389618146511, 0.2670915580756013], [0.7103671045586396, 0.020053350343076284, 0.26957954509828447], [0.707659835553382, 0.020253950555449336, 0.272086213891169], [0.7048662928654932, 0.02051574942390698, 0.27461795771060016], [0.7019660139594468, 0.020851559651964946, 0.27718242638858853], [0.6989331645810192, 0.02127796407389694, 0.2797888713450841], [0.6957345813288357, 0.021816801816843315, 0.28244861685432127], [0.6923268709176434, 0.022497412000930212, 0.2851757170814267], [0.6886519845857358, 0.02336012183272153, 0.287987893581543], [0.6846302360206687, 0.024461855168698404, 0.29090790881063316]], MFGProblem(100, 0.5, [0.99, 0.01, 0.0], [0.0, 0.0, 0.0], AlgebraicGames.var"#generate_forward##2#generate_forward##3"{EpiGameNet, Dict{Symbol, Int64}, Vector{Control}, Int64}(EpiGameNet
       Compartments (3): S, I, R
       Transitions (2):
         infection: S + I → I + I  [rate=0.5 × (1-u)]
         recovery: I → R  [rate=0.25]
       Players (1): individual
-        individual controls: u ∈ [0.0, 1.0] on infection
+        individual controls: u ∈ [0.0, 1.0] on infection (1-u)
         individual costs: 5.0·linear_state(I) + 0.5·quadratic_control(u)
       Initial: I=0.01, R=0.0, S=0.99
-    , 3), AlgebraicGames.var"#generate_nash_backward##2#generate_nash_backward##3"{EpiGameNet, Symbol, Float64, Dict{Int64, Vector{Float64}}, Dict{Symbol, Float64}, Dict{Symbol, Float64}}(EpiGameNet
+    , Dict(:u => 1), Control[Control(:u, :individual, :infection, 0.0, 1.0, :complement)], 3), AlgebraicGames.var"#generate_nash_backward##4#generate_nash_backward##5"{EpiGameNet, Float64, Dict{Int64, Vector{Float64}}, Dict{Symbol, Float64}, Dict{Symbol, Float64}, Vector{Control}, Dict{Symbol, Int64}, Vector{Control}}(EpiGameNet
       Compartments (3): S, I, R
       Transitions (2):
         infection: S + I → I + I  [rate=0.5 × (1-u)]
         recovery: I → R  [rate=0.25]
       Players (1): individual
-        individual controls: u ∈ [0.0, 1.0] on infection
+        individual controls: u ∈ [0.0, 1.0] on infection (1-u)
         individual costs: 5.0·linear_state(I) + 0.5·quadratic_control(u)
       Initial: I=0.01, R=0.0, S=0.99
-    , :individual, 0.1, Dict(3 => [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0  …  0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]), Dict(:u => 0.5), Dict(:I => 5.0)), AlgebraicGames.var"#generate_nash_foc##0#generate_nash_foc##1"{EpiGameNet, Symbol, Dict{Int64, Vector{Float64}}, Dict{Symbol, Float64}}(EpiGameNet
+    , 0.5, Dict(3 => [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0  …  0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]), Dict(:u => 0.5), Dict(:I => 5.0), Control[Control(:u, :individual, :infection, 0.0, 1.0, :complement)], Dict(:u => 1), Control[Control(:u, :individual, :infection, 0.0, 1.0, :complement)]), AlgebraicGames.var"#generate_nash_foc##2#generate_nash_foc##3"{EpiGameNet, Symbol, Vector{Control}, Dict{Symbol, Int64}, Vector{Control}, Dict{Int64, Vector{Float64}}, Dict{Symbol, Float64}}(EpiGameNet
       Compartments (3): S, I, R
       Transitions (2):
         infection: S + I → I + I  [rate=0.5 × (1-u)]
         recovery: I → R  [rate=0.25]
       Players (1): individual
-        individual controls: u ∈ [0.0, 1.0] on infection
+        individual controls: u ∈ [0.0, 1.0] on infection (1-u)
         individual costs: 5.0·linear_state(I) + 0.5·quadratic_control(u)
       Initial: I=0.01, R=0.0, S=0.99
-    , :individual, Dict(3 => [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0  …  0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]), Dict(:u => 0.5)), AlgebraicGames.var"#generate_cost##0#generate_cost##1"{EpiGameNet, Symbol}(EpiGameNet
+    , :individual, Control[Control(:u, :individual, :infection, 0.0, 1.0, :complement)], Dict(:u => 1), Control[Control(:u, :individual, :infection, 0.0, 1.0, :complement)], Dict(3 => [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0  …  0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]), Dict(:u => 0.5)), AlgebraicGames.var"#_generate_cost##0#_generate_cost##1"{EpiGameNet, Symbol, Dict{Symbol, Int64}}(EpiGameNet
       Compartments (3): S, I, R
       Transitions (2):
         infection: S + I → I + I  [rate=0.5 × (1-u)]
         recovery: I → R  [rate=0.25]
       Players (1): individual
-        individual controls: u ∈ [0.0, 1.0] on infection
+        individual controls: u ∈ [0.0, 1.0] on infection (1-u)
         individual costs: 5.0·linear_state(I) + 0.5·quadratic_control(u)
       Initial: I=0.01, R=0.0, S=0.99
-    , :individual), (0.0, 1.0)), [[0.08985305745282483], [0.09170829347585109], [0.09359252423872731], [0.09550581591922436], [0.09744821759361502], [0.09941976063776208], [0.10142045813516337], [0.10345030429364115], [0.10550927387241765], [0.10759732162137164]  …  [0.02582337099421623], [0.023240600513694684], [0.020591624178526946], [0.017874258073963253], [0.01508623092512153], [0.012225179756136585], [0.009288645286800219], [0.00627406704795295], [0.0031787781953452874], [0.0]])))
+    , :individual, Dict(:u => 1)), (0.0, 1.0)), [[0.1295795276958716], [0.14172217858064204], [0.15454446734412788], [0.1679982091673639], [0.18201899427643553], [0.19652631025663125], [0.2114244552942812], [0.2266042974226301], [0.24194586517947164], [0.25732167522504584]  …  [0.27125702994586454], [0.2566174224965377], [0.23981093320867045], [0.22038352006576545], [0.19775757249473258], [0.17118767105894564], [0.13969602285949306], [0.10197589243721493], [0.05624307351911005], [0.0]])))
 
-    Double horizon: m(2T)=[0.4958, 0.0, 0.5042]
+    Double horizon: m(2T)=[0.5742, 0.0015, 0.4243]
 
 ## Schema Comparison
 

@@ -70,6 +70,22 @@ function compose_seq(l1::Lens, l2::Lens)
 end
 
 """
+    l1 ⋅ l2
+
+Left-to-right categorical composition for lenses. `l1 ⋅ l2` means
+run `l1` first, then `l2`. This mirrors `compose_seq(l1, l2)`.
+"""
+(⋅)(l1::Lens, l2::Lens) = compose_seq(l1, l2)
+
+"""
+    l2 ∘ l1
+
+Base Julia's right-to-left composition order for lenses. `l2 ∘ l1`
+means run `l1` first, then `l2`.
+"""
+Base.:∘(l2::Lens, l1::Lens) = compose_seq(l1, l2)
+
+"""
     compose_par(l1::Lens, l2::Lens) -> Lens
 
 Parallel composition: `l1` alongside `l2`.
@@ -84,6 +100,34 @@ function compose_par(l1::Lens, l2::Lens)
         ((y1, y2), r -> (back1(r[1]), back2(r[2])))
     end)
 end
+
+"""
+    l1 ⊗ l2
+
+Tensor product / parallel composition for lenses. Equivalent to
+`compose_par(l1, l2)`.
+"""
+(⊗)(l1::Lens, l2::Lens) = compose_par(l1, l2)
+
+"""
+    𝟙(Lens)
+
+Identity morphism for the lens category.
+"""
+𝟙(::Type{Lens}) = identity_lens()
+
+"""
+    braid_lens() -> Lens
+    braid(Lens) -> Lens
+
+Symmetry morphism for the binary tensor product. It swaps the two forward
+components and swaps the two backward components back.
+"""
+function braid_lens()
+    Lens(x -> ((x[2], x[1]), r -> (r[2], r[1])))
+end
+
+braid(::Type{Lens}) = braid_lens()
 
 """Sequential composition of multiple lenses."""
 compose_seq(lenses::AbstractVector{Lens}) = reduce(compose_seq, lenses)

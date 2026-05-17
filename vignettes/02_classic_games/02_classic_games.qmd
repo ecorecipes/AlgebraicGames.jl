@@ -32,6 +32,39 @@ Pkg.instantiate()
 using AlgebraicGames
 ```
 
+## Open-game primitives
+
+The discrete examples in this chapter are built from three `OpenGame` primitives:
+
+- `decision(name, actions)` — a strategic node where one player observes input and chooses an action
+- `structural(f, g)` — a non-strategic node that rewires information or payoffs without adding a player
+- `counit(f)` — a terminal node that turns forward outputs into payoffs
+
+```{julia}
+chooser = decision("chooser", [0, 1, 2])
+rewire = structural(x -> 2x, r -> r / 2)
+terminal = counit(x -> 10x)
+```
+
+```{julia}
+#| echo: false
+println("decision players:   ", chooser.players)
+println("structural players: ", rewire.players)
+println("counit players:     ", terminal.players)
+```
+
+## Composition and information flow
+
+The composition operators encode the information structure of the game, not just code reuse.
+
+| Composition | Operator | Information pattern | Typical use |
+|-------------|----------|---------------------|-------------|
+| Parallel | `compose_parallel(g1, g2)` | players move independently from separate observations | simultaneous-move Nash games |
+| Sequential | `compose_sequential(g1, g2)` | later players observe earlier outputs | trust games, Stackelberg / backward induction |
+| Closure | `counit(f)` | terminates the game and computes payoffs | final payoff computation |
+
+This is the bridge from the discrete examples here to the epidemic games later: simultaneous distancing is modeled by **parallel** composition, while regulation and leader-follower structure are modeled by **sequential** composition.
+
 ## Prisoner's Dilemma
 
 Two suspects are interrogated separately. Each can **cooperate** (stay silent) or **defect** (betray). Mutual cooperation yields (3, 3), but each has a dominant strategy to defect — regardless of the other's choice. The unique Nash equilibrium (D, D) with payoff (1, 1) is Pareto-dominated by (C, C).
@@ -96,6 +129,28 @@ println("Public Goods (0,0) — free-riding:")
 print_diagnostics(check_equilibrium(game, Dict("Alice"=>_->0, "Bob"=>_->0); state=(nothing, nothing)))
 ```
 
+The convenience constructor `simultaneous_game` now handles any number of players, so the same idea scales directly to 3-way or multi-population examples.
+
+```{julia}
+pg3 = simultaneous_game(
+    ["Alice", "Bob", "Carol"],
+    [[0, 1], [0, 1], [0, 1]],
+    (a, b, c) -> begin
+        total = a + b + c
+        benefit = 0.8 * total
+        (benefit - a, benefit - b, benefit - c)
+    end)
+```
+
+```{julia}
+#| echo: false
+println("Three-player Public Goods (0,0,0) — still an equilibrium:")
+print_diagnostics(check_equilibrium(
+    pg3,
+    Dict("Alice"=>_->0, "Bob"=>_->0, "Carol"=>_->0);
+    state=(nothing, nothing, nothing)))
+```
+
 ### Ultimatum Game (sequential)
 
 Player 1 proposes a split of 5; player 2 accepts or rejects. The SPE: propose 0, accept.
@@ -135,4 +190,4 @@ end
 | Trust Game | Sequential | (0,0) — backward induction | Stackelberg policy design |
 | Public Goods | Simultaneous | (0,0) — free-riding | Vaccination free-riding |
 
-The composition operators connect discrete games to continuous epidemic games: parallel composition models simultaneous distancing, sequential composition models Stackelberg regulation.
+The composition operators connect discrete games to continuous epidemic games: **parallel** composition models simultaneous distancing, **sequential** composition models Stackelberg regulation, and `counit` closes the game by turning actions into payoffs.

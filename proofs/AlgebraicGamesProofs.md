@@ -77,7 +77,7 @@ Left identity: composing the identity lens on the left is a no-op.
 @[simp]
 theorem Lens.id_comp {X S Y R : Type u} (l : Lens X S Y R) :
     Lens.comp (Lens.id X S) l = l := by
-  simp only [Lens.comp, Lens.id, Function.comp_id]
+  cases l
   rfl
 ```
 
@@ -92,7 +92,7 @@ Right identity: composing the identity lens on the right is a no-op.
 @[simp]
 theorem Lens.comp_id {X S Y R : Type u} (l : Lens X S Y R) :
     Lens.comp l (Lens.id Y R) = l := by
-  simp only [Lens.comp, Lens.id, Function.id_comp]
+  cases l
   rfl
 ```
 
@@ -273,11 +273,10 @@ theorem Lens.par_id {X₁ S₁ X₂ S₂ : Type u} :
     Lens.par (Lens.id X₁ S₁) (Lens.id X₂ S₂) = Lens.id (X₁ × X₂) (S₁ × S₂) := by
   simp only [Lens.par, Lens.id]
   rfl
+
+/- Parallel composition preserves sequential composition in each argument as a
+special case of the interchange theorem above. -/
 ```
-
-
-Parallel composition preserves sequential composition in the first argument:
-`(l₁ ; l₂) ⊗ l₃ = (l₁ ⊗ l₃) ; (l₂ ⊗ id)` ... captured by interchange.
 
 
 Symmetry (braiding): swapping the components of a parallel composition.
@@ -586,22 +585,70 @@ theorem dominant_implies_ne {A₁ A₂ : Type*} (G : TwoPlayerGame A₁ A₂)
   ⟨fun a₁' => h_dom a₂ a₁', h_br⟩
 ```
 
-## Result 22: Uniqueness of dominant-strategy equilibrium
+## Result 22: Uniqueness of strict dominant-strategy equilibrium
 
 
-If both players have dominant strategies, the profile is the UNIQUE NE.
+A strategy `a₂` is a weakly dominant strategy for player 2.
 
 
 ```lean
 def IsDominantStrategy₂ {A₁ A₂ : Type*} (G : TwoPlayerGame A₁ A₂) (a₂ : A₂) : Prop :=
   ∀ a₁ : A₁, ∀ a₂' : A₂, G.payoff₂ a₁ a₂' ≤ G.payoff₂ a₁ a₂
+```
 
+
+A strategy `a₁` is a strictly dominant strategy for player 1.
+
+
+```lean
+def IsStrictDominantStrategy₁ {A₁ A₂ : Type*} (G : TwoPlayerGame A₁ A₂) (a₁ : A₁) : Prop :=
+  ∀ a₂ : A₂, ∀ a₁' : A₁, a₁' ≠ a₁ → G.payoff₁ a₁' a₂ < G.payoff₁ a₁ a₂
+```
+
+
+A strategy `a₂` is a strictly dominant strategy for player 2.
+
+
+```lean
+def IsStrictDominantStrategy₂ {A₁ A₂ : Type*} (G : TwoPlayerGame A₁ A₂) (a₂ : A₂) : Prop :=
+  ∀ a₁ : A₁, ∀ a₂' : A₂, a₂' ≠ a₂ → G.payoff₂ a₁ a₂' < G.payoff₂ a₁ a₂
+```
+
+
+If both players have strictly dominant strategies, the profile is the UNIQUE NE.
+
+Weak dominance alone is not enough for uniqueness, because payoff ties can create
+additional equilibria. Strict dominance rules out those ties.
+
+
+```lean
 theorem dominant_dominant_unique_ne {A₁ A₂ : Type*} (G : TwoPlayerGame A₁ A₂)
     (a₁ : A₁) (a₂ : A₂)
-    (h₁ : IsDominantStrategy₁ G a₁) (h₂ : IsDominantStrategy₂ G a₂) :
+    (h₁ : IsStrictDominantStrategy₁ G a₁) (h₂ : IsStrictDominantStrategy₂ G a₂) :
     IsNashEquilibrium G a₁ a₂ ∧
     (∀ b₁ b₂, IsNashEquilibrium G b₁ b₂ → b₁ = a₁ ∧ b₂ = a₂) := by
-  sorry -- requires Decidable equality and finiteness to prove uniqueness fully
+  classical
+  constructor
+  · constructor
+    · intro a₁'
+      by_cases h : a₁' = a₁
+      · rw [h]
+      · exact le_of_lt (h₁ a₂ a₁' h)
+    · intro a₂'
+      by_cases h : a₂' = a₂
+      · rw [h]
+      · exact le_of_lt (h₂ a₁ a₂' h)
+  · intro b₁ b₂ hne
+    rcases hne with ⟨hbr₁, hbr₂⟩
+    constructor
+    · by_contra hb
+      have hdev : G.payoff₁ a₁ b₂ ≤ G.payoff₁ b₁ b₂ := hbr₁ a₁
+      have hstrict : G.payoff₁ b₁ b₂ < G.payoff₁ a₁ b₂ := h₁ b₂ b₁ hb
+      linarith
+    · by_contra hb
+      have hdev : G.payoff₂ b₁ a₂ ≤ G.payoff₂ b₁ b₂ := hbr₂ a₂
+      have hstrict : G.payoff₂ b₁ b₂ < G.payoff₂ b₁ a₂ := h₂ b₁ b₂ hb
+      linarith
 ```
 
 ## Result 23: PD has a unique NE (via dominant strategies)
@@ -681,8 +728,10 @@ theorem poa_ge_one {α : Type*} {S : Set α} {C : α → ℝ}
     (h_so_opt : ∀ u ∈ S, C u_so ≤ C u)
     (h_pos : 0 < C u_so) :
     1 ≤ C u_nash / C u_so := by
-  rw [le_div_iff h_pos]
-  linarith [h_so_opt u_nash h_nash_feas]
+  have h_cost : C u_so ≤ C u_nash := h_so_opt u_nash h_nash_feas
+  have h_div : C u_so / C u_so ≤ C u_nash / C u_so :=
+    div_le_div_of_nonneg_right h_cost (le_of_lt h_pos)
+  simpa [div_self (ne_of_gt h_pos)] using h_div
 ```
 
 ## Result 18: Price of Stackelberg ≥ 1
@@ -784,7 +833,7 @@ in `AlgebraicGames.jl/src/MeanFieldGames.jl`.
 | 29 | General stoichiometric conservation | ✓ |
 | 30 | SEIRD conservation | ✓ |
 | 31 | Running cost non-negativity; total cost non-negativity | ✓ |
-| 32 | Clamping preserves convex optimality | sorry (case analysis) |
+| 32 | Clamping preserves convex optimality | ✓ |
 | 33 | Hamiltonian FOC derivation; Pontryagin costate equations | ✓ |
 | 34 | Lagrangian stationarity = FOC (indirect = direct) | ✓ |
 
@@ -821,9 +870,9 @@ theorem sir_conservation (β γ u S I : ℝ) :
 
 
 ```lean
-theorem sir_conservation_lockdown (β γ u λ S I : ℝ) :
-    (-β * (1 - λ) * (1 - u) * S * I) +
-    (β * (1 - λ) * (1 - u) * S * I - γ * I) + (γ * I) = 0 := by
+theorem sir_conservation_lockdown (β γ u lam S I : ℝ) :
+    (-β * (1 - lam) * (1 - u) * S * I) +
+    (β * (1 - lam) * (1 - u) * S * I - γ * I) + (γ * I) = 0 := by
   ring
 ```
 
@@ -891,8 +940,12 @@ iff `u = β · m_I · ΔJ / c_u`.
 theorem nash_foc_optimality (c_u β m_I ΔJ u : ℝ) (hc : c_u ≠ 0) :
     c_u * u - β * m_I * ΔJ = 0 ↔ u = β * m_I * ΔJ / c_u := by
   constructor
-  · intro h; field_simp at h ⊢; linarith
-  · intro h; rw [h]; field_simp; ring
+  · intro h
+    rw [eq_div_iff hc]
+    linarith
+  · intro h
+    rw [h]
+    field_simp [hc]
 ```
 
 
@@ -1028,7 +1081,9 @@ theorem stoichiometric_sum_zero {n : ℕ} (rate : ℝ)
   simp only [mul_sub, Finset.sum_sub_distrib]
   simp only [← Finset.mul_sum]
   have h := h_balanced ()
-  push_cast [h]
+  have h' : (∑ i, (output_counts i : ℝ)) = ∑ i, (input_counts i : ℝ) := by
+    exact_mod_cast h.symm
+  rw [h']
   ring
 ```
 
@@ -1098,9 +1153,61 @@ theorem clamp_convex_optimum {c b lo hi : ℝ} (hc : 0 < c) (hlo : lo ≤ hi) :
     -- The clamped value minimizes c/2·x² - b·x over [lo, hi]
     ∀ x : ℝ, lo ≤ x → x ≤ hi →
       c / 2 * x_clamp ^ 2 - b * x_clamp ≤ c / 2 * x ^ 2 - b * x := by
-  sorry -- Requires case analysis on whether x_unc is in [lo, hi] or clamped to boundary
-         -- Provable via convexity: f''(x) = c > 0, so f is convex on ℝ,
-         -- minimum of convex function on [lo,hi] is at the nearest point to x_unc.
+  dsimp
+  intro x hxlo hxhi
+  let xu := b / c
+  change c / 2 * (max lo (min xu hi)) ^ 2 - b * (max lo (min xu hi)) ≤
+    c / 2 * x ^ 2 - b * x
+  have hb : b = c * xu := by
+    dsimp [xu]
+    field_simp [ne_of_gt hc]
+  have hc2 : 0 ≤ c / 2 := div_nonneg (le_of_lt hc) (by norm_num)
+  by_cases hleft : xu ≤ lo
+  · have hxuhi : xu ≤ hi := le_trans hleft hlo
+    have hclamp : max lo (min xu hi) = lo := by
+      rw [min_eq_left hxuhi, max_eq_left hleft]
+    rw [hclamp]
+    have hprod_terms : 0 ≤ (x - lo) * (x + lo - 2 * xu) := by
+      apply mul_nonneg
+      · linarith
+      · nlinarith
+    have hprod : 0 ≤ c / 2 * ((x - lo) * (x + lo - 2 * xu)) :=
+      mul_nonneg hc2 hprod_terms
+    have hdiff :
+        c / 2 * x ^ 2 - b * x - (c / 2 * lo ^ 2 - b * lo) =
+          c / 2 * ((x - lo) * (x + lo - 2 * xu)) := by
+      rw [hb]
+      ring
+    nlinarith
+  · have hloxu : lo ≤ xu := le_of_lt (lt_of_not_ge hleft)
+    by_cases hright : xu ≤ hi
+    · have hclamp : max lo (min xu hi) = xu := by
+        rw [min_eq_left hright, max_eq_right hloxu]
+      rw [hclamp]
+      have hsq : 0 ≤ c / 2 * (x - xu) ^ 2 :=
+        mul_nonneg hc2 (sq_nonneg (x - xu))
+      have hdiff :
+          c / 2 * x ^ 2 - b * x - (c / 2 * xu ^ 2 - b * xu) =
+            c / 2 * (x - xu) ^ 2 := by
+        rw [hb]
+        ring
+      nlinarith
+    · have hhixu : hi ≤ xu := le_of_lt (lt_of_not_ge hright)
+      have hclamp : max lo (min xu hi) = hi := by
+        rw [min_eq_right hhixu, max_eq_right hlo]
+      rw [hclamp]
+      have hprod_terms : 0 ≤ (hi - x) * (2 * xu - x - hi) := by
+        apply mul_nonneg
+        · linarith
+        · nlinarith
+      have hprod : 0 ≤ c / 2 * ((hi - x) * (2 * xu - x - hi)) :=
+        mul_nonneg hc2 hprod_terms
+      have hdiff :
+          c / 2 * x ^ 2 - b * x - (c / 2 * hi ^ 2 - b * hi) =
+            c / 2 * ((hi - x) * (2 * xu - x - hi)) := by
+        rw [hb]
+        ring
+      nlinarith
 ```
 
 ## Result 33: Hamiltonian FOC derivation
@@ -1121,9 +1228,9 @@ For individual: no S factor → `c_u·u = βI·(J_I - J_S)`.
 
 
 ```lean
-theorem hamiltonian_foc_so (c_u β S I λ_S λ_I u : ℝ) :
-    c_u * u + β * S * I * (λ_S - λ_I) = 0 ↔
-    c_u * u = β * S * I * (λ_I - λ_S) := by
+theorem hamiltonian_foc_so (c_u β S I lamS lamI u : ℝ) :
+    c_u * u + β * S * I * (lamS - lamI) = 0 ↔
+    c_u * u = β * S * I * (lamI - lamS) := by
   constructor
   · intro h; linarith
   · intro h; linarith
@@ -1134,12 +1241,12 @@ theorem hamiltonian_foc_so (c_u β S I λ_S λ_I u : ℝ) :
 
 
 ```lean
-theorem costate_S_equation (β γ u I λ_S λ_I : ℝ) :
+theorem costate_S_equation (β γ u I lamS lamI : ℝ) :
     -- ∂H/∂S = -β(1-u)I·λ_S + β(1-u)I·λ_I = β(1-u)I·(λ_I - λ_S)
     -- dλ_S/dt = -∂H/∂S = β(1-u)I·(λ_S - λ_I)
-    let dH_dS := β * (1 - u) * I * (λ_I - λ_S)
-    let dλ_S := -dH_dS
-    dλ_S = β * (1 - u) * I * (λ_S - λ_I) := by
+    let dH_dS := β * (1 - u) * I * (lamI - lamS)
+    let dlamS := -dH_dS
+    dlamS = β * (1 - u) * I * (lamS - lamI) := by
   simp only
   ring
 ```
@@ -1149,10 +1256,10 @@ theorem costate_S_equation (β γ u I λ_S λ_I : ℝ) :
 
 
 ```lean
-theorem costate_I_equation (c_I β γ u S λ_S λ_I λ_R : ℝ) :
-    let dH_dI := c_I + β * (1 - u) * S * (λ_I - λ_S) + γ * (λ_R - λ_I)
-    let dλ_I := -dH_dI
-    dλ_I = -c_I + β * (1 - u) * S * (λ_S - λ_I) + γ * (λ_I - λ_R) := by
+theorem costate_I_equation (c_I β γ u S lamS lamI lamR : ℝ) :
+    let dH_dI := c_I + β * (1 - u) * S * (lamI - lamS) + γ * (lamR - lamI)
+    let dlamI := -dH_dI
+    dlamI = -c_I + β * (1 - u) * S * (lamS - lamI) + γ * (lamI - lamR) := by
   simp only
   ring
 ```
@@ -1368,7 +1475,7 @@ theorem composeSteps_update :
   | s :: rest, m, j => by
     simp only [composeSteps, forwardTrajectory, backwardSweep,
                Lens.comp, EulerStep.toLens]
-    exact composeSteps_update rest (s.forward m) j
+    rw [composeSteps_update rest (s.forward m) j]
 ```
 
 ## Result 27d: Full decomposition
@@ -1476,8 +1583,8 @@ theorem forwardSweep_preserves {P : M → Prop}
   | nil => exact hm
   | cons s rest ih =>
     simp only [forwardSweep]
-    exact ih (fun s' hs' => h_steps s' (List.mem_cons_of_mem _ hs'))
-             (h_steps s (List.mem_cons_self _ _) m hm)
+    exact ih (fun s' hs' => h_steps s' (List.mem_cons_of_mem s hs'))
+             (h_steps s List.mem_cons_self m hm)
 ```
 
 
@@ -1501,15 +1608,17 @@ theorem backwardSweep_preserves {P : M → Prop} {Q : J → Prop}
   induction steps generalizing ms j with
   | nil => exact hj
   | cons s rest ih =>
-    match ms, h_len with
-    | m' :: ms', h_len' => by
+    cases ms with
+    | nil => cases h_len
+    | cons m' ms' =>
       simp only [backwardSweep]
       exact h_steps s m' (backwardSweep rest ms' j)
-        (List.mem_cons_self _ _)
-        (h_states m' (List.mem_cons_self _ _))
-        (ih (by simpa [List.length_cons, Nat.succ_eq_add_one] using h_len')
-            (fun s' hs' => h_steps s' · · (List.mem_cons_of_mem _ hs'))
-            (fun m'' hm'' => h_states m'' (List.mem_cons_of_mem _ hm''))
+        List.mem_cons_self
+        (h_states m' List.mem_cons_self)
+        (ih (Nat.succ.inj h_len)
+            (fun s' m0 j0 hs' hp hq =>
+              h_steps s' m0 j0 (List.mem_cons_of_mem s hs') hp hq)
+            (fun m'' hm'' => h_states m'' (List.mem_cons_of_mem m' hm''))
             hj)
 ```
 
@@ -1540,5 +1649,434 @@ The practical consequences verified here:
    in Julia correctly captures the forward trajectory `m_traj` as a residual
    for the backward sweep — it is a computational manifestation of the
    categorical lens composition law.
+
+
+# Discrete-Time Deterministic Open Games
+
+This module formalizes the lightweight theory used by
+`theory/discrete_time_open_games/README.md`.
+
+A deterministic time step becomes a lens once a policy is fixed. The forward
+map rolls the state ahead, while the backward map combines the one-step reward
+with downstream continuation value. Treating policies as strategies gives an
+open-game equilibrium predicate: Bellman greediness against the continuation.
+
+The finite-horizon theory is just sequential lens composition closed by a
+terminal payoff lens.
+
+## Deterministic stages
+
+
+A deterministic stage with homogeneous state type.
+
+`next` advances the state under an action, `reward` evaluates the transition,
+and `combine` combines stage value with downstream continuation value.
+
+
+```lean
+structure DeterministicStage (State Action Value : Type u) where
+  next : State -> Action -> State
+  reward : State -> Action -> State -> Value
+  combine : Value -> Value -> Value
+
+
+variable {State Action Value : Type u}
+```
+
+
+Value of taking action `a` in state `s` against continuation `k`.
+
+
+```lean
+def stepValue (stage : DeterministicStage State Action Value)
+    (k : State -> Value) (s : State) (a : Action) : Value :=
+  let sNext := stage.next s a
+  stage.combine (stage.reward s a sNext) (k sNext)
+```
+
+
+A fixed policy turns a deterministic stage into a lens `(State, Value) ->
+`(State, Value)`.
+
+
+```lean
+def toLens (stage : DeterministicStage State Action Value)
+    (policy : State -> Action) : Lens State Value State Value where
+  view := fun s => stage.next s (policy s)
+  update := fun s vNext =>
+    let a := policy s
+    let sNext := stage.next s a
+    stage.combine (stage.reward s a sNext) vNext
+
+@[simp]
+theorem toLens_view (stage : DeterministicStage State Action Value)
+    (policy : State -> Action) (s : State) :
+    (stage.toLens policy).view s = stage.next s (policy s) := by
+  rfl
+
+@[simp]
+theorem toLens_update (stage : DeterministicStage State Action Value)
+    (policy : State -> Action) (s : State) (vNext : Value) :
+    (stage.toLens policy).update s vNext =
+      stage.combine
+        (stage.reward s (policy s) (stage.next s (policy s)))
+        vNext := by
+  rfl
+```
+
+
+Running the lens backward against the continuation value at the next state
+is the one-step Bellman `Q` value for the policy action.
+
+
+```lean
+theorem toLens_update_continuation
+    (stage : DeterministicStage State Action Value)
+    (policy : State -> Action) (k : State -> Value) (s : State) :
+    (stage.toLens policy).update s (k ((stage.toLens policy).view s)) =
+      stage.stepValue k s (policy s) := by
+  rfl
+```
+
+## Bellman best responses
+
+
+A stage combiner is monotone in downstream continuation value. This is the
+extra order-theoretic assumption needed for standard dynamic-programming
+interpretations, but not for defining lens composition itself.
+
+
+```lean
+def MonotoneContinuation [Preorder Value]
+    (stage : DeterministicStage State Action Value) : Prop :=
+  forall rewardValue v1 v2 : Value,
+    v1 <= v2 -> stage.combine rewardValue v1 <= stage.combine rewardValue v2
+```
+
+
+If the continuation improves at the successor state, a monotone combiner
+does not decrease the one-step value.
+
+
+```lean
+theorem stepValue_mono_continuation [Preorder Value]
+    (stage : DeterministicStage State Action Value)
+    (hMono : stage.MonotoneContinuation)
+    (k1 k2 : State -> Value) (s : State) (a : Action)
+    (h : k1 (stage.next s a) <= k2 (stage.next s a)) :
+    stage.stepValue k1 s a <= stage.stepValue k2 s a := by
+  exact hMono (stage.reward s a (stage.next s a))
+    (k1 (stage.next s a)) (k2 (stage.next s a)) h
+```
+
+
+Action `a` is a best response in state `s` against continuation `k`.
+
+
+```lean
+def IsBestResponse [Preorder Value]
+    (stage : DeterministicStage State Action Value)
+    (k : State -> Value) (s : State) (a : Action) : Prop :=
+  forall alt : Action, stage.stepValue k s alt <= stage.stepValue k s a
+```
+
+
+A policy is pointwise Bellman-greedy against continuation `k`.
+
+
+```lean
+def PolicyBestResponse [Preorder Value]
+    (stage : DeterministicStage State Action Value)
+    (policy : State -> Action) (k : State -> Value) : Prop :=
+  forall s : State, stage.IsBestResponse k s (policy s)
+
+theorem policyBestResponse_iff [Preorder Value]
+    (stage : DeterministicStage State Action Value)
+    (policy : State -> Action) (k : State -> Value) :
+    stage.PolicyBestResponse policy k <->
+      forall s alt : _, stage.stepValue k s alt <= stage.stepValue k s (policy s) := by
+  rfl
+```
+
+## Deterministic open games
+
+
+A minimal deterministic open game: strategies instantiate a lens, and an
+equilibrium predicate checks strategies against a continuation.
+
+
+```lean
+structure DeterministicOpenGame (State Strategy Value : Type u) where
+  play : Strategy -> Lens State Value State Value
+  isEquilibrium : Strategy -> (State -> Value) -> Prop
+
+variable {State Action Value : Type u}
+```
+
+
+The open game generated by a deterministic stage. Strategies are policies.
+
+
+```lean
+def stageOpenGame [Preorder Value]
+    (stage : DeterministicStage State Action Value) :
+    DeterministicOpenGame State (State -> Action) Value where
+  play := fun policy => stage.toLens policy
+  isEquilibrium := fun policy k => stage.PolicyBestResponse policy k
+```
+
+
+The stage-open-game equilibrium predicate is exactly Bellman greediness.
+
+
+```lean
+theorem stageOpenGame_equilibrium_iff [Preorder Value]
+    (stage : DeterministicStage State Action Value)
+    (policy : State -> Action) (k : State -> Value) :
+    (stageOpenGame stage).isEquilibrium policy k <->
+      stage.PolicyBestResponse policy k := by
+  rfl
+```
+
+## Closed stages and finite horizons
+
+
+A closed stage bundles a deterministic stage with a fixed policy.
+
+
+```lean
+structure ClosedStage (State Action Value : Type u) where
+  stage : DeterministicStage State Action Value
+  policy : State -> Action
+
+
+variable {State Action Value : Type u}
+```
+
+
+The lens induced by a closed deterministic stage.
+
+
+```lean
+def toLens (closed : ClosedStage State Action Value) : Lens State Value State Value :=
+  closed.stage.toLens closed.policy
+
+@[simp]
+theorem toLens_view (closed : ClosedStage State Action Value) (s : State) :
+    closed.toLens.view s = closed.stage.next s (closed.policy s) := by
+  rfl
+
+@[simp]
+theorem toLens_update (closed : ClosedStage State Action Value)
+    (s : State) (vNext : Value) :
+    closed.toLens.update s vNext =
+      closed.stage.combine
+        (closed.stage.reward s (closed.policy s)
+          (closed.stage.next s (closed.policy s)))
+        vNext := by
+  rfl
+```
+
+## Sequential horizon composition
+
+
+```lean
+variable {State Action Value : Type u}
+```
+
+
+Compose a list of closed stages into a single lens.
+
+
+```lean
+def composeClosed : List (ClosedStage State Action Value) -> Lens State Value State Value
+  | [] => Lens.id State Value
+  | stage :: rest => Lens.comp stage.toLens (composeClosed rest)
+```
+
+
+Deterministic rollout through a list of closed stages.
+
+
+```lean
+def rollout : List (ClosedStage State Action Value) -> State -> State
+  | [], s => s
+  | stage :: rest, s =>
+      rollout rest (stage.stage.next s (stage.policy s))
+```
+
+
+Bellman value recursion through a list of closed stages.
+
+
+```lean
+def backwardValue : List (ClosedStage State Action Value) ->
+    (State -> Value) -> State -> Value
+  | [], terminal, s => terminal s
+  | stage :: rest, terminal, s =>
+      let sNext := stage.stage.next s (stage.policy s)
+      stage.stage.combine
+        (stage.stage.reward s (stage.policy s) sNext)
+        (backwardValue rest terminal sNext)
+```
+
+
+The view of the composed horizon lens is deterministic rollout.
+
+
+```lean
+theorem composeClosed_view :
+    forall (stages : List (ClosedStage State Action Value)) (s : State),
+      (composeClosed stages).view s = rollout stages s
+  | [], _ => rfl
+  | stage :: rest, s => by
+      simp only [composeClosed, rollout, ClosedStage.toLens,
+        DeterministicStage.toLens, Lens.comp, Function.comp]
+      exact composeClosed_view rest (stage.stage.next s (stage.policy s))
+```
+
+
+Closing the backward channel with a terminal value yields Bellman recursion.
+
+
+```lean
+theorem composeClosed_update_terminal :
+    forall (stages : List (ClosedStage State Action Value))
+      (terminal : State -> Value) (s : State),
+      (composeClosed stages).update s (terminal ((composeClosed stages).view s)) =
+        backwardValue stages terminal s
+  | [], _, _ => rfl
+  | stage :: rest, terminal, s => by
+      have ih := composeClosed_update_terminal rest terminal
+        (stage.stage.next s (stage.policy s))
+      simpa [composeClosed, backwardValue, ClosedStage.toLens,
+        DeterministicStage.toLens, Lens.comp, Function.comp_apply]
+        using congrArg
+          (fun v => stage.stage.combine
+            (stage.stage.reward s (stage.policy s)
+              (stage.stage.next s (stage.policy s))) v)
+          ih
+```
+
+
+Closed finite-horizon value via a terminal payoff lens.
+
+
+```lean
+def closedGameValue (stages : List (ClosedStage State Action Value))
+    (terminal : State -> Value) (s : State) : Value :=
+  (Lens.comp (composeClosed stages) (Lens.payoff terminal)).update s PUnit.unit
+```
+
+
+Closing the horizon lens with `Lens.payoff` gives the Bellman value.
+
+
+```lean
+theorem closedGameValue_eq_backward
+    (stages : List (ClosedStage State Action Value))
+    (terminal : State -> Value) (s : State) :
+    closedGameValue stages terminal s = backwardValue stages terminal s := by
+  simp only [closedGameValue, Lens.comp, Lens.payoff]
+  exact composeClosed_update_terminal stages terminal s
+```
+
+
+Splitting a horizon and composing the pieces is the same as composing the
+concatenated horizon.
+
+
+```lean
+theorem composeClosed_append :
+    forall (stages1 stages2 : List (ClosedStage State Action Value)),
+      composeClosed (stages1 ++ stages2) =
+        Lens.comp (composeClosed stages1) (composeClosed stages2)
+  | [], stages2 => by
+      simp [composeClosed, Lens.id_comp]
+  | stage :: rest, stages2 => by
+      simp only [List.cons_append, composeClosed]
+      rw [composeClosed_append rest stages2]
+      exact (Lens.comp_assoc stage.toLens (composeClosed rest) (composeClosed stages2)).symm
+```
+
+
+Rollout over a concatenated horizon factors through the rollout of the first
+piece followed by the rollout of the second.
+
+
+```lean
+theorem rollout_append :
+    forall (stages1 stages2 : List (ClosedStage State Action Value)) (s : State),
+      rollout (stages1 ++ stages2) s = rollout stages2 (rollout stages1 s)
+  | [], _, _ => rfl
+  | stage :: rest, stages2, s => by
+      simp only [List.cons_append, rollout]
+      exact rollout_append rest stages2
+        (stage.stage.next s (stage.policy s))
+```
+
+## Horizon equilibrium as downstream Bellman greediness
+
+
+A closed horizon is policy-best-response when each stage policy is greedy
+against the downstream value generated by all later stages and the terminal
+payoff.
+
+
+```lean
+def HorizonPolicyBestResponse [Preorder Value] :
+    List (ClosedStage State Action Value) -> (State -> Value) -> Prop
+  | [], _ => True
+  | stage :: rest, terminal =>
+      stage.stage.PolicyBestResponse stage.policy
+        (backwardValue rest terminal) /\
+      HorizonPolicyBestResponse rest terminal
+```
+
+
+The head condition of horizon best response is exactly Bellman greediness
+against the downstream value.
+
+
+```lean
+theorem horizonPolicyBestResponse_cons [Preorder Value]
+    (stage : ClosedStage State Action Value)
+    (rest : List (ClosedStage State Action Value))
+    (terminal : State -> Value) :
+    HorizonPolicyBestResponse (stage :: rest) terminal <->
+      stage.stage.PolicyBestResponse stage.policy
+        (backwardValue rest terminal) /\
+      HorizonPolicyBestResponse rest terminal := by
+  rfl
+```
+
+
+A horizon-best-response proof yields the first-stage Bellman best response.
+
+
+```lean
+theorem firstStage_bestResponse [Preorder Value]
+    (stage : ClosedStage State Action Value)
+    (rest : List (ClosedStage State Action Value))
+    (terminal : State -> Value)
+    (h : HorizonPolicyBestResponse (stage :: rest) terminal) :
+    stage.stage.PolicyBestResponse stage.policy
+      (backwardValue rest terminal) :=
+  h.left
+```
+
+
+A horizon-best-response proof yields best response for the remaining tail.
+
+
+```lean
+theorem tail_bestResponse [Preorder Value]
+    (stage : ClosedStage State Action Value)
+    (rest : List (ClosedStage State Action Value))
+    (terminal : State -> Value)
+    (h : HorizonPolicyBestResponse (stage :: rest) terminal) :
+    HorizonPolicyBestResponse rest terminal :=
+  h.right
+```
 
 

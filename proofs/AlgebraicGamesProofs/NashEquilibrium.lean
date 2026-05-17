@@ -1,3 +1,5 @@
+import Mathlib
+
 /-!
 # Nash Equilibrium: Definitions and Classic Examples
 
@@ -195,18 +197,51 @@ theorem dominant_implies_ne {A₁ A₂ : Type*} (G : TwoPlayerGame A₁ A₂)
     IsNashEquilibrium G a₁ a₂ :=
   ⟨fun a₁' => h_dom a₂ a₁', h_br⟩
 
-/-! ## Result 22: Uniqueness of dominant-strategy equilibrium -/
+/-! ## Result 22: Uniqueness of strict dominant-strategy equilibrium -/
 
-/-- If both players have dominant strategies, the profile is the UNIQUE NE. -/
+/-- A strategy `a₂` is a weakly dominant strategy for player 2. -/
 def IsDominantStrategy₂ {A₁ A₂ : Type*} (G : TwoPlayerGame A₁ A₂) (a₂ : A₂) : Prop :=
   ∀ a₁ : A₁, ∀ a₂' : A₂, G.payoff₂ a₁ a₂' ≤ G.payoff₂ a₁ a₂
 
+/-- A strategy `a₁` is a strictly dominant strategy for player 1. -/
+def IsStrictDominantStrategy₁ {A₁ A₂ : Type*} (G : TwoPlayerGame A₁ A₂) (a₁ : A₁) : Prop :=
+  ∀ a₂ : A₂, ∀ a₁' : A₁, a₁' ≠ a₁ → G.payoff₁ a₁' a₂ < G.payoff₁ a₁ a₂
+
+/-- A strategy `a₂` is a strictly dominant strategy for player 2. -/
+def IsStrictDominantStrategy₂ {A₁ A₂ : Type*} (G : TwoPlayerGame A₁ A₂) (a₂ : A₂) : Prop :=
+  ∀ a₁ : A₁, ∀ a₂' : A₂, a₂' ≠ a₂ → G.payoff₂ a₁ a₂' < G.payoff₂ a₁ a₂
+
+/-- If both players have strictly dominant strategies, the profile is the UNIQUE NE.
+
+Weak dominance alone is not enough for uniqueness, because payoff ties can create
+additional equilibria. Strict dominance rules out those ties. -/
 theorem dominant_dominant_unique_ne {A₁ A₂ : Type*} (G : TwoPlayerGame A₁ A₂)
     (a₁ : A₁) (a₂ : A₂)
-    (h₁ : IsDominantStrategy₁ G a₁) (h₂ : IsDominantStrategy₂ G a₂) :
+    (h₁ : IsStrictDominantStrategy₁ G a₁) (h₂ : IsStrictDominantStrategy₂ G a₂) :
     IsNashEquilibrium G a₁ a₂ ∧
     (∀ b₁ b₂, IsNashEquilibrium G b₁ b₂ → b₁ = a₁ ∧ b₂ = a₂) := by
-  sorry -- requires Decidable equality and finiteness to prove uniqueness fully
+  classical
+  constructor
+  · constructor
+    · intro a₁'
+      by_cases h : a₁' = a₁
+      · rw [h]
+      · exact le_of_lt (h₁ a₂ a₁' h)
+    · intro a₂'
+      by_cases h : a₂' = a₂
+      · rw [h]
+      · exact le_of_lt (h₂ a₁ a₂' h)
+  · intro b₁ b₂ hne
+    rcases hne with ⟨hbr₁, hbr₂⟩
+    constructor
+    · by_contra hb
+      have hdev : G.payoff₁ a₁ b₂ ≤ G.payoff₁ b₁ b₂ := hbr₁ a₁
+      have hstrict : G.payoff₁ b₁ b₂ < G.payoff₁ a₁ b₂ := h₁ b₂ b₁ hb
+      linarith
+    · by_contra hb
+      have hdev : G.payoff₂ b₁ a₂ ≤ G.payoff₂ b₁ b₂ := hbr₂ a₂
+      have hstrict : G.payoff₂ b₁ b₂ < G.payoff₂ b₁ a₂ := h₂ b₁ b₂ hb
+      linarith
 
 /-! ## Result 23: PD has a unique NE (via dominant strategies) -/
 

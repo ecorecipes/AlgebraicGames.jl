@@ -5,9 +5,9 @@ A compositional game theory framework for Julia, inspired by the Haskell
 open-game-engine (Ghani, Hedges, Winschel & Zahn, 2018).
 
 Games are built from **lenses** (bidirectional transformations) and composed via:
-- Sequential composition (`;`) — models Stackelberg / leader-follower structure
+- Sequential composition (`⋅`, or `∘` in Base's right-to-left order) — models Stackelberg / leader-follower structure
 - Parallel composition (`⊗`) — models simultaneous moves / multi-group interaction
-- Trace / feedback — models mean field coupling (population aggregates feed back)
+- Fixed-point coupling — models mean field feedback (population aggregates feed back)
 
 The package provides:
 - **Core**: Lens, OpenGame, Context, composition operators
@@ -21,6 +21,7 @@ using LinearAlgebra
 using Printf
 using Catlab
 using Catlab.CategoricalAlgebra
+import Catlab: ⊗, ⋅, braid
 
 include("Lenses.jl")
 include("OpenGames.jl")
@@ -30,14 +31,16 @@ include("GameNets.jl")
 include("CategoricalGames.jl")
 include("ACSetGames.jl")
 include("Examples.jl")
+include("EthicalEpidemics.jl")
 
 # Lenses
 export Lens, identity_lens, pure_lens, stateful_lens, payoff_lens
-export compose_seq, compose_par
+export compose_seq, compose_par, braid_lens
+export ⊗, ⋅, 𝟙, braid
 
 # Open Games
 export OpenGame, Context, trivial_context
-export decision, continuous_decision, structural, counit
+export decision, continuous_decision, structural, counit, identity_game, braid_game
 export compose_sequential, compose_parallel
 export simultaneous_game, sequential_game
 
@@ -49,7 +52,14 @@ export MFGProblem, MFGSolution, StackelbergMFG
 export forward_sweep, backward_sweep, compute_control
 export solve_nash_mfg, solve_social_optimum, solve_stackelberg_mfg
 export sir_npi_nash, sir_npi_social_optimum, sir_npi_stackelberg
+export sir_vaccination_nash, sir_vaccination_social_optimum
+export sir_vaccination_finite_n_best_response
+export sir_vaccination_finite_n_equilibrium, sir_vaccination_finite_n_social_optimum
+export sir_contact_stackelberg, seird_contact_stackelberg
 export welfare_metrics, mfg_as_lens
+# FBSDE Stochastic Solvers
+export FBSDEEquation, SIRContactEquation, SEIRDContactEquation, FBSDESolution
+export solve_fbsde_stackelberg, sir_fbsde_stackelberg, seird_fbsde_stackelberg
 
 # Game Nets (schema-based representation)
 export EpiGameNet, Transition, Control, CostTerm
@@ -87,5 +97,15 @@ export to_epi_game_net, acset_to_mfg_problem
 
 # Examples
 export prisoners_dilemma, coordination_game, trust_game
+
+# Ethical Epidemics (Roberts et al. 2023)
+export OffspringDistribution, PoissonOffspring, NegBinomialOffspring
+export pgf, mean_Rc
+export attack_rate, epidemic_probability, final_reproduction_number
+export averted_by_isolation, averted_by_vaccination
+export Intervention, Quarantine, Isolation, Vaccination
+export quarantine_benefit, isolation_benefit, vaccination_benefit
+export averted_distribution
+export ComplianceGame, nash_compliance, social_compliance, compliance_welfare
 
 end

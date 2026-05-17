@@ -64,7 +64,7 @@ def Lens.comp {X S Y R Z Q : Type u}
 @[simp]
 theorem Lens.id_comp {X S Y R : Type u} (l : Lens X S Y R) :
     Lens.comp (Lens.id X S) l = l := by
-  simp only [Lens.comp, Lens.id, Function.comp_id]
+  cases l
   rfl
 
 /-! ## Result 4: Right identity law -/
@@ -74,7 +74,7 @@ theorem Lens.id_comp {X S Y R : Type u} (l : Lens X S Y R) :
 @[simp]
 theorem Lens.comp_id {X S Y R : Type u} (l : Lens X S Y R) :
     Lens.comp l (Lens.id Y R) = l := by
-  simp only [Lens.comp, Lens.id, Function.id_comp]
+  cases l
   rfl
 
 /-! ## Result 5: Associativity -/

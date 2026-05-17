@@ -1,3 +1,5 @@
+import AlgebraicGamesProofs.LensCategory
+
 /-!
 # Monoidal Structure on Lenses
 
@@ -19,8 +21,6 @@ composition as the tensor product and `PUnit` as the unit object.
 - Verifies the claim in `initial_plan.md` that parallel composition gives
   graphon / multi-group structure.
 -/
-
-import AlgebraicGamesProofs.LensCategory
 
 namespace AlgebraicGamesProofs
 
@@ -74,8 +74,8 @@ theorem Lens.par_id {X₁ S₁ X₂ S₂ : Type u} :
   simp only [Lens.par, Lens.id]
   rfl
 
-/-- Parallel composition preserves sequential composition in the first argument:
-`(l₁ ; l₂) ⊗ l₃ = (l₁ ⊗ l₃) ; (l₂ ⊗ id)` ... captured by interchange. -/
+/- Parallel composition preserves sequential composition in each argument as a
+special case of the interchange theorem above. -/
 
 /-- Symmetry (braiding): swapping the components of a parallel composition.
 `σ : (X₁ × X₂, S₁ × S₂) → (X₂ × X₁, S₂ × S₁)` -/

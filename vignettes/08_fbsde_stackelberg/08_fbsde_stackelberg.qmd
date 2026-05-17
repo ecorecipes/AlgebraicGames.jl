@@ -1,0 +1,293 @@
+---
+title: "Stochastic FBSDE Stackelberg Solver for Epidemic Games"
+author: "Simon Frost"
+engine: julia
+format:
+    html:
+        code-overflow: wrap
+        toc: true
+    gfm: default
+    pdf:
+        mainfont: "Arial Unicode MS"
+        monofont: "Fira Code"
+---
+
+## Introduction
+
+The deterministic Stackelberg solver in vignette 04 uses a forward-backward ODE sweep with gradient descent over a piecewise-constant leader basis. This works well for smooth, moderate-dimensional problems but cannot reproduce the *stochastic event-driven* formulation used in recent Stackelberg mean field game (MFG) literature.
+
+This vignette demonstrates the **FBSDE Stackelberg solver**, a source-faithful Julia port of the TensorFlow-based solver from [Carmona, Laurière & Tan (2023)](https://doi.org/10.1007/s13235-021-00421-z). Key features:
+
+- **Stochastic particle simulation**: discrete-state jump processes represent individual agents, with transitions governed by exponential clocks.
+- **Neural network parameterisation**: the follower value function $Y_0$, the martingale increment process $Z(x,t)$, and the leader policy $\Lambda(t)$ are each represented by neural networks (Lux.jl).
+- **BSDE formulation**: the backward stochastic differential equation couples $Y$, $Z$, and $\Lambda$ to the forward particle dynamics via the martingale representation $dY = -f \, dt + Z \, dM$, where $dM = dX - X Q \, dt$ is the compensated jump martingale.
+- **Enzyme-based autodiff**: training uses `AutoEnzyme()` for gradient computation, which handles the discrete state mutations that defeat Zygote.
+
+We demonstrate both the **SIR** and **SEIRD** epidemic models.
+
+```{julia}
+#| output: false
+using Pkg; Pkg.activate(@__DIR__)
+if !isfile(joinpath(@__DIR__, "Manifest.toml"))
+    Pkg.develop(path=joinpath(@__DIR__, "../.."))
+    Pkg.add(["Catlab", "Plots", "Lux", "Optimisers", "Enzyme", "Random", "Statistics"])
+end
+Pkg.instantiate()
+```
+
+```{julia}
+#| output: false
+using AlgebraicGames
+using Plots
+using Statistics
+```
+
+## SIR Stackelberg model
+
+### Model setup
+
+In the SIR contact-factor model, the **leader** (regulator) chooses two time-varying contact factors:
+
+- $\lambda_1(t)$: target contact factor for susceptibles
+- $\lambda_2(t)$: contact factor for infected individuals
+
+The **followers** (susceptible individuals) respond by choosing their own contact factor $a_S(t)$ to minimise their expected cost, which penalises both infection and deviation from the leader's target. The first-order condition gives:
+
+$$
+\hat{a}_S = \lambda_1 + \frac{\beta \cdot I \cdot \lambda_2 \cdot (Z_S - Z_I)}{c_\lambda}
+$$
+
+where $Z_S, Z_I$ are the follower's martingale sensitivities in the susceptible and infected states.
+
+### Default parameters
+
+The calibration matches the source code exactly:
+
+```{julia}
+println("SIR Parameters:")
+println("  β = 0.25  (transmission rate)")
+println("  γ = 0.1   (recovery rate)")
+println("  κ = 0.0   (waning immunity)")
+println("  c_I = 0.5 (infection cost)")
+println("  c_λ = 10  (control cost)")
+println("  T = 30    (time horizon)")
+println("  m₀ = [0.9, 0.1, 0.0]  (S, I, R)")
+```
+
+### Training
+
+We run the solver with a small training budget for illustration. The FBSDE solver trains three neural networks simultaneously by minimising a loss that combines the regulator's running cost, regularisation penalties, and the negative mean follower value:
+
+$$
+\mathcal{L} = \text{reg\_cost} - \mathbb{E}[Y_T]
+$$
+
+```{julia}
+sir_sol = sir_fbsde_stackelberg(
+    n_maxstep=30,
+    batch_size=40,
+    valid_size=80,
+    seed=42,
+    verbose=true,
+    lr_values=[1e-4, 1e-6, 1e-6],
+    lr_boundaries=[15, 25]
+)
+```
+
+### Loss curve
+
+The loss should decrease during training, reflecting the networks learning to coordinate leader and follower strategies:
+
+```{julia}
+plot(sir_sol.loss_history, xlabel="Evaluation step", ylabel="Loss",
+     title="SIR FBSDE Training Loss", lw=2, legend=false)
+```
+
+### Epidemic trajectory
+
+The trained model produces population proportions over time. The susceptible proportion decreases as agents become infected or recover:
+
+```{julia}
+t = sir_sol.t_path
+S = sir_sol.prop_paths["state_1"]
+I = sir_sol.prop_paths["state_2"]
+R = sir_sol.prop_paths["state_3"]
+
+p_sir = plot(t, S, label="S", lw=2, xlabel="Time", ylabel="Proportion",
+             title="SIR FBSDE: Population Trajectories")
+plot!(p_sir, t, I, label="I", lw=2)
+plot!(p_sir, t, R, label="R", lw=2)
+p_sir
+```
+
+### Leader policy (Λ)
+
+The leader's contact factors $\lambda_1(t)$ and $\lambda_2(t)$ evolve over time. Lower values indicate stricter regulation:
+
+```{julia}
+λ1 = [l[1] for l in sir_sol.lambda_path]
+λ2 = [l[2] for l in sir_sol.lambda_path]
+
+p_lam = plot(t, λ1, label="λ₁ (susceptible target)", lw=2,
+             xlabel="Time", ylabel="Contact factor",
+             title="SIR FBSDE: Leader Policy", ylim=(0, 1.1))
+plot!(p_lam, t, λ2, label="λ₂ (infected factor)", lw=2, ls=:dash)
+p_lam
+```
+
+### Follower response (â_S)
+
+The follower's optimal contact factor responds to both the leader's policy and the epidemic state:
+
+```{julia}
+plot(t, sir_sol.a_hat_S_path, label="â_S (follower contact factor)", lw=2,
+     xlabel="Time", ylabel="Contact factor",
+     title="SIR FBSDE: Follower Response", ylim=(0, 1.5))
+```
+
+## SEIRD Stackelberg model
+
+The SEIRD model extends SIR with **Exposed** (latent) and **Dead** compartments. The state order is (S, E, I, R, D). The leader now has three policy dimensions, though only two actively enter the dynamics (the exposed-control dimension appears only in the regularisation penalty — a quirk faithfully reproduced from the source).
+
+Key differences from SIR:
+
+- **Branching transitions**: infected individuals either recover (at rate $\gamma$) or die (at rate $\delta$), each drawn stochastically per particle.
+- **Death penalty**: the terminal cost includes a penalty proportional to the final death proportion.
+- **Follower FOC**: uses $Z_S - Z_I$ rather than $Z_S - Z_E$ (a source-faithful quirk).
+
+### Training
+
+```{julia}
+seird_sol = seird_fbsde_stackelberg(
+    n_maxstep=30,
+    batch_size=40,
+    valid_size=80,
+    seed=42,
+    verbose=true,
+    lr_values=[1e-3, 1e-4, 1e-5],
+    lr_boundaries=[15, 25]
+)
+```
+
+### Loss curve
+
+```{julia}
+plot(seird_sol.loss_history, xlabel="Evaluation step", ylabel="Loss",
+     title="SEIRD FBSDE Training Loss", lw=2, legend=false)
+```
+
+### Epidemic trajectory
+
+```{julia}
+t_seird = seird_sol.t_path
+S_seird = seird_sol.prop_paths["state_1"]
+E_seird = seird_sol.prop_paths["state_2"]
+I_seird = seird_sol.prop_paths["state_3"]
+R_seird = seird_sol.prop_paths["state_4"]
+D_seird = seird_sol.prop_paths["state_5"]
+
+p_seird = plot(t_seird, S_seird, label="S", lw=2, xlabel="Time", ylabel="Proportion",
+               title="SEIRD FBSDE: Population Trajectories")
+plot!(p_seird, t_seird, E_seird, label="E", lw=2)
+plot!(p_seird, t_seird, I_seird, label="I", lw=2)
+plot!(p_seird, t_seird, R_seird, label="R", lw=2)
+plot!(p_seird, t_seird, D_seird, label="D", lw=2, ls=:dash)
+p_seird
+```
+
+### Leader policy
+
+```{julia}
+λ1_seird = [l[1] for l in seird_sol.lambda_path]
+λ2_seird = [l[2] for l in seird_sol.lambda_path]
+λ3_seird = [l[3] for l in seird_sol.lambda_path]
+
+p_lam_seird = plot(t_seird, λ1_seird, label="λ₁ (susceptible)", lw=2,
+                   xlabel="Time", ylabel="Contact factor",
+                   title="SEIRD FBSDE: Leader Policy", ylim=(0, 1.1))
+plot!(p_lam_seird, t_seird, λ2_seird, label="λ₂ (exposed, penalty only)", lw=2, ls=:dash)
+plot!(p_lam_seird, t_seird, λ3_seird, label="λ₃ (infected)", lw=2, ls=:dot)
+p_lam_seird
+```
+
+## Comparison: deterministic vs stochastic Stackelberg
+
+The deterministic Stackelberg solver (from vignette 04) uses a different algorithm: forward-backward ODE sweeps with gradient descent over a piecewise-constant leader basis. The two approaches solve fundamentally different mathematical objects:
+
+| Aspect | Deterministic (ODE) | Stochastic (FBSDE) |
+|--------|--------------------|--------------------|
+| **Forward dynamics** | ODE (continuous proportions) | Jump process (discrete particles) |
+| **Backward dynamics** | Adjoint ODE | BSDE with martingale increments |
+| **Leader parameterisation** | Piecewise-constant basis | Neural network $\Lambda(t)$ |
+| **Follower response** | Analytic FOC + direct update | Neural network $Z(x,t) \to \hat{a}_S$ |
+| **Training** | Finite-difference gradient descent | Stochastic gradient descent (Enzyme) |
+| **Convergence** | Fast (10–50 iterations) | Slow (hundreds–thousands of steps) |
+
+We can compare the epidemic outcomes. The deterministic solver is faster for this problem size, while the FBSDE solver is more faithful to the original stochastic formulation and scales better to complex models.
+
+```{julia}
+det_stack = sir_contact_stackelberg(; T=30.0, Δt=0.1, S0=0.9, I0=0.1)
+det_sol = solve_stackelberg_mfg(det_stack; n_basis=10, maxiter=20, lr=0.01)
+
+# Compare final infected fractions
+det_finalI = det_sol.follower.m_traj[end][2]
+fbsde_finalI = sir_sol.prop_paths["state_2"][end]
+
+println("Final infected fraction:")
+println("  Deterministic Stackelberg: $(round(det_finalI, digits=4))")
+println("  FBSDE Stackelberg:         $(round(fbsde_finalI, digits=4))")
+```
+
+```{julia}
+ts_det = range(0, 30, length=length(det_sol.follower.m_traj))
+
+p_compare = plot(ts_det, [m[2] for m in det_sol.follower.m_traj],
+                 label="Deterministic", lw=2,
+                 xlabel="Time", ylabel="Infected (I)",
+                 title="SIR Stackelberg: Deterministic vs FBSDE")
+plot!(p_compare, sir_sol.t_path, sir_sol.prop_paths["state_2"],
+      label="FBSDE", lw=2, ls=:dash)
+p_compare
+```
+
+## Algorithm details
+
+### Neural network architecture
+
+Each model uses three subnetworks, all with sigmoid hidden activations and 100 hidden units:
+
+**SIR (6 layers per network):**
+
+- $Y_0$: $\mathbb{R}^{N_s+1} \to \mathbb{R}^1$ — initial follower value (output: ReLU then negated)
+- $Z$: $\mathbb{R}^{N_s+1} \to \mathbb{R}^{N_s}$ — martingale sensitivities (no output activation)
+- $\Lambda$: $\mathbb{R}^1 \to \mathbb{R}^{N_\lambda}$ — leader contact factors (output: sigmoid ∈ [0,1])
+
+**SEIRD (5 layers per network):**
+Same structure with adjusted dimensions ($N_s = 5$, $N_\lambda = 3$).
+
+### Weight initialisation
+
+Hidden layers use `RandomNormal(0, 0.5)` for weights and zero biases, matching the source TensorFlow code. Output layers use Glorot uniform initialisation.
+
+### Training loop
+
+1. Sample $n_{\text{batch}}$ initial particle configurations
+2. Forward simulate the jump process using $Q$-matrix transition rates
+3. At each step, compute martingale increments $\Delta M = \Delta X - X Q \Delta t$
+4. Update $Y \leftarrow Y - f \, \Delta t + Z \cdot \Delta M$ (BSDE dynamics)
+5. Accumulate regulator running cost + terminal penalty
+6. Loss = regulator cost $- \mathbb{E}[Y_T]$
+7. Backpropagate through Enzyme; update via Adam
+
+### Learning rate schedule
+
+A piecewise-constant schedule reduces the learning rate at specified step boundaries. For SIR: $[10^{-4}, 10^{-6}, 10^{-6}]$ at boundaries $[100, 200]$. For SEIRD: $[10^{-3}, 10^{-4}, 10^{-5}]$.
+
+## Summary
+
+The FBSDE Stackelberg solver provides a source-faithful implementation of the stochastic particle-based formulation from the research literature. It complements the deterministic ODE Stackelberg solver:
+
+- **Use the deterministic solver** (vignette 04) for fast exploration, parameter sweeps, and problems where the ODE approximation is adequate.
+- **Use the FBSDE solver** for problems where the stochastic dynamics are essential, for comparison with the reference implementation, or when the neural network parameterisation offers advantages (e.g., high-dimensional leader policies).
+
+Both solvers are accessible through the same `AlgebraicGames.jl` interface, with convenience constructors `sir_contact_stackelberg` / `sir_fbsde_stackelberg` and `seird_contact_stackelberg` / `seird_fbsde_stackelberg`.

@@ -88,6 +88,12 @@ function tensor(a1::Arena, a2::Arena)
     Arena(vcat(a1.fwd, a2.fwd), vcat(a1.bwd, a2.bwd))
 end
 
+"""Tensor product of arenas."""
+(⊗)(a1::Arena, a2::Arena) = tensor(a1, a2)
+
+"""Monoidal unit object for arenas."""
+𝟙(::Type{Arena}) = unit_arena()
+
 """The unit arena (no ports)."""
 unit_arena() = Arena()
 
@@ -465,6 +471,16 @@ Models leader-follower / Stackelberg / time-stepping.
 
 States with the same name are identified (shared boundary).
 """
+_prefixed(prefix::Symbol, name::Symbol) = Symbol(prefix, :_, name)
+
+function _rename_target(target::Symbol, state_map::Dict{Symbol,Symbol}, decision_map::Dict{Symbol,Symbol})
+    if haskey(decision_map, target)
+        decision_map[target]
+    else
+        get(state_map, target, target)
+    end
+end
+
 function compose_games_sequential(g1::CostGameNet, g2::CostGameNet)
     # Merge states (union by name)
     all_states = unique(vcat(g1.dynamics.states, g2.dynamics.states))
@@ -476,13 +492,21 @@ function compose_games_sequential(g1::CostGameNet, g2::CostGameNet)
         add_player!(dg, p)
     end
 
+    transition_names_1 = Set(t.name for t in g1.dynamics.transitions)
+    decision_names_1 = Set(all_decisions(g1))
+    cost_names_1 = Set(c.name for c in g1.costs)
+    state_map_2 = Dict{Symbol,Symbol}()
+    transition_map_2 = Dict{Symbol,Symbol}()
+    decision_map_2 = Dict{Symbol,Symbol}()
+
     # Merge transitions
     for tr in g1.dynamics.transitions
         add_transition!(dg, tr.name, tr.rate, tr.inputs, tr.outputs)
     end
     for tr in g2.dynamics.transitions
-        name = tr.name ∈ [t.name for t in g1.dynamics.transitions] ?
+        name = tr.name ∈ transition_names_1 ?
                Symbol(tr.name, :_2) : tr.name
+        transition_map_2[tr.name] = name
         add_transition!(dg, name, tr.rate, tr.inputs, tr.outputs)
     end
 
@@ -491,13 +515,19 @@ function compose_games_sequential(g1::CostGameNet, g2::CostGameNet)
         add_decision!(dg, d.name, d.player; observes=d.observes, actions=d.actions)
     end
     for d in g2.dynamics.form.decisions
-        name = d.name ∈ all_decisions(g1) ? Symbol(d.name, :_2) : d.name
+        name = d.name ∈ decision_names_1 ? Symbol(d.name, :_2) : d.name
+        decision_map_2[d.name] = name
         add_decision!(dg, name, d.player; observes=d.observes, actions=d.actions)
     end
 
     # Merge control links
     append!(dg.control_links, g1.dynamics.control_links)
-    append!(dg.control_links, g2.dynamics.control_links)
+    for cl in g2.dynamics.control_links
+        add_control_link!(dg,
+            get(decision_map_2, cl.decision, cl.decision),
+            get(transition_map_2, cl.transition, cl.transition);
+            modifier=cl.modifier)
+    end
 
     # Merge initial conditions
     merge!(dg.initial, g1.dynamics.initial)
@@ -506,10 +536,30 @@ function compose_games_sequential(g1::CostGameNet, g2::CostGameNet)
     # Merge costs
     cg = CostGameNet(dg)
     append!(cg.costs, g1.costs)
-    append!(cg.costs, g2.costs)
+    for ct in g2.costs
+        cost_name = ct.name ∈ cost_names_1 ? Symbol(ct.name, :_2) : ct.name
+        add_cost!(cg, cost_name, ct.player, ct.type,
+                  _rename_target(ct.target, state_map_2, decision_map_2), ct.weight)
+    end
 
     cg
 end
+
+"""
+    g1 ⋅ g2
+
+Left-to-right sequential composition for `CostGameNet`. This is a thin Unicode
+alias for `compose_games_sequential`; it preserves the current name-merging
+semantics and is not a replacement for a pushout-based ACSet composition.
+"""
+(⋅)(g1::CostGameNet, g2::CostGameNet) = compose_games_sequential(g1, g2)
+
+"""
+    g2 ∘ g1
+
+Base Julia's right-to-left composition order for `CostGameNet`.
+"""
+Base.:∘(g2::CostGameNet, g1::CostGameNet) = compose_games_sequential(g1, g2)
 
 """
     compose_games_parallel(g1::CostGameNet, g2::CostGameNet; coupling=Dict()) -> CostGameNet
@@ -530,26 +580,52 @@ function compose_games_parallel(g1::CostGameNet, g2::CostGameNet;
     dg = DynamicGameNet(all_states)
 
     # Merge players with prefixes
+    player_map_1 = Dict(p => _prefixed(prefix1, p) for p in game_players(g1))
+    player_map_2 = Dict(p => _prefixed(prefix2, p) for p in game_players(g2))
     for p in game_players(g1)
-        add_player!(dg, Symbol(prefix1, :_, p))
+        add_player!(dg, player_map_1[p])
     end
     for p in game_players(g2)
-        add_player!(dg, Symbol(prefix2, :_, p))
+        add_player!(dg, player_map_2[p])
     end
 
     # Merge transitions with renamed states
     rename1 = Dict(g1.dynamics.states[i] => s1[i] for i in eachindex(s1))
     rename2 = Dict(g2.dynamics.states[i] => s2[i] for i in eachindex(s2))
+    transition_map_1 = Dict(tr.name => _prefixed(prefix1, tr.name) for tr in g1.dynamics.transitions)
+    transition_map_2 = Dict(tr.name => _prefixed(prefix2, tr.name) for tr in g2.dynamics.transitions)
+    decision_map_1 = Dict(d.name => _prefixed(prefix1, d.name) for d in g1.dynamics.form.decisions)
+    decision_map_2 = Dict(d.name => _prefixed(prefix2, d.name) for d in g2.dynamics.form.decisions)
 
     for tr in g1.dynamics.transitions
-        add_transition!(dg, Symbol(prefix1, :_, tr.name), tr.rate,
+        add_transition!(dg, transition_map_1[tr.name], tr.rate,
                        [get(rename1, s, s) for s in tr.inputs],
                        [get(rename1, s, s) for s in tr.outputs])
     end
     for tr in g2.dynamics.transitions
-        add_transition!(dg, Symbol(prefix2, :_, tr.name), tr.rate,
+        add_transition!(dg, transition_map_2[tr.name], tr.rate,
                        [get(rename2, s, s) for s in tr.inputs],
                        [get(rename2, s, s) for s in tr.outputs])
+    end
+
+    for d in g1.dynamics.form.decisions
+        add_decision!(dg, decision_map_1[d.name], player_map_1[d.player];
+                      observes=[get(rename1, s, s) for s in d.observes],
+                      actions=[_prefixed(prefix1, a) for a in d.actions])
+    end
+    for d in g2.dynamics.form.decisions
+        add_decision!(dg, decision_map_2[d.name], player_map_2[d.player];
+                      observes=[get(rename2, s, s) for s in d.observes],
+                      actions=[_prefixed(prefix2, a) for a in d.actions])
+    end
+
+    for cl in g1.dynamics.control_links
+        add_control_link!(dg, decision_map_1[cl.decision], transition_map_1[cl.transition];
+                          modifier=cl.modifier)
+    end
+    for cl in g2.dynamics.control_links
+        add_control_link!(dg, decision_map_2[cl.decision], transition_map_2[cl.transition];
+                          modifier=cl.modifier)
     end
 
     # Merge initial conditions
@@ -560,8 +636,26 @@ function compose_games_parallel(g1::CostGameNet, g2::CostGameNet;
         dg.initial[get(rename2, k, k)] = v
     end
 
-    CostGameNet(dg)
+    cg = CostGameNet(dg)
+    for ct in g1.costs
+        add_cost!(cg, _prefixed(prefix1, ct.name), player_map_1[ct.player], ct.type,
+                  _rename_target(ct.target, rename1, decision_map_1), ct.weight)
+    end
+    for ct in g2.costs
+        add_cost!(cg, _prefixed(prefix2, ct.name), player_map_2[ct.player], ct.type,
+                  _rename_target(ct.target, rename2, decision_map_2), ct.weight)
+    end
+
+    cg
 end
+
+"""
+    g1 ⊗ g2
+
+Parallel composition for `CostGameNet`. This is a thin Unicode alias for
+`compose_games_parallel`.
+"""
+(⊗)(g1::CostGameNet, g2::CostGameNet) = compose_games_parallel(g1, g2)
 
 """
     add_leader!(game, leader_name; decisions, control_links, costs) -> CostGameNet

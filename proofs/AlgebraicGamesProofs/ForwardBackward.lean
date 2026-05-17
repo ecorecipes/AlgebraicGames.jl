@@ -1,3 +1,5 @@
+import AlgebraicGamesProofs.LensCategory
+
 /-!
 # MFG Forward-Backward Sweep as Lens Composition (Result 27)
 
@@ -45,8 +47,6 @@ captures it.
 - `backwardSweep` ↔ `backward_sweep` function (MeanFieldGames.jl:68–75)
 - Result 27f ↔ `test/runtests.jl:151–153` (composing two MFG lenses)
 -/
-
-import AlgebraicGamesProofs.LensCategory
 
 namespace AlgebraicGamesProofs
 
@@ -153,7 +153,7 @@ theorem composeSteps_update :
   | s :: rest, m, j => by
     simp only [composeSteps, forwardTrajectory, backwardSweep,
                Lens.comp, EulerStep.toLens]
-    exact composeSteps_update rest (s.forward m) j
+    rw [composeSteps_update rest (s.forward m) j]
 
 /-! ## Result 27d: Full decomposition
 
@@ -238,8 +238,8 @@ theorem forwardSweep_preserves {P : M → Prop}
   | nil => exact hm
   | cons s rest ih =>
     simp only [forwardSweep]
-    exact ih (fun s' hs' => h_steps s' (List.mem_cons_of_mem _ hs'))
-             (h_steps s (List.mem_cons_self _ _) m hm)
+    exact ih (fun s' hs' => h_steps s' (List.mem_cons_of_mem s hs'))
+             (h_steps s List.mem_cons_self m hm)
 
 /-- **Backward sweep respects an invariant `Q` on the value space.** If every
 step's backward map sends `Q`-values to `Q`-values (given an `P`-state), and
@@ -258,15 +258,17 @@ theorem backwardSweep_preserves {P : M → Prop} {Q : J → Prop}
   induction steps generalizing ms j with
   | nil => exact hj
   | cons s rest ih =>
-    match ms, h_len with
-    | m' :: ms', h_len' => by
+    cases ms with
+    | nil => cases h_len
+    | cons m' ms' =>
       simp only [backwardSweep]
       exact h_steps s m' (backwardSweep rest ms' j)
-        (List.mem_cons_self _ _)
-        (h_states m' (List.mem_cons_self _ _))
-        (ih (by simpa [List.length_cons, Nat.succ_eq_add_one] using h_len')
-            (fun s' hs' => h_steps s' · · (List.mem_cons_of_mem _ hs'))
-            (fun m'' hm'' => h_states m'' (List.mem_cons_of_mem _ hm''))
+        List.mem_cons_self
+        (h_states m' List.mem_cons_self)
+        (ih (Nat.succ.inj h_len)
+            (fun s' m0 j0 hs' hp hq =>
+              h_steps s' m0 j0 (List.mem_cons_of_mem s hs') hp hq)
+            (fun m'' hm'' => h_states m'' (List.mem_cons_of_mem m' hm''))
             hj)
 
 /-! ## Summary

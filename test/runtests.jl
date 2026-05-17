@@ -167,4 +167,12 @@ end
     @test length(g2.players) == 2
 end
 
+include("category_laws_tests.jl")
+
+include("regression_tests.jl")
+
+include("fbsde_tests.jl")
+
+include("ethical_tests.jl")
+
 end  # @testset "AlgebraicGames.jl"

@@ -8,7 +8,8 @@ LEAN_FILES = \
 	AlgebraicGamesProofs/NashEquilibrium.lean \
 	AlgebraicGamesProofs/WelfareOrdering.lean \
 	AlgebraicGamesProofs/SIRDynamics.lean \
-	AlgebraicGamesProofs/ForwardBackward.lean
+	AlgebraicGamesProofs/ForwardBackward.lean \
+	AlgebraicGamesProofs/DiscreteTimeOpenGames.lean
 
 .PHONY: build mdgen html pdf all clean
 

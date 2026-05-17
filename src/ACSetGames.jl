@@ -302,7 +302,11 @@ For each transition: `rate × ∏ control_modifiers × ∏ input_states`.
 """
 function acset_vectorfield(g::AbstractGameNet)
     n = ns(g)
+    decision_order = collect(parts(g, :D))
+    decision_index = Dict(d => idx for (idx, d) in enumerate(decision_order))
     (m, u, t) -> begin
+        length(u) == length(decision_order) ||
+            throw(DimensionMismatch("Expected $(length(decision_order)) decision values, got $(length(u))"))
         dm = zeros(n)
         for t_idx in parts(g, :T)
             rate = trate(g, t_idx)
@@ -311,9 +315,9 @@ function acset_vectorfield(g::AbstractGameNet)
                 d = subpart(g, cl, :cld)
                 mod = subpart(g, cl, :clmod)
                 if mod == :complement
-                    rate *= (1 - u[d])
+                    rate *= (1 - u[decision_index[d]])
                 elseif mod == :direct || mod == :scaling
-                    rate *= u[d]
+                    rate *= u[decision_index[d]]
                 end
             end
             # Mass action: multiply by input states
@@ -340,7 +344,11 @@ Generate running cost `(m, u, t) -> scalar` for a player from the ACSet.
 """
 function acset_running_cost(g::AbstractGameNet, player::Symbol)
     p = player_idx(g, player)
+    decision_order = collect(parts(g, :D))
+    decision_index = Dict(d => idx for (idx, d) in enumerate(decision_order))
     (m, u, t) -> begin
+        length(u) == length(decision_order) ||
+            throw(DimensionMismatch("Expected $(length(decision_order)) decision values, got $(length(u))"))
         cost = 0.0
         for k in pcosts(g, p)
             kw = subpart(g, k, :kweight)
@@ -351,7 +359,7 @@ function acset_running_cost(g::AbstractGameNet, player::Symbol)
             elseif kt == :quadratic_state
                 cost += 0.5 * kw * m[state_idx(g, ktg)]^2
             elseif kt == :quadratic_control
-                cost += 0.5 * kw * u[decision_idx(g, ktg)]^2
+                cost += 0.5 * kw * u[decision_index[decision_idx(g, ktg)]]^2
             end
         end
         cost
@@ -388,7 +396,7 @@ function to_epi_game_net(g::AbstractGameNet)
         cls = dcontrols(g, d)
         for cl in cls
             tn = tname(g, subpart(g, cl, :clt))
-            push!(eg.controls, Control(dn, pn, tn, lb, ub))
+            add_control!(eg, dn, pn, tn; lb=lb, ub=ub, modifier=subpart(g, cl, :clmod))
         end
     end
     # Costs
@@ -407,11 +415,11 @@ end
 
 Generate an MFGProblem from the game ACSet by converting to EpiGameNet.
 """
-function acset_to_mfg_problem(g::AbstractGameNet, initial::Dict{Symbol,Float64};
+function acset_to_mfg_problem(g::AbstractGameNet, initial::AbstractDict{Symbol,<:Real};
                                T::Float64, Δt::Float64,
                                type::Symbol=:nash, player::Union{Symbol,Nothing}=nothing)
     eg = to_epi_game_net(g)
-    eg.initial = initial
+    eg.initial = Dict{Symbol,Float64}(k => Float64(v) for (k, v) in initial)
     to_mfg_problem(eg; T, Δt, type, player)
 end
 

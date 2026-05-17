@@ -127,6 +127,37 @@ Because the game is a Catlab ACSet, every component is queryable.
     Infection inputs:   [:S, :I]
     Infection controls: [:u]
 
+### Step 4: One decision can drive multiple transition links
+
+Control **links** and control **variables** are not the same thing. The
+ACSet can attach the same decision to multiple transitions, possibly
+with different modifiers. The control vector is ordered by
+`dnames(game)`, so one decision still occupies **one slot** even if it
+appears in several links.
+
+``` julia
+linked_game = NashNPIGameNet(β=0.5, γ=0.25, c_I=1.0, c_u=2.0)
+add_control_link!(linked_game, :u, :recovery; modifier=:direct)
+```
+
+    2
+
+    GameNet with 3 states, 2 transitions, 1 players, 1 decisions, 2 costs
+      States: S, I, R
+      infection: S + I → I + I  [rate=0.5 × (1-u)]
+      recovery: I → R  [rate=0.25 × (u)]
+      Player :individual
+        Decision :u ∈ [0.0, 1.0] modifies infection, recovery
+        Cost :infection_cost = 1.0·linear_state(I)
+        Cost :distancing_cost = 2.0·quadratic_control(u)
+
+    Decision order: [:u]  → control vectors are indexed as [u]
+
+Here the same distancing/treatment decision `:u` reduces infection
+through `(1-u)` and scales recovery through `u`. Even though there are
+two control links, `acset_vectorfield` still expects a
+**single-element** control vector.
+
 ## Composition: Add a Leader → Stackelberg
 
 We add a government **regulator** with lockdown $\lambda \in [0, 0.5]$.
@@ -164,6 +195,10 @@ The infection transition now has **two** modifiers: `(1-u) × (1-λ)`.
 The framework reads the schema to generate executable functions — no
 hand-written ODEs.
 
+For ACSet-generated functions, the control vector is ordered by decision
+order. In the Stackelberg example below, that means `[u, λ]` because
+`dnames(game) == [:u, :λ]`.
+
 ``` julia
 vf = acset_vectorfield(game)
 m = [0.99, 0.01, 0.0]
@@ -178,12 +213,14 @@ m = [0.99, 0.01, 0.0]
     Distancing u=0.3:   dm = [-0.003465, 0.000965, 0.0025]
     + lockdown λ=0.2:   dm = [-0.002772, 0.000272, 0.0025]
 
+    Shared control u=0.3 on infection + recovery: dm = [-0.003465, 0.002715, 0.00075]
+
 ``` julia
 cost_ind = acset_running_cost(game, :individual)
 cost_reg = acset_running_cost(game, :regulator)
 ```
 
-    #acset_running_cost##0 (generic function with 1 method)
+    #acset_running_cost##2 (generic function with 1 method)
 
     Individual cost(I=0.1, u=0.3): 0.19
     Regulator cost(I=0.1, λ=0.2):  0.035

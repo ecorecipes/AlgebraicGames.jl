@@ -1,3 +1,5 @@
+import Mathlib
+
 /-!
 # Welfare Ordering and Price of Anarchy
 
@@ -57,8 +59,10 @@ theorem poa_ge_one {α : Type*} {S : Set α} {C : α → ℝ}
     (h_so_opt : ∀ u ∈ S, C u_so ≤ C u)
     (h_pos : 0 < C u_so) :
     1 ≤ C u_nash / C u_so := by
-  rw [le_div_iff h_pos]
-  linarith [h_so_opt u_nash h_nash_feas]
+  have h_cost : C u_so ≤ C u_nash := h_so_opt u_nash h_nash_feas
+  have h_div : C u_so / C u_so ≤ C u_nash / C u_so :=
+    div_le_div_of_nonneg_right h_cost (le_of_lt h_pos)
+  simpa [div_self (ne_of_gt h_pos)] using h_div
 
 /-! ## Result 18: Price of Stackelberg ≥ 1 -/
 

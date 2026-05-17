@@ -22,7 +22,9 @@ This vignette solves three equilibrium concepts from the same game schema:
 2. **Social Optimum** — a central planner optimizes for everyone, internalizing externalities
 3. **Stackelberg** — a government leader chooses lockdown policy, individuals respond optimally
 
-The welfare ordering $W_{\text{SO}} \leq W_{\text{Stack}} \leq W_{\text{Nash}}$ quantifies the cost of decentralized decision-making.
+For the calibration below, the social-cost ordering
+$W_{\text{SO}} \leq W_{\text{Stack}} \leq W_{\text{Nash}}$
+quantifies the cost of decentralized decision-making.
 
 ```{julia}
 #| output: false
@@ -55,7 +57,7 @@ show(stdout, MIME"text/plain"(), game)
 
 ```{julia}
 init = Dict(:S => 0.99, :I => 0.01, :R => 0.0)
-T_val = 100.0; Δt_val = 0.1
+T_val = 50.0; Δt_val = 0.5
 N = round(Int, T_val / Δt_val)
 ts = range(0.0, T_val, length=N+1);
 ```
@@ -72,7 +74,7 @@ The solver iterates a damped forward-backward sweep: forward (population dynamic
 
 ```{julia}
 nash_prob = acset_to_mfg_problem(game, init; T=T_val, Δt=Δt_val, type=:nash, player=:individual)
-nash_sol = solve_nash_mfg(nash_prob; maxiter=300, tol=1e-5)
+nash_sol = solve_nash_mfg(nash_prob; maxiter=200, tol=1e-5)
 @printf("Nash: cost=%.4f, peak I=%.4f, converged=%s\n",
         nash_sol.cost, maximum(m[2] for m in nash_sol.m_traj), nash_sol.converged)
 ```
@@ -87,7 +89,7 @@ The extra $m_S$ factor represents the **externality**: when one person distances
 
 ```{julia}
 so_prob = acset_to_mfg_problem(game, init; T=T_val, Δt=Δt_val, type=:social_optimum)
-so_sol = solve_social_optimum(so_prob; maxiter=1000, tol=1e-5, damping=0.1)
+so_sol = solve_social_optimum(so_prob; maxiter=400, tol=1e-5, damping=0.2)
 @printf("SO:   cost=%.4f, peak I=%.4f, converged=%s\n",
         so_sol.cost, maximum(m[2] for m in so_sol.m_traj), so_sol.converged)
 ```
@@ -102,7 +104,7 @@ Categorically, this is **sequential pre-composition**: `Leader ; Follower`.
 stack_game = StackelbergNPIGameNet(β=0.5, γ=0.25, c_I=5.0, c_u=0.5, c_inf=50.0, c_lam=0.1)
 eg = to_epi_game_net(stack_game); eg.initial = init
 stack_prob = to_stackelberg(eg; leader=:regulator, T=T_val, Δt=Δt_val)
-stack_result = solve_stackelberg_mfg(stack_prob; maxiter=60, lr=0.2, n_basis=15)
+stack_result = solve_stackelberg_mfg(stack_prob; maxiter=25, lr=0.15, n_basis=10)
 ```
 
 ```{julia}
@@ -112,11 +114,13 @@ stack_result = solve_stackelberg_mfg(stack_prob; maxiter=60, lr=0.2, n_basis=15)
 
 ## Welfare Hierarchy
 
-The three equilibrium concepts form a strict ordering:
+For this example, the three equilibrium concepts form a strict social-cost ordering:
 
 - **Social Optimum** ≤ **Stackelberg** ≤ **Nash** (in terms of social cost)
 
 The **Price of Anarchy** ($\text{PoA} = W_{\text{Nash}} / W_{\text{SO}}$) measures how much welfare is lost from selfish behavior. The **Value of Regulation** ($\text{VoR} = W_{\text{Nash}} / W_{\text{Stack}}$) measures how much the government improves upon the unregulated Nash outcome.
+
+Because `stack_result.follower.cost` is the follower's **private** objective, we compute a comparable social cost for all three scenarios before comparing them.
 
 ```{julia}
 # Compute comparable social costs: c_I·I + c_u/2·u² (+ c_lam/2·λ² for Stackelberg)
@@ -181,6 +185,31 @@ plot(p1, p2, layout=(2, 1), size=(700, 500))
 ```
 
 The top panel confirms the welfare ordering: the social optimum achieves the lowest peak infection, the Nash the highest, with Stackelberg in between. The bottom panel shows the substitution effect: when the government provides lockdown (purple), individual distancing (blue) drops below the Nash level (red dotted). The planner's distancing (green dashed) is higher than Nash because the planner internalizes the externality.
+
+## Cost Decomposition
+
+```{julia}
+nash_inf = sum(c_I_val * nash_sol.m_traj[t][2] * Δt_val for t in 1:n)
+nash_dist = sum(0.5 * c_u_val * nash_sol.u_traj[t][1]^2 * Δt_val for t in 1:n)
+so_inf = sum(c_I_val * so_sol.m_traj[t][2] * Δt_val for t in 1:n)
+so_dist = sum(0.5 * c_u_val * so_sol.u_traj[t][1]^2 * Δt_val for t in 1:n)
+stack_inf = sum(c_I_val * stack_result.follower.m_traj[t][2] * Δt_val for t in 1:n)
+stack_dist = sum(0.5 * c_u_val * stack_result.follower.u_traj[t][1]^2 * Δt_val for t in 1:n)
+stack_lock = sum(0.5 * c_lam_val * stack_result.λ_traj[t][1]^2 * Δt_val for t in 1:n)
+```
+
+```{julia}
+#| echo: false
+println("=" ^ 66)
+@printf("%-14s %12s %12s %12s %12s\n", "Scenario", "Infection", "Distancing", "Lockdown", "Total")
+println("-" ^ 66)
+@printf("%-14s %12.4f %12.4f %12s %12.4f\n", "Nash", nash_inf, nash_dist, "—", cost_nash_social)
+@printf("%-14s %12.4f %12.4f %12s %12.4f\n", "Social Opt.", so_inf, so_dist, "—", cost_so_social)
+@printf("%-14s %12.4f %12.4f %12.4f %12.4f\n", "Stackelberg", stack_inf, stack_dist, stack_lock, cost_stack_social)
+println("=" ^ 66)
+```
+
+The planner spends more on control but saves more on infections. Stackelberg sits in between: the regulator pays an explicit lockdown cost to partially correct the Nash free-riding problem.
 
 ## The Lens Interpretation
 

@@ -92,6 +92,23 @@ println("Infection inputs:   ", [sname(game, s) for s in tinputs(game, 1)])
 println("Infection controls: ", [dname(game, subpart(game, cl, :cld)) for cl in tcontrols(game, 1)])
 ```
 
+### Step 4: One decision can drive multiple transition links
+
+Control **links** and control **variables** are not the same thing. The ACSet can attach the same decision to multiple transitions, possibly with different modifiers. The control vector is ordered by `dnames(game)`, so one decision still occupies **one slot** even if it appears in several links.
+
+```{julia}
+linked_game = NashNPIGameNet(β=0.5, γ=0.25, c_I=1.0, c_u=2.0)
+add_control_link!(linked_game, :u, :recovery; modifier=:direct)
+```
+
+```{julia}
+#| echo: false
+show(stdout, MIME"text/plain"(), linked_game)
+println("\nDecision order: ", dnames(linked_game), "  → control vectors are indexed as [u]")
+```
+
+Here the same distancing/treatment decision `:u` reduces infection through `(1-u)` and scales recovery through `u`. Even though there are two control links, `acset_vectorfield` still expects a **single-element** control vector.
+
 ## Composition: Add a Leader → Stackelberg
 
 We add a government **regulator** with lockdown $\lambda \in [0, 0.5]$. The effective rate becomes $\beta(1-u)(1-\lambda)SI$. The regulator minimizes hospital overload ($\frac{c_{\text{inf}}}{2} I^2$) plus economic damage ($\frac{c_\lambda}{2} \lambda^2$).
@@ -115,6 +132,8 @@ The infection transition now has **two** modifiers: `(1-u) × (1-λ)`.
 
 The framework reads the schema to generate executable functions — no hand-written ODEs.
 
+For ACSet-generated functions, the control vector is ordered by decision order. In the Stackelberg example below, that means `[u, λ]` because `dnames(game) == [:u, :λ]`.
+
 ```{julia}
 vf = acset_vectorfield(game)
 m = [0.99, 0.01, 0.0]
@@ -125,6 +144,13 @@ m = [0.99, 0.01, 0.0]
 println("No controls:        dm = ", round.(vf(m, [0.0, 0.0], 0), digits=6))
 println("Distancing u=0.3:   dm = ", round.(vf(m, [0.3, 0.0], 0), digits=6))
 println("+ lockdown λ=0.2:   dm = ", round.(vf(m, [0.3, 0.2], 0), digits=6))
+```
+
+```{julia}
+#| echo: false
+vf_linked = acset_vectorfield(linked_game)
+println("Shared control u=0.3 on infection + recovery: dm = ",
+        round.(vf_linked(m, [0.3], 0), digits=6))
 ```
 
 ```{julia}
