@@ -246,3 +246,48 @@ end
     @test length(seird_leader.λ_traj[1]) == 3
     @test seird_leader.leader_cost >= 0.0
 end
+
+@testset "Generic generators reproduce hand-coded SIR solvers" begin
+    # The schema-driven Nash/SO generators must reproduce the hand-derived,
+    # Pontryagin-validated `sir_npi_nash` / `sir_npi_social_optimum`.
+    β, γ, c_I, c_u = 0.5, 0.25, 1.0, 2.0
+    T, Δt = 50.0, 0.5
+
+    g = EpiGameNet([:S, :I, :R])
+    add_transition!(g, :infection, β, [:S, :I], [:I, :I])
+    add_transition!(g, :recovery, γ, [:I], [:R])
+    add_player!(g, :individual)
+    add_control!(g, :u, :individual, :infection; lb=0.0, ub=1.0, modifier=:complement)
+    add_cost!(g, :inf, :individual, :linear_state, :I, c_I)
+    add_cost!(g, :dist, :individual, :quadratic_control, :u, c_u)
+    set_initial!(g, :S, 0.99); set_initial!(g, :I, 0.01); set_initial!(g, :R, 0.0)
+
+    # --- SO FOC formula matches exactly (no analytical-J shortcut on either side) ---
+    so_foc = AlgebraicGames.generate_so_foc(g, T, Δt)
+    so_prob = sir_npi_social_optimum(β=β, γ=γ, c_I=c_I, c_u=c_u, T=T, Δt=Δt)
+    for (m, t) in [([0.9, 0.1, 0.0], 1), ([0.7, 0.2, 0.1], 10), ([0.5, 0.05, 0.45], 50)]
+        λ_next = [0.1, 0.6, 0.0]   # interior (unclamped) control
+        @test so_foc(m, λ_next, t) ≈ so_prob.optimal_control(m, λ_next, t) atol=1e-10
+    end
+
+    # --- Full-solve agreement (the meaningful end-to-end check) ---
+    # Nash: the generic backward computes J_I numerically (driver c_I - γ·J_I),
+    # which equals the hand-coded analytical J_I up to Euler error → tiny gap.
+    gp = to_mfg_problem(g; T=T, Δt=Δt, type=:nash, player=:individual)
+    gsol = solve_nash_mfg(gp; maxiter=300, tol=1e-8)
+    hp = sir_npi_nash(β=β, γ=γ, c_I=c_I, c_u=c_u, T=T, Δt=Δt)
+    hsol = solve_nash_mfg(hp; maxiter=300, tol=1e-8)
+    @test gsol.converged && hsol.converged
+    @test abs(gsol.cost - hsol.cost) / hsol.cost < 1e-3
+    @test maximum(abs(gsol.u_traj[t][1] - hsol.u_traj[t][1]) for t in eachindex(gsol.u_traj)) < 1e-2
+
+    # SO: same numeric costate on both sides → machine-precision agreement.
+    gso = to_mfg_problem(g; T=T, Δt=Δt, type=:social_optimum)
+    gssol = solve_social_optimum(gso; maxiter=300, tol=1e-8)
+    hso = sir_npi_social_optimum(β=β, γ=γ, c_I=c_I, c_u=c_u, T=T, Δt=Δt)
+    hssol = solve_social_optimum(hso; maxiter=300, tol=1e-8)
+    @test abs(gssol.cost - hssol.cost) / hssol.cost < 1e-9
+
+    # And the welfare ordering the whole framework rests on:
+    @test gssol.cost <= gsol.cost + 1e-9   # PoA ≥ 1
+end

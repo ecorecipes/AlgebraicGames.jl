@@ -182,25 +182,44 @@ theorem Lens.comp_payoff_update {X S Y R : Type u}
 ```
 
 
-# Monoidal Structure on Lenses
+# Symmetric Monoidal Structure on Lenses
 
-We prove that lenses form a (symmetric) monoidal category with parallel
-composition as the tensor product and `PUnit` as the unit object.
+We prove that lenses form a **symmetric monoidal category** with parallel
+composition `Lens.par` as the tensor product and `PUnit` as the unit object.
+
+Earlier versions of this file only proved bifunctoriality of `⊗` and that the
+swap is an involution, while the header *asserted* "symmetric monoidal". This
+version discharges the missing coherence: the associator and both unitors are
+exhibited as genuine isomorphisms (a lens and its inverse composing to the
+identity in both directions), the braiding is natural and self-inverse, and the
+triangle, pentagon and both hexagon identities are proved as honest equalities
+of lenses (not pointwise restatements). All coherence proofs reduce to tuple
+rearrangements and close by definitional `rfl` (using Lean's structure-eta for
+`Prod`/`PUnit`).
 
 ## Results
 
-| # | Result | Status |
-|---|--------|--------|
-| 5 | Parallel composition is well-defined | ✓ |
-| 6 | Parallel with identity: `l ⊗ id = l` (up to iso) | ✓ |
-| 7 | Interchange law: `(l₁ ; l₂) ⊗ (l₃ ; l₄) = (l₁ ⊗ l₃) ; (l₂ ⊗ l₄)` | ✓ |
-| 8 | Parallel composition is functorial in each argument | ✓ |
+| #  | Result | Status |
+|----|--------|--------|
+| 5  | Parallel composition (tensor ⊗) is well-defined | ✓ |
+| 6  | Right/left unitors are isomorphisms | ✓ |
+| 7  | Interchange law: `(l₁ ; l₂) ⊗ (l₃ ; l₄) = (l₁ ⊗ l₃) ; (l₂ ⊗ l₄)` | ✓ |
+| 8  | `⊗` preserves identities (functoriality, with 7) | ✓ |
+| 9  | Associator `α` is an isomorphism (both directions) | ✓ |
+| 10 | Associator naturality | ✓ |
+| 11 | Braiding `σ` is natural | ✓ |
+| 12 | Braiding is self-inverse (symmetry): `σ ; σ = id` | ✓ |
+| 13 | Triangle identity (unitor coherence) | ✓ |
+| 14 | Pentagon identity (associator coherence) | ✓ |
+| 15 | Hexagon identity (braiding/associator coherence) | ✓ |
 
 ## Connection to `AlgebraicGames.jl`
 
-- `Lens.par` ↔ `src/Lenses.jl:compose_par(l1, l2)`
-- Verifies the claim in `initial_plan.md` that parallel composition gives
-  graphon / multi-group structure.
+- `Lens.par` ↔ `src/Lenses.jl:compose_par(l1, l2)` (`⊗`)
+- `Lens.swap` ↔ `src/Lenses.jl:braid_lens()` (`braid(Lens)`)
+- The coherence laws are the formal guarantee that the `⊗`/`braid` operators
+  exposed in `Lenses.jl` may be reassociated and reordered freely, which is what
+  `initial_plan.md` relies on for graphon / multi-group composition.
 
 ## Result 5: Parallel composition
 
@@ -217,7 +236,7 @@ def Lens.par {X₁ S₁ Y₁ R₁ X₂ S₂ Y₂ R₂ : Type u}
   update := fun ⟨x₁, x₂⟩ ⟨r₁, r₂⟩ => ⟨l₁.update x₁ r₁, l₂.update x₂ r₂⟩
 ```
 
-## Result 6: Parallel with identity
+## Result 6: Unit object and unitors
 
 
 The monoidal unit lens on `PUnit`.
@@ -237,6 +256,92 @@ original lens (via the canonical `X ≃ X × PUnit`).
 ```lean
 theorem Lens.par_unit_view {X S Y R : Type u} (l : Lens X S Y R) (x : X) :
     (Lens.par l Lens.unit).view ⟨x, PUnit.unit⟩ = ⟨l.view x, PUnit.unit⟩ := by
+  rfl
+```
+
+
+The **right unitor** `ρ : (X ⊗ I) → X`, dropping the trailing unit.
+
+
+```lean
+def Lens.rightUnitor (X S : Type u) : Lens (X × PUnit) (S × PUnit) X S where
+  view := fun p => p.1
+  update := fun _ s => ⟨s, PUnit.unit⟩
+```
+
+
+The inverse right unitor `ρ⁻¹ : X → (X ⊗ I)`.
+
+
+```lean
+def Lens.rightUnitorInv (X S : Type u) : Lens X S (X × PUnit) (S × PUnit) where
+  view := fun x => ⟨x, PUnit.unit⟩
+  update := fun _ s => s.1
+```
+
+
+The **left unitor** `λ : (I ⊗ X) → X`, dropping the leading unit.
+
+
+```lean
+def Lens.leftUnitor (X S : Type u) : Lens (PUnit × X) (PUnit × S) X S where
+  view := fun p => p.2
+  update := fun _ s => ⟨PUnit.unit, s⟩
+```
+
+
+The inverse left unitor `λ⁻¹ : X → (I ⊗ X)`.
+
+
+```lean
+def Lens.leftUnitorInv (X S : Type u) : Lens X S (PUnit × X) (PUnit × S) where
+  view := fun x => ⟨PUnit.unit, x⟩
+  update := fun _ s => s.2
+```
+
+
+**The right unitor is an isomorphism** (`ρ ; ρ⁻¹ = id`).
+
+
+```lean
+theorem Lens.rightUnitor_iso (X S : Type u) :
+    Lens.comp (Lens.rightUnitor X S) (Lens.rightUnitorInv X S)
+      = Lens.id (X × PUnit) (S × PUnit) := by
+  simp only [Lens.comp, Lens.rightUnitor, Lens.rightUnitorInv, Lens.id, Function.comp]
+  rfl
+```
+
+
+`ρ⁻¹ ; ρ = id` (the other composite of the right-unitor iso).
+
+
+```lean
+theorem Lens.rightUnitorInv_iso (X S : Type u) :
+    Lens.comp (Lens.rightUnitorInv X S) (Lens.rightUnitor X S) = Lens.id X S := by
+  simp only [Lens.comp, Lens.rightUnitor, Lens.rightUnitorInv, Lens.id, Function.comp]
+  rfl
+```
+
+
+**The left unitor is an isomorphism** (`λ ; λ⁻¹ = id`).
+
+
+```lean
+theorem Lens.leftUnitor_iso (X S : Type u) :
+    Lens.comp (Lens.leftUnitor X S) (Lens.leftUnitorInv X S)
+      = Lens.id (PUnit × X) (PUnit × S) := by
+  simp only [Lens.comp, Lens.leftUnitor, Lens.leftUnitorInv, Lens.id, Function.comp]
+  rfl
+```
+
+
+`λ⁻¹ ; λ = id` (the other composite of the left-unitor iso).
+
+
+```lean
+theorem Lens.leftUnitorInv_iso (X S : Type u) :
+    Lens.comp (Lens.leftUnitorInv X S) (Lens.leftUnitor X S) = Lens.id X S := by
+  simp only [Lens.comp, Lens.leftUnitor, Lens.leftUnitorInv, Lens.id, Function.comp]
   rfl
 ```
 
@@ -298,6 +403,142 @@ theorem Lens.swap_swap {X₁ S₁ X₂ S₂ : Type u} :
     Lens.comp (Lens.swap X₁ S₁ X₂ S₂) (Lens.swap X₂ S₂ X₁ S₁) =
     Lens.id (X₁ × X₂) (S₁ × S₂) := by
   simp only [Lens.comp, Lens.swap, Lens.id, Function.comp]
+  rfl
+```
+
+## Result 11: Braiding naturality
+
+The braiding `σ` is a natural transformation: sliding two lenses past the swap
+reorders them. `(l₁ ⊗ l₂) ; σ = σ ; (l₂ ⊗ l₁)`.
+
+
+```lean
+theorem Lens.swap_natural
+    {X₁ S₁ Y₁ R₁ X₂ S₂ Y₂ R₂ : Type u}
+    (l₁ : Lens X₁ S₁ Y₁ R₁) (l₂ : Lens X₂ S₂ Y₂ R₂) :
+    Lens.comp (Lens.par l₁ l₂) (Lens.swap Y₁ R₁ Y₂ R₂)
+      = Lens.comp (Lens.swap X₁ S₁ X₂ S₂) (Lens.par l₂ l₁) := by
+  simp only [Lens.comp, Lens.par, Lens.swap, Function.comp]
+  rfl
+```
+
+## Result 9: Associator and its inverse
+
+
+The **associator** `α : ((X₁ ⊗ X₂) ⊗ X₃) → (X₁ ⊗ (X₂ ⊗ X₃))`.
+
+
+```lean
+def Lens.assoc (X₁ S₁ X₂ S₂ X₃ S₃ : Type u) :
+    Lens ((X₁ × X₂) × X₃) ((S₁ × S₂) × S₃) (X₁ × X₂ × X₃) (S₁ × S₂ × S₃) where
+  view := fun p => ⟨p.1.1, p.1.2, p.2⟩
+  update := fun _ s => ⟨⟨s.1, s.2.1⟩, s.2.2⟩
+```
+
+
+The **inverse associator** `α⁻¹ : (X₁ ⊗ (X₂ ⊗ X₃)) → ((X₁ ⊗ X₂) ⊗ X₃)`.
+
+
+```lean
+def Lens.assocInv (X₁ S₁ X₂ S₂ X₃ S₃ : Type u) :
+    Lens (X₁ × X₂ × X₃) (S₁ × S₂ × S₃) ((X₁ × X₂) × X₃) ((S₁ × S₂) × S₃) where
+  view := fun p => ⟨⟨p.1, p.2.1⟩, p.2.2⟩
+  update := fun _ s => ⟨s.1.1, s.1.2, s.2⟩
+```
+
+
+**The associator is an isomorphism** (`α ; α⁻¹ = id`).
+
+
+```lean
+theorem Lens.assoc_iso (X₁ S₁ X₂ S₂ X₃ S₃ : Type u) :
+    Lens.comp (Lens.assoc X₁ S₁ X₂ S₂ X₃ S₃) (Lens.assocInv X₁ S₁ X₂ S₂ X₃ S₃)
+      = Lens.id ((X₁ × X₂) × X₃) ((S₁ × S₂) × S₃) := by
+  simp only [Lens.comp, Lens.assoc, Lens.assocInv, Lens.id, Function.comp]
+  rfl
+```
+
+
+`α⁻¹ ; α = id` (the other composite of the associator iso).
+
+
+```lean
+theorem Lens.assocInv_iso (X₁ S₁ X₂ S₂ X₃ S₃ : Type u) :
+    Lens.comp (Lens.assocInv X₁ S₁ X₂ S₂ X₃ S₃) (Lens.assoc X₁ S₁ X₂ S₂ X₃ S₃)
+      = Lens.id (X₁ × X₂ × X₃) (S₁ × S₂ × S₃) := by
+  simp only [Lens.comp, Lens.assoc, Lens.assocInv, Lens.id, Function.comp]
+  rfl
+```
+
+## Result 10: Associator naturality
+
+
+The associator is natural in all three arguments:
+`((l₁ ⊗ l₂) ⊗ l₃) ; α = α ; (l₁ ⊗ (l₂ ⊗ l₃))`.
+
+
+```lean
+theorem Lens.assoc_natural
+    {X₁ S₁ Y₁ R₁ X₂ S₂ Y₂ R₂ X₃ S₃ Y₃ R₃ : Type u}
+    (l₁ : Lens X₁ S₁ Y₁ R₁) (l₂ : Lens X₂ S₂ Y₂ R₂) (l₃ : Lens X₃ S₃ Y₃ R₃) :
+    Lens.comp (Lens.par (Lens.par l₁ l₂) l₃) (Lens.assoc Y₁ R₁ Y₂ R₂ Y₃ R₃)
+      = Lens.comp (Lens.assoc X₁ S₁ X₂ S₂ X₃ S₃) (Lens.par l₁ (Lens.par l₂ l₃)) := by
+  simp only [Lens.comp, Lens.par, Lens.assoc, Function.comp]
+  rfl
+```
+
+## Result 13: Triangle identity
+
+Unitor coherence: `α ; (id ⊗ λ) = (ρ ⊗ id)` on `(X₁ ⊗ I) ⊗ X₂`.
+
+
+```lean
+theorem Lens.triangle (X₁ S₁ X₂ S₂ : Type u) :
+    Lens.comp (Lens.assoc X₁ S₁ PUnit PUnit X₂ S₂)
+              (Lens.par (Lens.id X₁ S₁) (Lens.leftUnitor X₂ S₂))
+      = Lens.par (Lens.rightUnitor X₁ S₁) (Lens.id X₂ S₂) := by
+  simp only [Lens.comp, Lens.assoc, Lens.par, Lens.id, Lens.leftUnitor,
+             Lens.rightUnitor, Function.comp]
+  rfl
+```
+
+## Result 14: Pentagon identity
+
+Associator coherence on four objects: the two ways of reassociating
+`((X₁ ⊗ X₂) ⊗ X₃) ⊗ X₄` to `X₁ ⊗ (X₂ ⊗ (X₃ ⊗ X₄))` agree.
+
+
+```lean
+theorem Lens.pentagon (X₁ S₁ X₂ S₂ X₃ S₃ X₄ S₄ : Type u) :
+    Lens.comp
+      (Lens.comp
+        (Lens.par (Lens.assoc X₁ S₁ X₂ S₂ X₃ S₃) (Lens.id X₄ S₄))
+        (Lens.assoc X₁ S₁ (X₂ × X₃) (S₂ × S₃) X₄ S₄))
+      (Lens.par (Lens.id X₁ S₁) (Lens.assoc X₂ S₂ X₃ S₃ X₄ S₄))
+    =
+    Lens.comp
+      (Lens.assoc (X₁ × X₂) (S₁ × S₂) X₃ S₃ X₄ S₄)
+      (Lens.assoc X₁ S₁ X₂ S₂ (X₃ × X₄) (S₃ × S₄)) := by
+  simp only [Lens.comp, Lens.par, Lens.assoc, Lens.id, Function.comp]
+  rfl
+```
+
+## Result 15: Hexagon identity
+
+Braiding/associator coherence:
+`α ; σ_{X₁, X₂⊗X₃} ; α = (σ_{X₁,X₂} ⊗ id) ; α ; (id ⊗ σ_{X₁,X₃})`.
+
+
+```lean
+theorem Lens.hexagon (X₁ S₁ X₂ S₂ X₃ S₃ : Type u) :
+    Lens.comp (Lens.comp (Lens.assoc X₁ S₁ X₂ S₂ X₃ S₃)
+                         (Lens.swap X₁ S₁ (X₂ × X₃) (S₂ × S₃)))
+              (Lens.assoc X₂ S₂ X₃ S₃ X₁ S₁)
+    =
+    Lens.comp (Lens.comp (Lens.par (Lens.swap X₁ S₁ X₂ S₂) (Lens.id X₃ S₃))
+                         (Lens.assoc X₂ S₂ X₁ S₁ X₃ S₃))
+              (Lens.par (Lens.id X₂ S₂) (Lens.swap X₁ S₁ X₃ S₃)) := by
+  simp only [Lens.comp, Lens.par, Lens.assoc, Lens.swap, Lens.id, Function.comp]
   rfl
 ```
 
@@ -819,30 +1060,44 @@ theorem welfare_ordering {α : Type*} {S_so S_stack : Set α} {C : α → ℝ}
 We verify the ODE-level properties used by the SIR mean field game solvers
 in `AlgebraicGames.jl/src/MeanFieldGames.jl`.
 
+## Scope caveat (what is and is not formalized)
+
+The conservation, positivity, convexity and N-step results below are **fully
+formalized** facts about the *discrete* (Euler-stepped) and *algebraic* objects
+the solver actually computes with. The items labelled "(algebraic)" verify that
+the hand-derived first-order / Pontryagin / Hamiltonian equations are internally
+consistent *algebraic identities* — the differentiation that produces them is
+done on paper, not in Lean. No continuous-time derivative or `deriv`/`fderiv`
+object is formalized here; "satisfies the ODE" therefore always means "satisfies
+the discrete update / terminal condition / stationarity identity", never a
+formalized calculus statement.
+
 ## Results
 
 | # | Result | Status |
 |---|--------|--------|
 | 22 | SIR conservation: dS + dI + dR = 0 | ✓ |
-| 23 | Analytical J_I satisfies the ODE | ✓ |
-| 24 | J_R = 0 is a solution | ✓ |
+| 23 | Analytical J_I terminal condition (ODE step checked algebraically) | ✓ |
+| 24 | J_R = 0 is fixed by the backward update | ✓ |
 | 25 | Nash FOC is interior optimum of individual cost | ✓ |
 | 26 | SO FOC differs from Nash by factor m_S | ✓ |
 | 27 | MFG forward-backward = lens composition | ✓ (ForwardBackward.lean) |
-| 28 | Euler step preserves population sum | ✓ |
+| 28 | Euler step preserves population sum (single **and** N-step) | ✓ |
 | 29 | General stoichiometric conservation | ✓ |
 | 30 | SEIRD conservation | ✓ |
 | 31 | Running cost non-negativity; total cost non-negativity | ✓ |
 | 32 | Clamping preserves convex optimality | ✓ |
-| 33 | Hamiltonian FOC derivation; Pontryagin costate equations | ✓ |
-| 34 | Lagrangian stationarity = FOC (indirect = direct) | ✓ |
+| 33 | Hamiltonian FOC / Pontryagin costate equations (algebraic identities) | ✓ |
+| 34 | Lagrangian stationarity = FOC (algebraic) | ✓ |
 
 ## Connection to `AlgebraicGames.jl`
 
-- Result 22 ↔ `test/runtests.jl` line 144: `sum(m_final) ≈ 1.0`
-- Result 23 ↔ `src/MeanFieldGames.jl` line 226: `JI = [(c_I/γ)*(1 - exp(...))]`
-- Result 26 ↔ `src/MeanFieldGames.jl` line 260: "The extra m_S factor is the
-  externality the planner internalizes"
+- Result 22 ↔ `test/runtests.jl`: `sum(m_final) ≈ 1.0`
+- Result 23 ↔ `src/MeanFieldGames.jl`: `JI = [(c_I/γ)*(1 - exp(...))]`
+- Result 28 (N-step) ↔ `test/regression_tests.jl`: `sum(m) ≈ 1.0` across the
+  whole trajectory; proved here via `ForwardBackward.forwardSweep_preserves`.
+- Result 26 ↔ `src/MeanFieldGames.jl` `sir_npi_social_optimum` docstring on the
+  Nash↔SO gap (costate externality vs. aggregation Jacobian).
 
 ## Result 22: SIR Conservation Law
 
@@ -913,13 +1168,15 @@ theorem JI_nonneg {c_I γ τ : ℝ} (hc : 0 ≤ c_I) (hγ : 0 < γ) (hτ : 0 ≤
 ## Result 24: J_R = 0
 
 
-**The value function for the recovered compartment is identically zero.**
-Once recovered, no further costs are incurred (in SIR without reinfection).
-ODE: `dJ_R/dt = 0` with `J_R(T) = 0` gives `J_R(t) = 0` for all `t`.
+**The recovered value function stays zero under the backward Euler update.**
+Once recovered, no further costs are incurred (in SIR without reinfection), so
+the running cost in `R` is `0`. With terminal `J_R(T) = 0`, the backward update
+`J_R(t) = J_R(t+1) + 0·Δt` keeps it at zero for all `t`.
 
 
 ```lean
-theorem JR_zero (t T : ℝ) : (0 : ℝ) = 0 := rfl
+theorem JR_zero (JR_next Δt : ℝ) (h : JR_next = 0) : JR_next + 0 * Δt = 0 := by
+  rw [h]; ring
 ```
 
 ## Result 25: Nash FOC is interior optimum
@@ -1036,15 +1293,64 @@ theorem euler_preserves_sum (S I R dS dI dR Δt : ℝ)
 ```
 
 
-**N-step Euler preserves conservation** (by induction via ForwardBackward.lean).
+The single SIR Euler step as an `EulerStep` on the state `(S, I, R)`.
+The forward map is one explicit-Euler update of the SIR vector field; the value
+channel is trivial (`Unit`) since population conservation is a forward-only
+property. This is the concrete instantiation of the abstract `EulerStep` from
+`ForwardBackward.lean` with the SIR dynamics of `MeanFieldGames.jl`.
 
 
 ```lean
-theorem euler_n_step_conservation (S₀ I₀ R₀ : ℝ)
-    (h_init : S₀ + I₀ + R₀ = 1) (β γ : ℝ) (u : ℝ) (n : ℕ) (Δt : ℝ) :
-    -- After any number of Euler steps with SIR dynamics, S+I+R = 1
-    -- This follows from euler_preserves_sum + sir_conservation + induction
-    True := trivial  -- structural: the actual induction is in ForwardBackward.forwardSweep_preserves
+def sirEulerStep (β γ u Δt : ℝ) : EulerStep (ℝ × ℝ × ℝ) Unit where
+  forward := fun m =>
+    (m.1 + (-β * (1 - u) * m.1 * m.2.1) * Δt,
+     m.2.1 + (β * (1 - u) * m.1 * m.2.1 - γ * m.2.1) * Δt,
+     m.2.2 + (γ * m.2.1) * Δt)
+  backward := fun _ j => j
+```
+
+
+The conserved quantity: total population mass `S + I + R`.
+
+
+```lean
+def totalMass (m : ℝ × ℝ × ℝ) : ℝ := m.1 + m.2.1 + m.2.2
+```
+
+
+**A single SIR Euler step preserves total mass.** This is `sir_conservation`
++ `euler_preserves_sum` packaged for the `EulerStep` instance.
+
+
+```lean
+theorem sirEulerStep_preserves (β γ u Δt : ℝ) (m : ℝ × ℝ × ℝ) :
+    totalMass ((sirEulerStep β γ u Δt).forward m) = totalMass m := by
+  simp only [sirEulerStep, totalMass]
+  ring
+```
+
+
+**N-step Euler preserves conservation.** After *any* number `n` of SIR Euler
+steps, `S + I + R` is unchanged: if it starts at `1`, it stays `1`.
+
+Unlike the previous placeholder (which concluded `True`), this is the real
+induction: it instantiates `ForwardBackward.forwardSweep_preserves` with the
+SIR step and the invariant `totalMass · = 1`, with the per-step obligation
+discharged by `sirEulerStep_preserves`. This is the trajectory-level statement
+behind `test/regression_tests.jl` (`sum(m) ≈ 1.0` at every step).
+
+
+```lean
+theorem euler_n_step_conservation (β γ u Δt : ℝ) (n : ℕ) (S₀ I₀ R₀ : ℝ)
+    (h_init : S₀ + I₀ + R₀ = 1) :
+    totalMass (forwardSweep (List.replicate n (sirEulerStep β γ u Δt))
+                            (S₀, I₀, R₀)) = 1 := by
+  have hstep : ∀ s ∈ List.replicate n (sirEulerStep β γ u Δt),
+      ∀ m', totalMass m' = 1 → totalMass (s.forward m') = 1 := by
+    intro s hs m' hm'
+    rw [List.eq_of_mem_replicate hs, sirEulerStep_preserves]
+    exact hm'
+  exact forwardSweep_preserves (P := fun m => totalMass m = 1) hstep h_init
 ```
 
 ## Result 29: General stoichiometric conservation

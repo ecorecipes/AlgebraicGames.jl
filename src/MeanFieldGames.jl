@@ -150,26 +150,96 @@ function solve_social_optimum(prob::MFGProblem; maxiter=200, tol=1e-4, damping=0
 end
 
 """
-    solve_stackelberg_mfg(stack; maxiter=100, tol=1e-3, lr=0.01, n_basis=20) -> NamedTuple
+    mean_field_trace(br, m0; damping=0.5, maxiter=200, tol=1e-8, verbose=false) -> NamedTuple
 
-Solve Stackelberg MFG via gradient descent on the leader's policy λ(t).
+Mean-field feedback as an explicit **fixed-point** combinator. Given a
+best-response map `br : m -> m′` — the realized population aggregate that results
+when every agent best-responds to an assumed aggregate `m` — iterate the damped
+Picard scheme `m ← (1-α)·m + α·br(m)` from `m0` until `m ≈ br(m)`. Returns
+`(fixedpoint, residual, iterations, converged)`.
+
+This is the self-referential coupling that `initial_plan.md` calls the
+"mean field trace": the population distribution feeds back into itself, and the
+equilibrium is the fixed point `BR(m*) = m*`.
+
+# Why this is NOT advertised as a categorical trace
+This is a **Banach/Picard fixed point**. It exists and is unique only when the
+(damped) map is a contraction, and it does **not** in general satisfy the trace
+axioms — yanking, superposing/strength, vanishing, and dinaturality — required of
+the feedback operator `Tr` in a *traced* monoidal category. It is exposed as its
+own named operator precisely so that "mean-field feedback" is a first-class,
+honestly-labelled construct, kept distinct from the genuine symmetric-monoidal
+structure on `Lens`/`OpenGame` (`⊗`, `braid`, associator/unitors), whose
+coherence *is* proved (see `proofs/.../MonoidalLens.lean`). Promoting it to a
+real categorical trace would require establishing those axioms for the feedback
+wire, which the README flags as outstanding work.
+
+`br` may return a scalar or an `AbstractArray`; convergence is measured in the
+sup-norm of the update.
+"""
+function mean_field_trace(br::Function, m0; damping::Float64=0.5,
+                          maxiter::Int=200, tol::Float64=1e-8, verbose::Bool=false)
+    supnorm(x) = x isa AbstractArray ? maximum(abs.(x)) : abs(x)
+    m = m0
+    residual = Inf
+    iter = 0
+    for it in 1:maxiter
+        iter = it
+        m_br = br(m)
+        m_new = (1 - damping) .* m .+ damping .* m_br
+        residual = supnorm(m_new .- m)
+        if verbose && (it <= 5 || it % 20 == 0)
+            @printf("  MF trace iter %4d: residual = %.4e\n", it, residual)
+        end
+        m = m_new
+        if residual < tol
+            return (fixedpoint=m, residual=residual, iterations=iter, converged=true)
+        end
+    end
+    (fixedpoint=m, residual=residual, iterations=iter, converged=false)
+end
+
+"""
+    solve_stackelberg_mfg(stack; maxiter=100, tol=1e-3, lr=0.01, n_basis=20,
+                          fd_step=1e-4, inner_tol=1e-9, inner_maxiter=300,
+                          linesearch=true) -> NamedTuple
+
+Solve Stackelberg MFG via projected gradient descent on the leader's policy λ(t).
 
 The leader's policy is parameterized with `n_basis` piecewise-constant segments
 (instead of one variable per time step), reducing the gradient dimension from
-`n_steps` to `n_basis`. Each gradient evaluation requires only `n_basis + 1`
-inner Nash solves instead of `n_steps + 1`.
+`n_steps` to `n_basis`. Each **central-difference** gradient component costs two
+inner Nash solves, so a full gradient is `2·n_basis·λ_dim` inner solves.
+
+# Numerical conditioning
+The leader gradient is taken through the follower fixed point, so the finite
+difference must sit *above* the inner solver's noise floor. With central
+differences the truncation error is `O(fd_step²)` while the noise transmitted
+from the inner solver is `O(inner_tol / fd_step)`. We therefore default to a
+**tight inner tolerance** (`inner_tol = 1e-9`) and a **moderate step**
+(`fd_step = 1e-4`), giving noise `~1e-5` and truncation `~1e-8` — a usable
+gradient, unlike a one-sided `1e-5` step against a `1e-4` inner solve (where the
+noise swamps the signal).
+
+# Robustness
+A backtracking line search (`linesearch=true`) halves the step until the leader
+cost decreases (Armijo-style sufficient-decrease test), so a single fixed `lr`
+need not be tuned per problem. Set `linesearch=false` to recover plain
+fixed-step descent.
 
 At each iteration:
-1. Expand basis weights to full λ trajectory
-2. Solve Nash MFG for followers given λ
-3. Evaluate leader's cost
-4. Update basis weights via finite-difference gradient
+1. Expand basis weights to a full λ trajectory.
+2. Solve the follower Nash MFG given λ (to tolerance `inner_tol`).
+3. Evaluate the leader's cost.
+4. Take a projected central-difference gradient step (with optional line search).
 """
 function solve_stackelberg_mfg(stack::StackelbergMFG;
                                 maxiter=100, tol=1e-3, lr=0.01, verbose=false,
-                                n_basis::Int=20)
+                                n_basis::Int=20, fd_step::Float64=1e-4,
+                                inner_tol::Float64=1e-9, inner_maxiter::Int=300,
+                                linesearch::Bool=true)
     n = stack.n_steps
-    ε = 1e-5
+    ε = fd_step
 
     # Piecewise-constant basis: n_basis segments over [1, n]
     K = min(n_basis, n)
@@ -179,13 +249,15 @@ function solve_stackelberg_mfg(stack::StackelbergMFG;
         [w[min(K, 1 + floor(Int, (t-1) / seg_size))] for t in 1:n]
     end
 
+    project(w) = [clamp.(wk, stack.λ_bounds[1], stack.λ_bounds[2]) for wk in w]
+
     # Initialize basis weights at zero (= no lockdown)
     weights = [zeros(stack.λ_dim) for _ in 1:K]
 
     function eval_leader(w)
         λ_traj = expand_weights(w)
         prob = stack.make_follower(λ_traj)
-        sol = solve_nash_mfg(prob; maxiter=150, tol=1e-4)
+        sol = solve_nash_mfg(prob; maxiter=inner_maxiter, tol=inner_tol)
         stack.leader_cost(sol.m_traj, λ_traj)
     end
 
@@ -208,14 +280,15 @@ function solve_stackelberg_mfg(stack::StackelbergMFG;
             @printf("  Leader iter %4d: cost = %.4e, peak λ = %.4f\n", iter, cost, peak_w)
         end
 
-        # Gradient via finite differences over K basis weights
+        # Gradient via central differences over K basis weights
         grad = [zeros(stack.λ_dim) for _ in 1:K]
         for k in 1:K
             for d in 1:stack.λ_dim
                 w_plus = [copy(weights[j]) for j in 1:K]
+                w_minus = [copy(weights[j]) for j in 1:K]
                 w_plus[k][d] += ε
-                cost_plus = eval_leader(w_plus)
-                grad[k][d] = (cost_plus - cost) / ε
+                w_minus[k][d] -= ε
+                grad[k][d] = (eval_leader(w_plus) - eval_leader(w_minus)) / (2ε)
             end
         end
 
@@ -228,17 +301,35 @@ function solve_stackelberg_mfg(stack::StackelbergMFG;
             break
         end
 
-        # Gradient descent with clamping
-        for k in 1:K
-            weights[k] .-= lr .* grad[k]
-            weights[k] .= clamp.(weights[k], stack.λ_bounds[1], stack.λ_bounds[2])
+        # Projected (optionally line-searched) gradient step.
+        if linesearch
+            step = lr
+            took_step = false
+            # Armijo sufficient-decrease constant
+            armijo = 1e-4
+            for _ in 1:20
+                trial = project([weights[k] .- step .* grad[k] for k in 1:K])
+                if eval_leader(trial) <= cost - armijo * step * grad_norm^2
+                    weights = trial
+                    took_step = true
+                    break
+                end
+                step /= 2
+            end
+            if !took_step
+                # No decrease found; converged to a (projected) stationary point.
+                converged = true
+                break
+            end
+        else
+            weights = project([weights[k] .- lr .* grad[k] for k in 1:K])
         end
     end
 
     # Final evaluation with best weights
     λ_traj = expand_weights(best_weights)
     prob = stack.make_follower(λ_traj)
-    sol = solve_nash_mfg(prob; maxiter=150, tol=1e-4)
+    sol = solve_nash_mfg(prob; maxiter=inner_maxiter, tol=inner_tol)
     final_cost = stack.leader_cost(sol.m_traj, λ_traj)
 
     (follower=sol, λ_traj=λ_traj, leader_cost=final_cost,
@@ -292,7 +383,23 @@ end
 SIR model with NPI as a social optimum (planner's costate equations).
 
 Planner FOC: `c_u · u = β · m_S · m_I · (λ_I - λ_S)`, clamped to [0,1].
-The extra `m_S` factor is the externality the planner internalizes.
+
+The Nash↔SO gap has two distinct sources, both visible here:
+
+1. **Costate vs. individual value (the genuine externality).** The Nash agent
+   freezes the mean field and optimises an *individual* value function whose
+   `J_I = (c_I/γ)(1 - e^{-γ(T-t)})` counts only the agent's *own* infection cost.
+   It ignores that an infected agent infects others. The planner instead solves
+   the coupled adjoint system, so `λ_I` carries the *marginal social* cost of an
+   infection — including onward transmission, which enters via the
+   `β(1-u)·m_S·(λ_I - λ_S)` term in the I-costate (`dI` below). This term is the
+   externality the planner internalises and the Nash agent does not.
+
+2. **Aggregate vs. per-capita control (a modelling artefact, not free-riding).**
+   The Nash FOC carries `β·m_I` (the per-susceptible hazard) while the planner's
+   FOC carries `β·m_S·m_I` (the derivative of the *aggregate* infection flux
+   `β·m_S·m_I` through the single population-wide control `u`). The extra `m_S`
+   is this aggregation Jacobian, not an internalised externality per se.
 """
 function sir_npi_social_optimum(; β=0.5, γ=0.25, c_I=1.0, c_u=2.0,
                                    T=200.0, Δt=0.1, S0=0.99, I0=0.01)
@@ -317,7 +424,9 @@ function sir_npi_social_optimum(; β=0.5, γ=0.25, c_I=1.0, c_u=2.0,
             dR = 0.0
             [λS + dS * Δt, λI + dI * Δt, λR + dR * Δt]
         end,
-        # FOC: planner internalizes externality (extra m_S factor)
+        # FOC: ∂H/∂u = 0 with H carrying the aggregate flux β(1-u)·m_S·m_I.
+        # The m_S factor is the aggregation Jacobian (population-wide control);
+        # the internalised externality lives in the λ_I costate, not here.
         (m, λ_next, t) -> begin
             S, I, R = m; λS, λI, _ = λ_next
             [clamp(β * S * I * (λI - λS) / c_u, 0.0, 1.0)]

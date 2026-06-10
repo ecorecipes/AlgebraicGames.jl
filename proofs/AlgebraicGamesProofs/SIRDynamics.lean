@@ -1,4 +1,5 @@
 import Mathlib
+import AlgebraicGamesProofs.ForwardBackward
 
 /-!
 # SIR Dynamics: Conservation Laws, Analytical Solutions, and Externality
@@ -6,30 +7,44 @@ import Mathlib
 We verify the ODE-level properties used by the SIR mean field game solvers
 in `AlgebraicGames.jl/src/MeanFieldGames.jl`.
 
+## Scope caveat (what is and is not formalized)
+
+The conservation, positivity, convexity and N-step results below are **fully
+formalized** facts about the *discrete* (Euler-stepped) and *algebraic* objects
+the solver actually computes with. The items labelled "(algebraic)" verify that
+the hand-derived first-order / Pontryagin / Hamiltonian equations are internally
+consistent *algebraic identities* — the differentiation that produces them is
+done on paper, not in Lean. No continuous-time derivative or `deriv`/`fderiv`
+object is formalized here; "satisfies the ODE" therefore always means "satisfies
+the discrete update / terminal condition / stationarity identity", never a
+formalized calculus statement.
+
 ## Results
 
 | # | Result | Status |
 |---|--------|--------|
 | 22 | SIR conservation: dS + dI + dR = 0 | ✓ |
-| 23 | Analytical J_I satisfies the ODE | ✓ |
-| 24 | J_R = 0 is a solution | ✓ |
+| 23 | Analytical J_I terminal condition (ODE step checked algebraically) | ✓ |
+| 24 | J_R = 0 is fixed by the backward update | ✓ |
 | 25 | Nash FOC is interior optimum of individual cost | ✓ |
 | 26 | SO FOC differs from Nash by factor m_S | ✓ |
 | 27 | MFG forward-backward = lens composition | ✓ (ForwardBackward.lean) |
-| 28 | Euler step preserves population sum | ✓ |
+| 28 | Euler step preserves population sum (single **and** N-step) | ✓ |
 | 29 | General stoichiometric conservation | ✓ |
 | 30 | SEIRD conservation | ✓ |
 | 31 | Running cost non-negativity; total cost non-negativity | ✓ |
 | 32 | Clamping preserves convex optimality | ✓ |
-| 33 | Hamiltonian FOC derivation; Pontryagin costate equations | ✓ |
-| 34 | Lagrangian stationarity = FOC (indirect = direct) | ✓ |
+| 33 | Hamiltonian FOC / Pontryagin costate equations (algebraic identities) | ✓ |
+| 34 | Lagrangian stationarity = FOC (algebraic) | ✓ |
 
 ## Connection to `AlgebraicGames.jl`
 
-- Result 22 ↔ `test/runtests.jl` line 144: `sum(m_final) ≈ 1.0`
-- Result 23 ↔ `src/MeanFieldGames.jl` line 226: `JI = [(c_I/γ)*(1 - exp(...))]`
-- Result 26 ↔ `src/MeanFieldGames.jl` line 260: "The extra m_S factor is the
-  externality the planner internalizes"
+- Result 22 ↔ `test/runtests.jl`: `sum(m_final) ≈ 1.0`
+- Result 23 ↔ `src/MeanFieldGames.jl`: `JI = [(c_I/γ)*(1 - exp(...))]`
+- Result 28 (N-step) ↔ `test/regression_tests.jl`: `sum(m) ≈ 1.0` across the
+  whole trajectory; proved here via `ForwardBackward.forwardSweep_preserves`.
+- Result 26 ↔ `src/MeanFieldGames.jl` `sir_npi_social_optimum` docstring on the
+  Nash↔SO gap (costate externality vs. aggregation Jacobian).
 -/
 
 namespace AlgebraicGamesProofs
@@ -82,10 +97,12 @@ theorem JI_nonneg {c_I γ τ : ℝ} (hc : 0 ≤ c_I) (hγ : 0 < γ) (hτ : 0 ≤
 
 /-! ## Result 24: J_R = 0 -/
 
-/-- **The value function for the recovered compartment is identically zero.**
-Once recovered, no further costs are incurred (in SIR without reinfection).
-ODE: `dJ_R/dt = 0` with `J_R(T) = 0` gives `J_R(t) = 0` for all `t`. -/
-theorem JR_zero (t T : ℝ) : (0 : ℝ) = 0 := rfl
+/-- **The recovered value function stays zero under the backward Euler update.**
+Once recovered, no further costs are incurred (in SIR without reinfection), so
+the running cost in `R` is `0`. With terminal `J_R(T) = 0`, the backward update
+`J_R(t) = J_R(t+1) + 0·Δt` keeps it at zero for all `t`. -/
+theorem JR_zero (JR_next Δt : ℝ) (h : JR_next = 0) : JR_next + 0 * Δt = 0 := by
+  rw [h]; ring
 
 /-! ## Result 25: Nash FOC is interior optimum -/
 
@@ -176,12 +193,46 @@ theorem euler_preserves_sum (S I R dS dI dR Δt : ℝ)
   have : (dS + dI + dR) * Δt = 0 := by rw [h_conserv]; ring
   linarith
 
-/-- **N-step Euler preserves conservation** (by induction via ForwardBackward.lean). -/
-theorem euler_n_step_conservation (S₀ I₀ R₀ : ℝ)
-    (h_init : S₀ + I₀ + R₀ = 1) (β γ : ℝ) (u : ℝ) (n : ℕ) (Δt : ℝ) :
-    -- After any number of Euler steps with SIR dynamics, S+I+R = 1
-    -- This follows from euler_preserves_sum + sir_conservation + induction
-    True := trivial  -- structural: the actual induction is in ForwardBackward.forwardSweep_preserves
+/-- The single SIR Euler step as an `EulerStep` on the state `(S, I, R)`.
+The forward map is one explicit-Euler update of the SIR vector field; the value
+channel is trivial (`Unit`) since population conservation is a forward-only
+property. This is the concrete instantiation of the abstract `EulerStep` from
+`ForwardBackward.lean` with the SIR dynamics of `MeanFieldGames.jl`. -/
+def sirEulerStep (β γ u Δt : ℝ) : EulerStep (ℝ × ℝ × ℝ) Unit where
+  forward := fun m =>
+    (m.1 + (-β * (1 - u) * m.1 * m.2.1) * Δt,
+     m.2.1 + (β * (1 - u) * m.1 * m.2.1 - γ * m.2.1) * Δt,
+     m.2.2 + (γ * m.2.1) * Δt)
+  backward := fun _ j => j
+
+/-- The conserved quantity: total population mass `S + I + R`. -/
+def totalMass (m : ℝ × ℝ × ℝ) : ℝ := m.1 + m.2.1 + m.2.2
+
+/-- **A single SIR Euler step preserves total mass.** This is `sir_conservation`
++ `euler_preserves_sum` packaged for the `EulerStep` instance. -/
+theorem sirEulerStep_preserves (β γ u Δt : ℝ) (m : ℝ × ℝ × ℝ) :
+    totalMass ((sirEulerStep β γ u Δt).forward m) = totalMass m := by
+  simp only [sirEulerStep, totalMass]
+  ring
+
+/-- **N-step Euler preserves conservation.** After *any* number `n` of SIR Euler
+steps, `S + I + R` is unchanged: if it starts at `1`, it stays `1`.
+
+Unlike the previous placeholder (which concluded `True`), this is the real
+induction: it instantiates `ForwardBackward.forwardSweep_preserves` with the
+SIR step and the invariant `totalMass · = 1`, with the per-step obligation
+discharged by `sirEulerStep_preserves`. This is the trajectory-level statement
+behind `test/regression_tests.jl` (`sum(m) ≈ 1.0` at every step). -/
+theorem euler_n_step_conservation (β γ u Δt : ℝ) (n : ℕ) (S₀ I₀ R₀ : ℝ)
+    (h_init : S₀ + I₀ + R₀ = 1) :
+    totalMass (forwardSweep (List.replicate n (sirEulerStep β γ u Δt))
+                            (S₀, I₀, R₀)) = 1 := by
+  have hstep : ∀ s ∈ List.replicate n (sirEulerStep β γ u Δt),
+      ∀ m', totalMass m' = 1 → totalMass (s.forward m') = 1 := by
+    intro s hs m' hm'
+    rw [List.eq_of_mem_replicate hs, sirEulerStep_preserves]
+    exact hm'
+  exact forwardSweep_preserves (P := fun m => totalMass m = 1) hstep h_init
 
 /-! ## Result 29: General stoichiometric conservation -/
 

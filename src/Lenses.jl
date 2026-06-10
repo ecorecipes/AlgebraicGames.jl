@@ -129,6 +129,51 @@ end
 
 braid(::Type{Lens}) = braid_lens()
 
+# --- Symmetric monoidal coherence morphisms ---
+#
+# These mirror the structure morphisms proved coherent in
+# `proofs/AlgebraicGamesProofs/MonoidalLens.lean` (associator, unitors). They
+# make the executable lens category a *symmetric monoidal category* at runtime:
+# `test/category_laws_tests.jl` checks the associator iso, triangle, pentagon,
+# hexagon and braiding-naturality laws on sample data, matching the Lean proofs.
+#
+# The monoidal unit object is represented by `nothing` (the empty forward/backward
+# wire), so a unit-carrying tuple is `(x, nothing)` or `(nothing, x)`.
+
+"""
+    assoc_lens() -> Lens
+
+Associator `α : (A ⊗ B) ⊗ C → A ⊗ (B ⊗ C)`. Reassociates a nested pair
+`((a, b), c)` to `(a, (b, c))` forward, and `(s₁, (s₂, s₃))` to `((s₁, s₂), s₃)`
+backward. Invertible via [`assoc_inv_lens`](@ref).
+"""
+assoc_lens() = Lens(x -> ((x[1][1], (x[1][2], x[2])),
+                          r -> ((r[1], r[2][1]), r[2][2])))
+
+"""
+    assoc_inv_lens() -> Lens
+
+Inverse associator `α⁻¹ : A ⊗ (B ⊗ C) → (A ⊗ B) ⊗ C`.
+"""
+assoc_inv_lens() = Lens(x -> (((x[1], x[2][1]), x[2][2]),
+                              r -> (r[1][1], (r[1][2], r[2]))))
+
+"""
+    left_unitor_lens() -> Lens
+
+Left unitor `λ : I ⊗ A → A`, dropping the leading unit (`nothing`). Forward
+`(nothing, a) → a`; backward `s → (nothing, s)`.
+"""
+left_unitor_lens() = Lens(x -> (x[2], s -> (nothing, s)))
+
+"""
+    right_unitor_lens() -> Lens
+
+Right unitor `ρ : A ⊗ I → A`, dropping the trailing unit (`nothing`). Forward
+`(a, nothing) → a`; backward `s → (s, nothing)`.
+"""
+right_unitor_lens() = Lens(x -> (x[1], s -> (s, nothing)))
+
 """Sequential composition of multiple lenses."""
 compose_seq(lenses::AbstractVector{Lens}) = reduce(compose_seq, lenses)
 
