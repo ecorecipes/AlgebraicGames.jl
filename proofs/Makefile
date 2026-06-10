@@ -9,7 +9,10 @@ LEAN_FILES = \
 	AlgebraicGamesProofs/WelfareOrdering.lean \
 	AlgebraicGamesProofs/SIRDynamics.lean \
 	AlgebraicGamesProofs/ForwardBackward.lean \
-	AlgebraicGamesProofs/DiscreteTimeOpenGames.lean
+	AlgebraicGamesProofs/DiscreteTimeOpenGames.lean \
+	AlgebraicGamesProofs/OpenGameCospan.lean \
+	AlgebraicGamesProofs/Stratification.lean \
+	AlgebraicGamesProofs/Coend.lean
 
 .PHONY: build mdgen html pdf all clean
 

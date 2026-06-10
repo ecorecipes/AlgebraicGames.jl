@@ -30,8 +30,11 @@ include("MeanFieldGames.jl")
 include("StrategicVaccination.jl")
 include("GameNets.jl")
 include("CategoricalGames.jl")
+include("OpenGameComposition.jl")
 include("ACSetGames.jl")
 include("StrategicVaccinationGames.jl")
+include("Stratification.jl")
+include("ProfunctorCoupling.jl")
 include("Examples.jl")
 include("EthicalEpidemics.jl")
 
@@ -64,6 +67,11 @@ export StrategicVaccinationGame, strategic_vaccination_game, strategic_vaccinati
 export to_strategic_vaccination_mfg, strategic_vaccination_forward
 export StrategicVaccinationGraphon, strategic_vaccination_graphon, tensor_game_nets
 export graphon_forward, graphon_pressure
+# Typed-pullback stratification
+export TypedGameNet, typed_game_net, type_of, pullback_states
+export stratify, strategic_vaccination_stratified
+# Mean-field coupling as a profunctor/coend
+export ProfunctorCoupling, coend, mean_field_coend, graphon_coend, sample_graphon
 export sir_npi_nash, sir_npi_social_optimum, sir_npi_stackelberg
 export sir_vaccination_nash, sir_vaccination_social_optimum
 export sir_vaccination_finite_n_best_response
@@ -92,6 +100,10 @@ export outgoing_transitions, transition_controls
 export CostGameNet, GameCostTerm, add_cost!, player_costs
 export compose_games_sequential, compose_games_parallel
 export to_open_game
+# Open game nets as a category of cospans (pushout composition)
+export GameCospan, open_game_net, identity_cospan
+export compose_cospan, tensor_cospan, ⋄, ⊠
+export cospan_states, cospan_vectorfield, cospan_signature, cospan_isomorphic
 export generate_vectorfield, generate_running_cost
 export sir_game, seird_game, nash_npi_game, stackelberg_npi_game
 

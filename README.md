@@ -87,6 +87,39 @@ open games needs more structure:
 5. A separate fixed-point algebra for mean-field feedback; this should not be
    advertised as a categorical trace unless the trace axioms are satisfied.
 
+### Categorical constructions (composition · stratification · coupling)
+
+Three of the items above are now load-bearing rather than aspirational. Each has a
+Julia implementation **and** a Lean formalization of the universal property /
+algebra it relies on (`proofs/.../OpenGameCospan.lean`, `Stratification.lean`,
+`Coend.lean`; `test/categorical_constructions_tests.jl`).
+
+```julia
+# 1. Composition by PUSHOUT — open game nets as a category of structured cospans.
+g = open_game_net(region(:a, …); left=[:a_S], right=[:a_S])
+h = open_game_net(region(:b, …); left=[:b_S], right=[:b_S])
+g ⋄ h            # glue b_S to a_S by pushout (not name-mangling)
+g ⊠ h            # monoidal product
+#   Lean: pushout universal property (existence + uniqueness), unit iso,
+#   conservation composes.  Julia: associativity & unitality up to iso.
+
+# 2. STRATIFICATION by typed pullback — derive heterogeneity, don't hardcode it.
+strat = strategic_vaccination_stratified(model)   # 6-group model AS SIR ×_type demographics
+pullback_states(typed_G, typed_A)                 # fibered product {(c,a) : τ(c)=τ(a)}
+#   Lean: pullback universal property, identity-leg iso, stratified conservation.
+
+# 3. COUPLING as a profunctor COEND — the graphon as a weighted colimit.
+mean_field_coend(gg, P)                            # Zᵏ = ∫ˡ w(k,l)·F(l)·m(l) == graphon_pressure
+graphon_coend(kernel, feature, x)                  # the continuum (K→∞) graphon limit
+#   Lean: coend bilinearity / additivity / positivity / monotonicity,
+#   and the midpoint quadrature is exact for affine integrands (graphon-limit consistency).
+```
+
+These replace the name-mangling composition (item 3 of the note), implement the
+typed-pullback stratification (item, à la AlgebraicPetri), and give the mean-field
+coupling an honest categorical status as a coend — the finite multi-population and
+continuum graphon couplings being the same construction at two index categories.
+
 ## Vignettes
 
 | # | Title | Topics |
