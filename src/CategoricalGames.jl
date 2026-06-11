@@ -688,6 +688,50 @@ function add_leader!(cg::CostGameNet, leader::Symbol;
 end
 
 # ============================================================================
+# FUNCTOR: schema game-form → executable open game
+# ============================================================================
+
+"""
+    to_open_game(cg::CostGameNet; observe=identity) -> OpenGame
+
+Map the **game-form skeleton** of a schema-level `CostGameNet` to an executable
+[`OpenGame`](@ref): each decision node becomes an atomic `decision` open game
+over its symbolic action set, and the decisions are tensored together with `⊗`
+(simultaneous structure).
+
+# Functoriality (what holds, and what does not)
+This is a *faithful functor on the decision skeleton*: it preserves identities
+(`to_open_game(sir_game(...)) == 𝟙(OpenGame)`, no decisions) and the monoidal
+structure on decision sets, i.e. the executable game carries exactly one player
+node per schema decision, in order. `test/category_laws_tests.jl` checks this
+arity/monoidal preservation.
+
+It is deliberately **not** advertised as a strong monoidal functor into
+`MFGProblem`. Two gaps, both flagged in the README's "tooling needed" note:
+
+1. The schema's `⋅`/`⊗` rename colliding decisions (`:u` → `:u_2`,
+   `:pop1_u`), whereas executable composition allows repeated node names, so the
+   square commutes only **up to that renaming** (a lax/named functor, not a
+   strict one).
+2. The dynamics and cost data are not yet transported as the lens/payoff part of
+   the open game — that requires the boundary schema and pushout composition the
+   README describes. For executable dynamics use `generate_vectorfield` /
+   `acset_to_mfg_problem` instead.
+
+`observe` maps a decision's observed state into the action-selection input
+(default: identity).
+"""
+function to_open_game(cg::CostGameNet; observe=identity)
+    decs = cg.dynamics.form.decisions
+    isempty(decs) && return identity_game()
+    games = map(decs) do d
+        actions = isempty(d.actions) ? [d.name] : d.actions
+        decision(string(d.name), _ -> actions)
+    end
+    reduce(compose_parallel, games)
+end
+
+# ============================================================================
 # CODE GENERATION: From schema to executable dynamics
 # ============================================================================
 

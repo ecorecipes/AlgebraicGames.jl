@@ -175,4 +175,8 @@ include("fbsde_tests.jl")
 
 include("ethical_tests.jl")
 
+include("strategic_vaccination_tests.jl")
+
+include("categorical_constructions_tests.jl")
+
 end  # @testset "AlgebraicGames.jl"

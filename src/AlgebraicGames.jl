@@ -27,15 +27,21 @@ include("Lenses.jl")
 include("OpenGames.jl")
 include("Equilibria.jl")
 include("MeanFieldGames.jl")
+include("StrategicVaccination.jl")
 include("GameNets.jl")
 include("CategoricalGames.jl")
+include("OpenGameComposition.jl")
 include("ACSetGames.jl")
+include("StrategicVaccinationGames.jl")
+include("Stratification.jl")
+include("ProfunctorCoupling.jl")
 include("Examples.jl")
 include("EthicalEpidemics.jl")
 
 # Lenses
 export Lens, identity_lens, pure_lens, stateful_lens, payoff_lens
 export compose_seq, compose_par, braid_lens
+export assoc_lens, assoc_inv_lens, left_unitor_lens, right_unitor_lens
 export ⊗, ⋅, 𝟙, braid
 
 # Open Games
@@ -51,6 +57,21 @@ export DiagnosticInfo, check_equilibrium, is_nash_equilibrium, print_diagnostics
 export MFGProblem, MFGSolution, StackelbergMFG
 export forward_sweep, backward_sweep, compute_control
 export solve_nash_mfg, solve_social_optimum, solve_stackelberg_mfg
+export mean_field_trace
+# Strategic Vaccination & Socialization MFG (Liu & Dayanıklı 2026)
+export StrategicVaccinationMFG, StrategicVaccinationSolution
+export solve_strategic_vaccination, sv_jump_time, sv_count_jumps
+export strategic_vaccination_datainformed, strategic_vaccination_single, strategic_vaccination_incorp
+# Strategic Vaccination — categorical representation + lowering
+export StrategicVaccinationGame, strategic_vaccination_game, strategic_vaccination_game_net
+export to_strategic_vaccination_mfg, strategic_vaccination_forward
+export StrategicVaccinationGraphon, strategic_vaccination_graphon, tensor_game_nets
+export graphon_forward, graphon_pressure
+# Typed-pullback stratification
+export TypedGameNet, typed_game_net, type_of, pullback_states
+export stratify, strategic_vaccination_stratified
+# Mean-field coupling as a profunctor/coend
+export ProfunctorCoupling, coend, mean_field_coend, graphon_coend, sample_graphon
 export sir_npi_nash, sir_npi_social_optimum, sir_npi_stackelberg
 export sir_vaccination_nash, sir_vaccination_social_optimum
 export sir_vaccination_finite_n_best_response
@@ -78,6 +99,11 @@ export add_transition!, add_control_link!, nstates, state_index
 export outgoing_transitions, transition_controls
 export CostGameNet, GameCostTerm, add_cost!, player_costs
 export compose_games_sequential, compose_games_parallel
+export to_open_game
+# Open game nets as a category of cospans (pushout composition)
+export GameCospan, open_game_net, identity_cospan
+export compose_cospan, tensor_cospan, ⋄, ⊠
+export cospan_states, cospan_vectorfield, cospan_signature, cospan_isomorphic
 export generate_vectorfield, generate_running_cost
 export sir_game, seird_game, nash_npi_game, stackelberg_npi_game
 

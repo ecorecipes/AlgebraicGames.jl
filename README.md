@@ -35,19 +35,39 @@ stack = StackelbergNPIGameNet(β=0.5, γ=0.25, c_I=1.0, c_u=2.0, c_inf=5.0, c_la
 The executable layers expose standard categorical operators:
 
 ```julia
-l1 ⋅ l2        # left-to-right sequential composition
-l2 ∘ l1        # Base Julia right-to-left composition
-l1 ⊗ l2        # monoidal / parallel composition
-𝟙(Lens)        # identity lens
-𝟙(OpenGame)    # identity open game
-braid(Lens)    # tensor symmetry
-braid(OpenGame)
+l1 ⋅ l2            # left-to-right sequential composition
+l2 ∘ l1            # Base Julia right-to-left composition
+l1 ⊗ l2            # monoidal / parallel composition
+𝟙(Lens)            # identity lens
+𝟙(OpenGame)        # identity open game
+braid(Lens)        # tensor symmetry (braiding)
+assoc_lens()       # associator  α : (A⊗B)⊗C → A⊗(B⊗C)
+left_unitor_lens() # λ : I⊗A → A      right_unitor_lens(): ρ : A⊗I → A
 ```
 
-For schema-level game nets, `⋅` and `⊗` are currently thin aliases for the existing
-`compose_games_sequential` and `compose_games_parallel` functions. These preserve
-the current name-merging semantics, but they are not yet a substitute for a
-pushout-based Catlab composition over a fully open game boundary.
+**Symmetric monoidal structure (verified).** The lens layer is a symmetric
+monoidal category: the associator and both unitors are exhibited as isomorphisms,
+and the triangle, pentagon, hexagon and braiding-naturality laws hold. These are
+proved in Lean (`proofs/.../MonoidalLens.lean`) *and* checked at runtime on the
+executable lenses (`test/category_laws_tests.jl`).
+
+**Mean-field feedback.** `mean_field_trace(br, m0)` is the population fixed-point
+combinator `BR(m*) = m*`. It is a damped Picard/Banach fixed point and is
+deliberately **not** labelled a categorical trace — it does not satisfy the trace
+axioms (yanking, superposing, dinaturality) and is kept distinct from the genuine
+monoidal structure above.
+
+**Schema → executable functor.** `to_open_game(cg::CostGameNet)` maps a schema
+game-form to an executable `OpenGame` (one decision node per schema decision). It
+is a faithful functor on the *decision skeleton* (preserves identities and
+decision arity); it is **not** yet a strong monoidal functor into `MFGProblem`
+(see the note below).
+
+For schema-level game nets, `⋅` and `⊗` are still thin aliases for
+`compose_games_sequential` and `compose_games_parallel`. These preserve the
+name-merging semantics, so the schema→executable square commutes only *up to that
+renaming*; they are not yet a substitute for a pushout-based Catlab composition
+over a fully open game boundary.
 
 ### Note: tooling needed for a mixed ACSet/open-game category
 
@@ -66,6 +86,39 @@ open games needs more structure:
    `Lens`, and `MFGProblem` targets, with functoriality tests.
 5. A separate fixed-point algebra for mean-field feedback; this should not be
    advertised as a categorical trace unless the trace axioms are satisfied.
+
+### Categorical constructions (composition · stratification · coupling)
+
+Three of the items above are now load-bearing rather than aspirational. Each has a
+Julia implementation **and** a Lean formalization of the universal property /
+algebra it relies on (`proofs/.../OpenGameCospan.lean`, `Stratification.lean`,
+`Coend.lean`; `test/categorical_constructions_tests.jl`).
+
+```julia
+# 1. Composition by PUSHOUT — open game nets as a category of structured cospans.
+g = open_game_net(region(:a, …); left=[:a_S], right=[:a_S])
+h = open_game_net(region(:b, …); left=[:b_S], right=[:b_S])
+g ⋄ h            # glue b_S to a_S by pushout (not name-mangling)
+g ⊠ h            # monoidal product
+#   Lean: pushout universal property (existence + uniqueness), unit iso,
+#   conservation composes.  Julia: associativity & unitality up to iso.
+
+# 2. STRATIFICATION by typed pullback — derive heterogeneity, don't hardcode it.
+strat = strategic_vaccination_stratified(model)   # 6-group model AS SIR ×_type demographics
+pullback_states(typed_G, typed_A)                 # fibered product {(c,a) : τ(c)=τ(a)}
+#   Lean: pullback universal property, identity-leg iso, stratified conservation.
+
+# 3. COUPLING as a profunctor COEND — the graphon as a weighted colimit.
+mean_field_coend(gg, P)                            # Zᵏ = ∫ˡ w(k,l)·F(l)·m(l) == graphon_pressure
+graphon_coend(kernel, feature, x)                  # the continuum (K→∞) graphon limit
+#   Lean: coend bilinearity / additivity / positivity / monotonicity,
+#   and the midpoint quadrature is exact for affine integrands (graphon-limit consistency).
+```
+
+These replace the name-mangling composition (item 3 of the note), implement the
+typed-pullback stratification (item, à la AlgebraicPetri), and give the mean-field
+coupling an honest categorical status as a coend — the finite multi-population and
+continuum graphon couplings being the same construction at two index categories.
 
 ## Vignettes
 
@@ -101,10 +154,67 @@ vignettes/
   01-06                 # Quarto vignettes (Julia engine)
 ```
 
+## Strategic vaccination & socialization MFG (Liu, Dayanıklı et al.)
+
+A single FBODE solver covers **two matched papers** — agents jointly choose a
+socialization level and a vaccination rate:
+
+- [arXiv:2604.22946](https://arxiv.org/abs/2604.22946) (theory): **linear**
+  vaccination cost ⇒ at-most-one-jump **bang-bang** vaccination, absorbing R.
+- [arXiv:2512.23188](https://arxiv.org/abs/2512.23188) (application): **quadratic**
+  vaccination cost ⇒ smooth **interior** vaccination, **waning immunity** R→S, and
+  authority *follower* vs *indifferent* behavioral types (six survey-calibrated groups).
+
+```julia
+# Lowered (executable) FBODE solver — bang-bang model
+model = strategic_vaccination_datainformed()          # Table 2/3 three-income-group case
+sol   = solve_strategic_vaccination(model; T=80.0, Δt=0.016)
+sv_count_jumps(sol, 1)                                  # == 1  (Thm 2.5 one-jump bang-bang)
+sv_jump_time(sol, 1)                                   # vaccination stop time
+
+# Companion model — quadratic cost (smooth ν) + waning + follower/indifferent types
+incorp = strategic_vaccination_incorp()                # six groups [LF,MF,HF,LI,MI,HI]
+isol   = solve_strategic_vaccination(incorp; T=100.0, Δt=100/9999)
+
+# Higher-level categorical representation + lowering (works for both)
+game = strategic_vaccination_game(model; group=1)      # CostGameNet schema
+to_open_game(game.net)                                 # executable open game (2 decisions)
+strategic_vaccination_forward(game)                    # == solver forward dynamics
+
+# Graphon composition: the whole multi-population model as K-fold ⊗ + wiring
+gg   = strategic_vaccination_graphon(incorp)           # 6 per-group games ⊗-composed
+gg.product                                             # CostGameNet over 18 states
+graphon_pressure(gg, P)                                # Zᵏ = Σₗ w(k,l)·ᾱˡ(I)·pˡ(I)·mˡ
+graphon_forward(gg)                                    # coupled vector field == solver
+```
+
+The multi-population model factors as the **K-fold tensor product (`⊗`) of
+per-group games plus a graphon coupling**: `tensor_game_nets` builds the product
+`CostGameNet` over the disjoint per-group states (its `generate_vectorfield` gives
+the local within-group dynamics), and the K×K contact matrix supplies the
+cross-group infection pressure `Zᵏ` — the resource-sharing wiring that plain `⊗`
+does not. `graphon_forward` lowers `product + wiring` to the full coupled vector
+field, which matches the monolithic solver to machine precision (both models).
+
+Validated against the paper's analytical results (closed-form `u(I)=(c_I/γ)(1−e^{−γ(T−t)})`,
+`u(R)=0`, the at-most-one-jump bang-bang structure with jump at `κ·u(S)=c_ν`,
+conservation) **and quantitatively against the authors' reference solver**
+([huaningliu/BangBangEpidemicMFG](https://github.com/huaningliu/BangBangEpidemicMFG)):
+on the single-population experiment our solver gives jump time `t*≈63.5`, peak
+`u(S)≈4.83`, peak prevalence `≈0.141` and min socialization `≈0.809`, matching the
+reference (which itself reproduces the paper figures) to 3–4 significant figures —
+the small residual is explicit-Euler vs. the reference's scipy RK45. The
+multi-population Table 2 per-group jump times and infection peaks match likewise.
+The companion model is validated the same way against
+[huaningliu/incorpMFGNumerical](https://github.com/huaningliu/incorpMFGNumerical):
+all six groups' infection peaks and interior vaccination rates match to 4 sig figs.
+See `test/strategic_vaccination_tests.jl`.
+
 ## References
 
 - Ghani, Hedges, Winschel & Zahn (2018), "Compositional Game Theory"
 - Aurell, Carmona, Dayanıklı & Laurière (2022), "Optimal incentives to mitigate epidemics"
+- Liu & Dayanıklı (2026), "Modeling Epidemic Spread with Strategic Vaccination and Socialization" ([arXiv:2604.22946](https://arxiv.org/abs/2604.22946))
 - Libkind et al. (2022), "An Algebraic Framework for Structured Epidemic Modeling"
 
 ## License

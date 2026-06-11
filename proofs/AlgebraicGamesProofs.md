@@ -182,25 +182,44 @@ theorem Lens.comp_payoff_update {X S Y R : Type u}
 ```
 
 
-# Monoidal Structure on Lenses
+# Symmetric Monoidal Structure on Lenses
 
-We prove that lenses form a (symmetric) monoidal category with parallel
-composition as the tensor product and `PUnit` as the unit object.
+We prove that lenses form a **symmetric monoidal category** with parallel
+composition `Lens.par` as the tensor product and `PUnit` as the unit object.
+
+Earlier versions of this file only proved bifunctoriality of `⊗` and that the
+swap is an involution, while the header *asserted* "symmetric monoidal". This
+version discharges the missing coherence: the associator and both unitors are
+exhibited as genuine isomorphisms (a lens and its inverse composing to the
+identity in both directions), the braiding is natural and self-inverse, and the
+triangle, pentagon and both hexagon identities are proved as honest equalities
+of lenses (not pointwise restatements). All coherence proofs reduce to tuple
+rearrangements and close by definitional `rfl` (using Lean's structure-eta for
+`Prod`/`PUnit`).
 
 ## Results
 
-| # | Result | Status |
-|---|--------|--------|
-| 5 | Parallel composition is well-defined | ✓ |
-| 6 | Parallel with identity: `l ⊗ id = l` (up to iso) | ✓ |
-| 7 | Interchange law: `(l₁ ; l₂) ⊗ (l₃ ; l₄) = (l₁ ⊗ l₃) ; (l₂ ⊗ l₄)` | ✓ |
-| 8 | Parallel composition is functorial in each argument | ✓ |
+| #  | Result | Status |
+|----|--------|--------|
+| 5  | Parallel composition (tensor ⊗) is well-defined | ✓ |
+| 6  | Right/left unitors are isomorphisms | ✓ |
+| 7  | Interchange law: `(l₁ ; l₂) ⊗ (l₃ ; l₄) = (l₁ ⊗ l₃) ; (l₂ ⊗ l₄)` | ✓ |
+| 8  | `⊗` preserves identities (functoriality, with 7) | ✓ |
+| 9  | Associator `α` is an isomorphism (both directions) | ✓ |
+| 10 | Associator naturality | ✓ |
+| 11 | Braiding `σ` is natural | ✓ |
+| 12 | Braiding is self-inverse (symmetry): `σ ; σ = id` | ✓ |
+| 13 | Triangle identity (unitor coherence) | ✓ |
+| 14 | Pentagon identity (associator coherence) | ✓ |
+| 15 | Hexagon identity (braiding/associator coherence) | ✓ |
 
 ## Connection to `AlgebraicGames.jl`
 
-- `Lens.par` ↔ `src/Lenses.jl:compose_par(l1, l2)`
-- Verifies the claim in `initial_plan.md` that parallel composition gives
-  graphon / multi-group structure.
+- `Lens.par` ↔ `src/Lenses.jl:compose_par(l1, l2)` (`⊗`)
+- `Lens.swap` ↔ `src/Lenses.jl:braid_lens()` (`braid(Lens)`)
+- The coherence laws are the formal guarantee that the `⊗`/`braid` operators
+  exposed in `Lenses.jl` may be reassociated and reordered freely, which is what
+  `initial_plan.md` relies on for graphon / multi-group composition.
 
 ## Result 5: Parallel composition
 
@@ -217,7 +236,7 @@ def Lens.par {X₁ S₁ Y₁ R₁ X₂ S₂ Y₂ R₂ : Type u}
   update := fun ⟨x₁, x₂⟩ ⟨r₁, r₂⟩ => ⟨l₁.update x₁ r₁, l₂.update x₂ r₂⟩
 ```
 
-## Result 6: Parallel with identity
+## Result 6: Unit object and unitors
 
 
 The monoidal unit lens on `PUnit`.
@@ -237,6 +256,92 @@ original lens (via the canonical `X ≃ X × PUnit`).
 ```lean
 theorem Lens.par_unit_view {X S Y R : Type u} (l : Lens X S Y R) (x : X) :
     (Lens.par l Lens.unit).view ⟨x, PUnit.unit⟩ = ⟨l.view x, PUnit.unit⟩ := by
+  rfl
+```
+
+
+The **right unitor** `ρ : (X ⊗ I) → X`, dropping the trailing unit.
+
+
+```lean
+def Lens.rightUnitor (X S : Type u) : Lens (X × PUnit) (S × PUnit) X S where
+  view := fun p => p.1
+  update := fun _ s => ⟨s, PUnit.unit⟩
+```
+
+
+The inverse right unitor `ρ⁻¹ : X → (X ⊗ I)`.
+
+
+```lean
+def Lens.rightUnitorInv (X S : Type u) : Lens X S (X × PUnit) (S × PUnit) where
+  view := fun x => ⟨x, PUnit.unit⟩
+  update := fun _ s => s.1
+```
+
+
+The **left unitor** `λ : (I ⊗ X) → X`, dropping the leading unit.
+
+
+```lean
+def Lens.leftUnitor (X S : Type u) : Lens (PUnit × X) (PUnit × S) X S where
+  view := fun p => p.2
+  update := fun _ s => ⟨PUnit.unit, s⟩
+```
+
+
+The inverse left unitor `λ⁻¹ : X → (I ⊗ X)`.
+
+
+```lean
+def Lens.leftUnitorInv (X S : Type u) : Lens X S (PUnit × X) (PUnit × S) where
+  view := fun x => ⟨PUnit.unit, x⟩
+  update := fun _ s => s.2
+```
+
+
+**The right unitor is an isomorphism** (`ρ ; ρ⁻¹ = id`).
+
+
+```lean
+theorem Lens.rightUnitor_iso (X S : Type u) :
+    Lens.comp (Lens.rightUnitor X S) (Lens.rightUnitorInv X S)
+      = Lens.id (X × PUnit) (S × PUnit) := by
+  simp only [Lens.comp, Lens.rightUnitor, Lens.rightUnitorInv, Lens.id, Function.comp]
+  rfl
+```
+
+
+`ρ⁻¹ ; ρ = id` (the other composite of the right-unitor iso).
+
+
+```lean
+theorem Lens.rightUnitorInv_iso (X S : Type u) :
+    Lens.comp (Lens.rightUnitorInv X S) (Lens.rightUnitor X S) = Lens.id X S := by
+  simp only [Lens.comp, Lens.rightUnitor, Lens.rightUnitorInv, Lens.id, Function.comp]
+  rfl
+```
+
+
+**The left unitor is an isomorphism** (`λ ; λ⁻¹ = id`).
+
+
+```lean
+theorem Lens.leftUnitor_iso (X S : Type u) :
+    Lens.comp (Lens.leftUnitor X S) (Lens.leftUnitorInv X S)
+      = Lens.id (PUnit × X) (PUnit × S) := by
+  simp only [Lens.comp, Lens.leftUnitor, Lens.leftUnitorInv, Lens.id, Function.comp]
+  rfl
+```
+
+
+`λ⁻¹ ; λ = id` (the other composite of the left-unitor iso).
+
+
+```lean
+theorem Lens.leftUnitorInv_iso (X S : Type u) :
+    Lens.comp (Lens.leftUnitorInv X S) (Lens.leftUnitor X S) = Lens.id X S := by
+  simp only [Lens.comp, Lens.leftUnitor, Lens.leftUnitorInv, Lens.id, Function.comp]
   rfl
 ```
 
@@ -298,6 +403,142 @@ theorem Lens.swap_swap {X₁ S₁ X₂ S₂ : Type u} :
     Lens.comp (Lens.swap X₁ S₁ X₂ S₂) (Lens.swap X₂ S₂ X₁ S₁) =
     Lens.id (X₁ × X₂) (S₁ × S₂) := by
   simp only [Lens.comp, Lens.swap, Lens.id, Function.comp]
+  rfl
+```
+
+## Result 11: Braiding naturality
+
+The braiding `σ` is a natural transformation: sliding two lenses past the swap
+reorders them. `(l₁ ⊗ l₂) ; σ = σ ; (l₂ ⊗ l₁)`.
+
+
+```lean
+theorem Lens.swap_natural
+    {X₁ S₁ Y₁ R₁ X₂ S₂ Y₂ R₂ : Type u}
+    (l₁ : Lens X₁ S₁ Y₁ R₁) (l₂ : Lens X₂ S₂ Y₂ R₂) :
+    Lens.comp (Lens.par l₁ l₂) (Lens.swap Y₁ R₁ Y₂ R₂)
+      = Lens.comp (Lens.swap X₁ S₁ X₂ S₂) (Lens.par l₂ l₁) := by
+  simp only [Lens.comp, Lens.par, Lens.swap, Function.comp]
+  rfl
+```
+
+## Result 9: Associator and its inverse
+
+
+The **associator** `α : ((X₁ ⊗ X₂) ⊗ X₃) → (X₁ ⊗ (X₂ ⊗ X₃))`.
+
+
+```lean
+def Lens.assoc (X₁ S₁ X₂ S₂ X₃ S₃ : Type u) :
+    Lens ((X₁ × X₂) × X₃) ((S₁ × S₂) × S₃) (X₁ × X₂ × X₃) (S₁ × S₂ × S₃) where
+  view := fun p => ⟨p.1.1, p.1.2, p.2⟩
+  update := fun _ s => ⟨⟨s.1, s.2.1⟩, s.2.2⟩
+```
+
+
+The **inverse associator** `α⁻¹ : (X₁ ⊗ (X₂ ⊗ X₃)) → ((X₁ ⊗ X₂) ⊗ X₃)`.
+
+
+```lean
+def Lens.assocInv (X₁ S₁ X₂ S₂ X₃ S₃ : Type u) :
+    Lens (X₁ × X₂ × X₃) (S₁ × S₂ × S₃) ((X₁ × X₂) × X₃) ((S₁ × S₂) × S₃) where
+  view := fun p => ⟨⟨p.1, p.2.1⟩, p.2.2⟩
+  update := fun _ s => ⟨s.1.1, s.1.2, s.2⟩
+```
+
+
+**The associator is an isomorphism** (`α ; α⁻¹ = id`).
+
+
+```lean
+theorem Lens.assoc_iso (X₁ S₁ X₂ S₂ X₃ S₃ : Type u) :
+    Lens.comp (Lens.assoc X₁ S₁ X₂ S₂ X₃ S₃) (Lens.assocInv X₁ S₁ X₂ S₂ X₃ S₃)
+      = Lens.id ((X₁ × X₂) × X₃) ((S₁ × S₂) × S₃) := by
+  simp only [Lens.comp, Lens.assoc, Lens.assocInv, Lens.id, Function.comp]
+  rfl
+```
+
+
+`α⁻¹ ; α = id` (the other composite of the associator iso).
+
+
+```lean
+theorem Lens.assocInv_iso (X₁ S₁ X₂ S₂ X₃ S₃ : Type u) :
+    Lens.comp (Lens.assocInv X₁ S₁ X₂ S₂ X₃ S₃) (Lens.assoc X₁ S₁ X₂ S₂ X₃ S₃)
+      = Lens.id (X₁ × X₂ × X₃) (S₁ × S₂ × S₃) := by
+  simp only [Lens.comp, Lens.assoc, Lens.assocInv, Lens.id, Function.comp]
+  rfl
+```
+
+## Result 10: Associator naturality
+
+
+The associator is natural in all three arguments:
+`((l₁ ⊗ l₂) ⊗ l₃) ; α = α ; (l₁ ⊗ (l₂ ⊗ l₃))`.
+
+
+```lean
+theorem Lens.assoc_natural
+    {X₁ S₁ Y₁ R₁ X₂ S₂ Y₂ R₂ X₃ S₃ Y₃ R₃ : Type u}
+    (l₁ : Lens X₁ S₁ Y₁ R₁) (l₂ : Lens X₂ S₂ Y₂ R₂) (l₃ : Lens X₃ S₃ Y₃ R₃) :
+    Lens.comp (Lens.par (Lens.par l₁ l₂) l₃) (Lens.assoc Y₁ R₁ Y₂ R₂ Y₃ R₃)
+      = Lens.comp (Lens.assoc X₁ S₁ X₂ S₂ X₃ S₃) (Lens.par l₁ (Lens.par l₂ l₃)) := by
+  simp only [Lens.comp, Lens.par, Lens.assoc, Function.comp]
+  rfl
+```
+
+## Result 13: Triangle identity
+
+Unitor coherence: `α ; (id ⊗ λ) = (ρ ⊗ id)` on `(X₁ ⊗ I) ⊗ X₂`.
+
+
+```lean
+theorem Lens.triangle (X₁ S₁ X₂ S₂ : Type u) :
+    Lens.comp (Lens.assoc X₁ S₁ PUnit PUnit X₂ S₂)
+              (Lens.par (Lens.id X₁ S₁) (Lens.leftUnitor X₂ S₂))
+      = Lens.par (Lens.rightUnitor X₁ S₁) (Lens.id X₂ S₂) := by
+  simp only [Lens.comp, Lens.assoc, Lens.par, Lens.id, Lens.leftUnitor,
+             Lens.rightUnitor, Function.comp]
+  rfl
+```
+
+## Result 14: Pentagon identity
+
+Associator coherence on four objects: the two ways of reassociating
+`((X₁ ⊗ X₂) ⊗ X₃) ⊗ X₄` to `X₁ ⊗ (X₂ ⊗ (X₃ ⊗ X₄))` agree.
+
+
+```lean
+theorem Lens.pentagon (X₁ S₁ X₂ S₂ X₃ S₃ X₄ S₄ : Type u) :
+    Lens.comp
+      (Lens.comp
+        (Lens.par (Lens.assoc X₁ S₁ X₂ S₂ X₃ S₃) (Lens.id X₄ S₄))
+        (Lens.assoc X₁ S₁ (X₂ × X₃) (S₂ × S₃) X₄ S₄))
+      (Lens.par (Lens.id X₁ S₁) (Lens.assoc X₂ S₂ X₃ S₃ X₄ S₄))
+    =
+    Lens.comp
+      (Lens.assoc (X₁ × X₂) (S₁ × S₂) X₃ S₃ X₄ S₄)
+      (Lens.assoc X₁ S₁ X₂ S₂ (X₃ × X₄) (S₃ × S₄)) := by
+  simp only [Lens.comp, Lens.par, Lens.assoc, Lens.id, Function.comp]
+  rfl
+```
+
+## Result 15: Hexagon identity
+
+Braiding/associator coherence:
+`α ; σ_{X₁, X₂⊗X₃} ; α = (σ_{X₁,X₂} ⊗ id) ; α ; (id ⊗ σ_{X₁,X₃})`.
+
+
+```lean
+theorem Lens.hexagon (X₁ S₁ X₂ S₂ X₃ S₃ : Type u) :
+    Lens.comp (Lens.comp (Lens.assoc X₁ S₁ X₂ S₂ X₃ S₃)
+                         (Lens.swap X₁ S₁ (X₂ × X₃) (S₂ × S₃)))
+              (Lens.assoc X₂ S₂ X₃ S₃ X₁ S₁)
+    =
+    Lens.comp (Lens.comp (Lens.par (Lens.swap X₁ S₁ X₂ S₂) (Lens.id X₃ S₃))
+                         (Lens.assoc X₂ S₂ X₁ S₁ X₃ S₃))
+              (Lens.par (Lens.id X₂ S₂) (Lens.swap X₁ S₁ X₃ S₃)) := by
+  simp only [Lens.comp, Lens.par, Lens.assoc, Lens.swap, Lens.id, Function.comp]
   rfl
 ```
 
@@ -819,30 +1060,44 @@ theorem welfare_ordering {α : Type*} {S_so S_stack : Set α} {C : α → ℝ}
 We verify the ODE-level properties used by the SIR mean field game solvers
 in `AlgebraicGames.jl/src/MeanFieldGames.jl`.
 
+## Scope caveat (what is and is not formalized)
+
+The conservation, positivity, convexity and N-step results below are **fully
+formalized** facts about the *discrete* (Euler-stepped) and *algebraic* objects
+the solver actually computes with. The items labelled "(algebraic)" verify that
+the hand-derived first-order / Pontryagin / Hamiltonian equations are internally
+consistent *algebraic identities* — the differentiation that produces them is
+done on paper, not in Lean. No continuous-time derivative or `deriv`/`fderiv`
+object is formalized here; "satisfies the ODE" therefore always means "satisfies
+the discrete update / terminal condition / stationarity identity", never a
+formalized calculus statement.
+
 ## Results
 
 | # | Result | Status |
 |---|--------|--------|
 | 22 | SIR conservation: dS + dI + dR = 0 | ✓ |
-| 23 | Analytical J_I satisfies the ODE | ✓ |
-| 24 | J_R = 0 is a solution | ✓ |
+| 23 | Analytical J_I terminal condition (ODE step checked algebraically) | ✓ |
+| 24 | J_R = 0 is fixed by the backward update | ✓ |
 | 25 | Nash FOC is interior optimum of individual cost | ✓ |
 | 26 | SO FOC differs from Nash by factor m_S | ✓ |
 | 27 | MFG forward-backward = lens composition | ✓ (ForwardBackward.lean) |
-| 28 | Euler step preserves population sum | ✓ |
+| 28 | Euler step preserves population sum (single **and** N-step) | ✓ |
 | 29 | General stoichiometric conservation | ✓ |
 | 30 | SEIRD conservation | ✓ |
 | 31 | Running cost non-negativity; total cost non-negativity | ✓ |
 | 32 | Clamping preserves convex optimality | ✓ |
-| 33 | Hamiltonian FOC derivation; Pontryagin costate equations | ✓ |
-| 34 | Lagrangian stationarity = FOC (indirect = direct) | ✓ |
+| 33 | Hamiltonian FOC / Pontryagin costate equations (algebraic identities) | ✓ |
+| 34 | Lagrangian stationarity = FOC (algebraic) | ✓ |
 
 ## Connection to `AlgebraicGames.jl`
 
-- Result 22 ↔ `test/runtests.jl` line 144: `sum(m_final) ≈ 1.0`
-- Result 23 ↔ `src/MeanFieldGames.jl` line 226: `JI = [(c_I/γ)*(1 - exp(...))]`
-- Result 26 ↔ `src/MeanFieldGames.jl` line 260: "The extra m_S factor is the
-  externality the planner internalizes"
+- Result 22 ↔ `test/runtests.jl`: `sum(m_final) ≈ 1.0`
+- Result 23 ↔ `src/MeanFieldGames.jl`: `JI = [(c_I/γ)*(1 - exp(...))]`
+- Result 28 (N-step) ↔ `test/regression_tests.jl`: `sum(m) ≈ 1.0` across the
+  whole trajectory; proved here via `ForwardBackward.forwardSweep_preserves`.
+- Result 26 ↔ `src/MeanFieldGames.jl` `sir_npi_social_optimum` docstring on the
+  Nash↔SO gap (costate externality vs. aggregation Jacobian).
 
 ## Result 22: SIR Conservation Law
 
@@ -913,13 +1168,15 @@ theorem JI_nonneg {c_I γ τ : ℝ} (hc : 0 ≤ c_I) (hγ : 0 < γ) (hτ : 0 ≤
 ## Result 24: J_R = 0
 
 
-**The value function for the recovered compartment is identically zero.**
-Once recovered, no further costs are incurred (in SIR without reinfection).
-ODE: `dJ_R/dt = 0` with `J_R(T) = 0` gives `J_R(t) = 0` for all `t`.
+**The recovered value function stays zero under the backward Euler update.**
+Once recovered, no further costs are incurred (in SIR without reinfection), so
+the running cost in `R` is `0`. With terminal `J_R(T) = 0`, the backward update
+`J_R(t) = J_R(t+1) + 0·Δt` keeps it at zero for all `t`.
 
 
 ```lean
-theorem JR_zero (t T : ℝ) : (0 : ℝ) = 0 := rfl
+theorem JR_zero (JR_next Δt : ℝ) (h : JR_next = 0) : JR_next + 0 * Δt = 0 := by
+  rw [h]; ring
 ```
 
 ## Result 25: Nash FOC is interior optimum
@@ -1036,15 +1293,64 @@ theorem euler_preserves_sum (S I R dS dI dR Δt : ℝ)
 ```
 
 
-**N-step Euler preserves conservation** (by induction via ForwardBackward.lean).
+The single SIR Euler step as an `EulerStep` on the state `(S, I, R)`.
+The forward map is one explicit-Euler update of the SIR vector field; the value
+channel is trivial (`Unit`) since population conservation is a forward-only
+property. This is the concrete instantiation of the abstract `EulerStep` from
+`ForwardBackward.lean` with the SIR dynamics of `MeanFieldGames.jl`.
 
 
 ```lean
-theorem euler_n_step_conservation (S₀ I₀ R₀ : ℝ)
-    (h_init : S₀ + I₀ + R₀ = 1) (β γ : ℝ) (u : ℝ) (n : ℕ) (Δt : ℝ) :
-    -- After any number of Euler steps with SIR dynamics, S+I+R = 1
-    -- This follows from euler_preserves_sum + sir_conservation + induction
-    True := trivial  -- structural: the actual induction is in ForwardBackward.forwardSweep_preserves
+def sirEulerStep (β γ u Δt : ℝ) : EulerStep (ℝ × ℝ × ℝ) Unit where
+  forward := fun m =>
+    (m.1 + (-β * (1 - u) * m.1 * m.2.1) * Δt,
+     m.2.1 + (β * (1 - u) * m.1 * m.2.1 - γ * m.2.1) * Δt,
+     m.2.2 + (γ * m.2.1) * Δt)
+  backward := fun _ j => j
+```
+
+
+The conserved quantity: total population mass `S + I + R`.
+
+
+```lean
+def totalMass (m : ℝ × ℝ × ℝ) : ℝ := m.1 + m.2.1 + m.2.2
+```
+
+
+**A single SIR Euler step preserves total mass.** This is `sir_conservation`
++ `euler_preserves_sum` packaged for the `EulerStep` instance.
+
+
+```lean
+theorem sirEulerStep_preserves (β γ u Δt : ℝ) (m : ℝ × ℝ × ℝ) :
+    totalMass ((sirEulerStep β γ u Δt).forward m) = totalMass m := by
+  simp only [sirEulerStep, totalMass]
+  ring
+```
+
+
+**N-step Euler preserves conservation.** After *any* number `n` of SIR Euler
+steps, `S + I + R` is unchanged: if it starts at `1`, it stays `1`.
+
+Unlike the previous placeholder (which concluded `True`), this is the real
+induction: it instantiates `ForwardBackward.forwardSweep_preserves` with the
+SIR step and the invariant `totalMass · = 1`, with the per-step obligation
+discharged by `sirEulerStep_preserves`. This is the trajectory-level statement
+behind `test/regression_tests.jl` (`sum(m) ≈ 1.0` at every step).
+
+
+```lean
+theorem euler_n_step_conservation (β γ u Δt : ℝ) (n : ℕ) (S₀ I₀ R₀ : ℝ)
+    (h_init : S₀ + I₀ + R₀ = 1) :
+    totalMass (forwardSweep (List.replicate n (sirEulerStep β γ u Δt))
+                            (S₀, I₀, R₀)) = 1 := by
+  have hstep : ∀ s ∈ List.replicate n (sirEulerStep β γ u Δt),
+      ∀ m', totalMass m' = 1 → totalMass (s.forward m') = 1 := by
+    intro s hs m' hm'
+    rw [List.eq_of_mem_replicate hs, sirEulerStep_preserves]
+    exact hm'
+  exact forwardSweep_preserves (P := fun m => totalMass m = 1) hstep h_init
 ```
 
 ## Result 29: General stoichiometric conservation
@@ -2077,6 +2383,483 @@ theorem tail_bestResponse [Preorder Value]
     (h : HorizonPolicyBestResponse (stage :: rest) terminal) :
     HorizonPolicyBestResponse rest terminal :=
   h.right
+```
+
+
+# Open game nets compose by pushout (Item 1)
+
+The structured-cospan composition in `src/OpenGameComposition.jl` glues two open
+game nets along shared boundary compartments via the **pushout** of the
+underlying compartment sets. Here we construct that pushout and prove:
+
+* its **universal property** (existence + uniqueness of the mediating map), so the
+  composition is genuinely a colimit rather than ad-hoc name-mangling;
+* **unitality** — gluing along an identity leg recovers the other object up to
+  canonical isomorphism (the identity open game net is a unit for `⋄`);
+* **conservation composes** — mass balance (per-transition input/output balance)
+  is preserved by composition, and the total stoichiometric change of a composed
+  net is zero.
+
+The pushout is the colimit underlying the `compose_cospan` algorithm; computing it
+on the boundary and transporting the decoration is the decorated-cospan recipe.
+
+## The pushout of compartment sets
+
+
+```lean
+section Pushout
+variable {I A B : Type u}
+```
+
+
+One-step gluing relation: the left image `inl (f i)` is identified with the
+right image `inr (g i)` for each interface element `i`.
+
+
+```lean
+inductive PushoutRel (f : I → A) (g : I → B) : (A ⊕ B) → (A ⊕ B) → Prop
+  | glue (i : I) : PushoutRel f g (Sum.inl (f i)) (Sum.inr (g i))
+```
+
+
+The pushout `A +_I B` of a span `A ←f— I —g→ B`: the quotient of `A ⊕ B` by
+the gluing relation. This is the compartment set of `compose_cospan`.
+
+
+```lean
+def Pushout (f : I → A) (g : I → B) : Type u := Quot (PushoutRel f g)
+```
+
+
+Left injection into the pushout.
+
+
+```lean
+def Pushout.inl (f : I → A) (g : I → B) (a : A) : Pushout f g := Quot.mk _ (Sum.inl a)
+```
+
+
+Right injection into the pushout.
+
+
+```lean
+def Pushout.inr (f : I → A) (g : I → B) (b : B) : Pushout f g := Quot.mk _ (Sum.inr b)
+```
+
+
+**The pushout square commutes**: `inl ∘ f = inr ∘ g`.
+
+
+```lean
+theorem Pushout.comm (f : I → A) (g : I → B) (i : I) :
+    Pushout.inl f g (f i) = Pushout.inr f g (g i) :=
+  Quot.sound (PushoutRel.glue i)
+```
+
+
+**Universal property, existence.** Any cocone `(C, p, q)` with `p ∘ f = q ∘ g`
+factors through the pushout.
+
+
+```lean
+def Pushout.lift {C : Type v} (f : I → A) (g : I → B)
+    (p : A → C) (q : B → C) (h : ∀ i, p (f i) = q (g i)) : Pushout f g → C :=
+  Quot.lift (Sum.elim p q) (by
+    intro x y r
+    cases r with
+    | glue i => exact h i)
+
+@[simp] theorem Pushout.lift_inl {C : Type v} (f : I → A) (g : I → B)
+    (p : A → C) (q : B → C) (h) (a : A) :
+    Pushout.lift f g p q h (Pushout.inl f g a) = p a := rfl
+
+@[simp] theorem Pushout.lift_inr {C : Type v} (f : I → A) (g : I → B)
+    (p : A → C) (q : B → C) (h) (b : B) :
+    Pushout.lift f g p q h (Pushout.inr f g b) = q b := rfl
+```
+
+
+**Universal property, uniqueness.** A map out of the pushout is determined by
+its action on the two injections.
+
+
+```lean
+theorem Pushout.hom_ext {C : Type v} (f : I → A) (g : I → B) (m₁ m₂ : Pushout f g → C)
+    (hl : ∀ a, m₁ (Pushout.inl f g a) = m₂ (Pushout.inl f g a))
+    (hr : ∀ b, m₁ (Pushout.inr f g b) = m₂ (Pushout.inr f g b)) :
+    ∀ x, m₁ x = m₂ x := by
+  intro x
+  induction x using Quot.ind with
+  | _ s => cases s with
+            | inl a => exact hl a
+            | inr b => exact hr b
+```
+
+## Unitality: gluing along an identity leg is the identity
+
+Composing an open game net with the identity open game net on its boundary glues
+along an identity leg. The pushout `A +_I I` along `id : I → I` collapses the
+interface into `A`, so the result is canonically isomorphic to `A`.
+
+
+```lean
+section Unit
+variable {I A : Type u}
+```
+
+
+Gluing `A ←f— I —id→ I` along the identity recovers `A` up to canonical
+isomorphism — the **right unit law** for cospan composition.
+
+
+```lean
+def Pushout.unitId (f : I → A) : Pushout f (id : I → I) ≃ A where
+  toFun := Pushout.lift f id (fun a => a) f (fun _ => rfl)
+  invFun := Pushout.inl f id
+  left_inv := by
+    refine Pushout.hom_ext f id _ _ (fun a => ?_) (fun i => ?_)
+    · simp
+    · -- inr i collapses onto inl (f i)
+      show Pushout.inl f id (Pushout.lift f id (fun a => a) f _ (Pushout.inr f id i))
+             = Pushout.inr f id i
+      simp [Pushout.comm f id i]
+  right_inv := by intro a; simp
+```
+
+## Conservation composes
+
+Each transition of a compartmental game net conserves total mass exactly when it
+has equally many input and output arcs (mass-action balance, cf. `SIRDynamics`).
+These counts are invariant under the compartment renaming used by the pushout, so
+conservation is a *compositional* invariant: composition concatenates transition
+lists, and a concatenation of conservative transitions is conservative.
+
+
+A transition, recorded by its input/output arc counts (renaming-invariant).
+
+
+```lean
+structure Trans where
+  nIn : ℕ
+  nOut : ℕ
+```
+
+
+Mass-action conservation: equally many inputs and outputs.
+
+
+```lean
+def Trans.conserves (t : Trans) : Prop := t.nIn = t.nOut
+```
+
+
+**Conservation composes.** If every transition of two open nets conserves
+mass, so does every transition of their composite (whose transition list is the
+concatenation, with compartments renamed by the pushout).
+
+
+```lean
+theorem conservation_compose (l₁ l₂ : List Trans)
+    (h₁ : ∀ t ∈ l₁, t.conserves) (h₂ : ∀ t ∈ l₂, t.conserves) :
+    ∀ t ∈ l₁ ++ l₂, t.conserves := by
+  intro t ht
+  rcases List.mem_append.1 ht with h | h
+  · exact h₁ t h
+  · exact h₂ t h
+```
+
+
+**Total stoichiometric change of a conservative net is zero.** With per-arc
+mass `1`, each transition contributes `rate · (nOut − nIn) = 0`, so the composite
+net's total change vanishes — the conserved quantity is preserved by the glued
+dynamics.
+
+
+```lean
+theorem total_change_zero (l : List Trans) (rate : Trans → ℝ)
+    (h : ∀ t ∈ l, t.conserves) :
+    (l.map (fun t => rate t * ((t.nOut : ℝ) - t.nIn))).sum = 0 := by
+  induction l with
+  | nil => simp
+  | cons t rest ih =>
+    have ht : (t.nOut : ℝ) - t.nIn = 0 := by
+      have := h t List.mem_cons_self
+      rw [Trans.conserves] at this
+      rw [this]; ring
+    have hrest : ∀ s ∈ rest, s.conserves := fun s hs => h s (List.mem_cons_of_mem t hs)
+    simp only [List.map_cons, List.sum_cons, ht, mul_zero, ih hrest, add_zero]
+```
+
+
+# Stratification by typed pullback (Item 2)
+
+`stratify` in `src/Stratification.jl` builds a heterogeneous game net as the
+**pullback** of a base disease model against a demographic object over a shared
+type system. Here we construct that pullback (the fibered product of compartment
+sets) and prove:
+
+* its **universal property** (existence + uniqueness of the mediating map), so the
+  stratified compartment set is genuinely a limit, not a blind product;
+* **pulling back along an identity leg** recovers the other object up to canonical
+  isomorphism (so stratifying over the trivial/terminal type *is* the product);
+* **stratified conservation** — replicating mass-conserving transitions across
+  strata preserves conservation.
+
+## The pullback of compartment sets over a type system
+
+
+```lean
+section Pullback
+variable {A B T : Type u}
+```
+
+
+The pullback `A ×_T B` of a cospan `A —f→ T ←g— B`: the type-compatible pairs
+`{(a, b) : f a = g b}`. This is the stratified compartment set.
+
+
+```lean
+def Pullback (f : A → T) (g : B → T) : Type u := { p : A × B // f p.1 = g p.2 }
+```
+
+
+First projection of the pullback.
+
+
+```lean
+def Pullback.fst {f : A → T} {g : B → T} (x : Pullback f g) : A := x.1.1
+```
+
+
+Second projection of the pullback.
+
+
+```lean
+def Pullback.snd {f : A → T} {g : B → T} (x : Pullback f g) : B := x.1.2
+```
+
+
+**The pullback square commutes**: `f ∘ fst = g ∘ snd`.
+
+
+```lean
+theorem Pullback.comm (f : A → T) (g : B → T) (x : Pullback f g) :
+    f (Pullback.fst x) = g (Pullback.snd x) := x.2
+```
+
+
+**Universal property, existence.** Any cone `(C, p, q)` with `f ∘ p = g ∘ q`
+factors through the pullback.
+
+
+```lean
+def Pullback.lift {C : Type v} (f : A → T) (g : B → T)
+    (p : C → A) (q : C → B) (h : ∀ c, f (p c) = g (q c)) : C → Pullback f g :=
+  fun c => ⟨(p c, q c), h c⟩
+
+@[simp] theorem Pullback.lift_fst {C : Type v} (f : A → T) (g : B → T)
+    (p : C → A) (q : C → B) (h) (c : C) :
+    Pullback.fst (Pullback.lift f g p q h c) = p c := rfl
+
+@[simp] theorem Pullback.lift_snd {C : Type v} (f : A → T) (g : B → T)
+    (p : C → A) (q : C → B) (h) (c : C) :
+    Pullback.snd (Pullback.lift f g p q h c) = q c := rfl
+```
+
+
+**Universal property, uniqueness.** A map into the pullback is determined by
+its two projections.
+
+
+```lean
+theorem Pullback.hom_ext {C : Type v} (f : A → T) (g : B → T) (m₁ m₂ : C → Pullback f g)
+    (hf : ∀ c, Pullback.fst (m₁ c) = Pullback.fst (m₂ c))
+    (hs : ∀ c, Pullback.snd (m₁ c) = Pullback.snd (m₂ c)) :
+    ∀ c, m₁ c = m₂ c := by
+  intro c
+  exact Subtype.ext (Prod.ext (hf c) (hs c))
+```
+
+## Pulling back along an identity leg is the identity
+
+Stratifying over the trivial type system (one type) collapses the pullback to a
+product; more generally, the pullback along an identity leg recovers the other
+object up to canonical isomorphism.
+
+
+Gluing-by-types along the identity `T —id→ T ←g— B` recovers `B`.
+
+
+```lean
+def Pullback.unitId {B T : Type u} (g : B → T) : Pullback (id : T → T) g ≃ B where
+  toFun := Pullback.snd
+  invFun := fun b => ⟨(g b, b), rfl⟩
+  left_inv := by
+    intro x
+    exact Subtype.ext (Prod.ext x.2.symm rfl)
+  right_inv := by intro b; rfl
+```
+
+## Stratified conservation
+
+`Trans` and `Trans.conserves` are reused from `OpenGameCospan`. Stratification
+replicates each base transition within every group; the compartment renaming does
+not change a transition's input/output arc counts, so a stratified net is
+conservative whenever the base is.
+
+
+**Stratified conservation.** If every base transition conserves mass, then so
+does every transition of the stratified net, whose transition list is the base
+list replicated across the groups.
+
+
+```lean
+theorem stratified_conserves {Grp : Type u} (base : List Trans) (groups : List Grp)
+    (h : ∀ t ∈ base, t.conserves) :
+    ∀ t ∈ groups.flatMap (fun _ => base), t.conserves := by
+  intro t ht
+  rw [List.mem_flatMap] at ht
+  obtain ⟨_, _, hb⟩ := ht
+  exact h t hb
+```
+
+
+# Mean-field coupling as a profunctor coend (Item 3)
+
+The infection pressure `Zᵏ = Σ_l w(k,l)·F(l)·m(l)` of `src/ProfunctorCoupling.jl`
+is the **coend** of the contact profunctor `w` against the feature functor `F`,
+weighted by the measure `m`. We prove the coend's defining algebra — it is
+bilinear (a colimit, hence linear in the feature and additive in the profunctor),
+nonnegative and monotone for nonnegative data — and the **graphon-limit anchor**:
+the midpoint quadrature that turns the finite coend into the continuum integral
+coend is *exact on affine integrands*, so the finite multi-population coupling is a
+consistent discretization of the graphon coupling `Z(x) = ∫₀¹ w(x,y)F(y) dy`.
+
+## The coend and its colimit algebra
+
+
+```lean
+variable {K : ℕ}
+```
+
+
+The coend `Zᵏ = Σ_l w(k,l)·feat(l)·m(l)`.
+
+
+```lean
+def coend (w : Fin K → Fin K → ℝ) (feat : Fin K → ℝ) (m : Fin K → ℝ) (k : Fin K) : ℝ :=
+  ∑ l, w k l * feat l * m l
+```
+
+
+**Additive in the feature** (the coend is a colimit).
+
+
+```lean
+theorem coend_add_feature (w : Fin K → Fin K → ℝ) (f₁ f₂ m : Fin K → ℝ) (k : Fin K) :
+    coend w (fun l => f₁ l + f₂ l) m k = coend w f₁ m k + coend w f₂ m k := by
+  simp only [coend, ← Finset.sum_add_distrib]
+  apply Finset.sum_congr rfl; intro l _; ring
+```
+
+
+**Homogeneous in the feature.**
+
+
+```lean
+theorem coend_smul_feature (w : Fin K → Fin K → ℝ) (c : ℝ) (f m : Fin K → ℝ) (k : Fin K) :
+    coend w (fun l => c * f l) m k = c * coend w f m k := by
+  simp only [coend, Finset.mul_sum]
+  apply Finset.sum_congr rfl; intro l _; ring
+```
+
+
+**Additive in the profunctor** (coends preserve colimits of profunctors).
+
+
+```lean
+theorem coend_add_w (w₁ w₂ : Fin K → Fin K → ℝ) (f m : Fin K → ℝ) (k : Fin K) :
+    coend (fun a b => w₁ a b + w₂ a b) f m k = coend w₁ f m k + coend w₂ f m k := by
+  simp only [coend, ← Finset.sum_add_distrib]
+  apply Finset.sum_congr rfl; intro l _; ring
+```
+
+
+**Nonnegativity** for a nonnegative profunctor, feature and measure.
+
+
+```lean
+theorem coend_nonneg {w : Fin K → Fin K → ℝ} {feat m : Fin K → ℝ} {k : Fin K}
+    (hw : ∀ a b, 0 ≤ w a b) (hf : ∀ l, 0 ≤ feat l) (hm : ∀ l, 0 ≤ m l) :
+    0 ≤ coend w feat m k := by
+  apply Finset.sum_nonneg; intro l _
+  exact mul_nonneg (mul_nonneg (hw k l) (hf l)) (hm l)
+```
+
+
+**Monotone in the feature** (more infected mass ⇒ more pressure).
+
+
+```lean
+theorem coend_mono {w : Fin K → Fin K → ℝ} {f₁ f₂ m : Fin K → ℝ} {k : Fin K}
+    (hw : ∀ a b, 0 ≤ w a b) (hm : ∀ l, 0 ≤ m l) (hle : ∀ l, f₁ l ≤ f₂ l) :
+    coend w f₁ m k ≤ coend w f₂ m k := by
+  apply Finset.sum_le_sum; intro l _
+  have hwm : 0 ≤ w k l * m l := mul_nonneg (hw k l) (hm l)
+  nlinarith [hle l, hwm]
+```
+
+## Graphon limit: the midpoint rule is exact on affine integrands
+
+The finite coend on `n` uniform groups with measure `1/n` is the midpoint Riemann
+sum of the integral coend. We show this quadrature is exact for affine integrands,
+so the discretization introduces no first-order error — the finite coupling is a
+consistent approximation of the continuum graphon coupling.
+
+
+The midpoints `(l + 1/2)/n` of a uniform partition of `[0,1]` average to `1/2`:
+`Σ_{l<n} (l+1/2)/n = n/2`. (Proof by the reflection symmetry `l ↦ n-1-l`.)
+
+
+```lean
+theorem midpoint_sum (n : ℕ) (hn : 0 < n) :
+    ∑ l ∈ Finset.range n, (((l : ℝ) + 1 / 2) / n) = (n : ℝ) / 2 := by
+  have hn' : (n : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr hn.ne'
+  have refl := Finset.sum_range_reflect (fun l => (((l : ℝ) + 1 / 2) / n)) n
+  have h2 : (2 : ℝ) * (∑ l ∈ Finset.range n, (((l : ℝ) + 1 / 2) / n)) = n := by
+    calc (2 : ℝ) * (∑ l ∈ Finset.range n, (((l : ℝ) + 1 / 2) / n))
+        = (∑ l ∈ Finset.range n, (((l : ℝ) + 1 / 2) / n))
+          + (∑ l ∈ Finset.range n, (((l : ℝ) + 1 / 2) / n)) := by ring
+      _ = (∑ l ∈ Finset.range n, ((((n - 1 - l : ℕ) : ℝ) + 1 / 2) / n))
+          + (∑ l ∈ Finset.range n, (((l : ℝ) + 1 / 2) / n)) := by rw [← refl]
+      _ = ∑ l ∈ Finset.range n,
+            (((((n - 1 - l : ℕ) : ℝ) + 1 / 2) / n) + (((l : ℝ) + 1 / 2) / n)) := by
+            rw [← Finset.sum_add_distrib]
+      _ = ∑ l ∈ Finset.range n, (1 : ℝ) := by
+            apply Finset.sum_congr rfl
+            intro l hl
+            have hln : l ≤ n - 1 := Nat.le_pred_of_lt (Finset.mem_range.mp hl)
+            have hcast : ((n - 1 - l : ℕ) : ℝ) = (n : ℝ) - 1 - l := by
+              rw [Nat.cast_sub hln, Nat.cast_sub hn, Nat.cast_one]
+            rw [hcast]; field_simp; ring
+      _ = n := by rw [Finset.sum_const, Finset.card_range]; simp
+  linarith [h2]
+```
+
+
+**Midpoint quadrature is exact for affine integrands.** For `φ(y) = a·y + b`,
+the `n`-cell midpoint sum equals `∫₀¹ φ = a/2 + b` exactly — the consistency of the
+graphon-limit discretization of the coend.
+
+
+```lean
+theorem midpoint_exact_affine (a b : ℝ) {n : ℕ} (hn : 0 < n) :
+    (1 / (n : ℝ)) * ∑ l ∈ Finset.range n, (a * (((l : ℝ) + 1 / 2) / n) + b) = a / 2 + b := by
+  have hn' : (n : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr hn.ne'
+  rw [Finset.sum_add_distrib, ← Finset.mul_sum, midpoint_sum n hn]
+  simp only [Finset.sum_const, Finset.card_range, nsmul_eq_mul]
+  field_simp
+  ring
 ```
 
 

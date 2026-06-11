@@ -5,6 +5,9 @@ import AlgebraicGamesProofs.WelfareOrdering
 import AlgebraicGamesProofs.SIRDynamics
 import AlgebraicGamesProofs.ForwardBackward
 import AlgebraicGamesProofs.DiscreteTimeOpenGames
+import AlgebraicGamesProofs.OpenGameCospan
+import AlgebraicGamesProofs.Stratification
+import AlgebraicGamesProofs.Coend
 
 /-!
 # AlgebraicGamesProofs
@@ -23,6 +26,9 @@ a compositional game theory framework for mean field epidemic games.
 | **SIRDynamics** | Conservation, J_I, FOC, costates, Euler, stoichiometry | ✓ 15 results |
 | **ForwardBackward** | MFG forward-backward = lens composition | ✓ 8 results |
 | **DiscreteTimeOpenGames** | Deterministic stages as open games, Bellman recursion | ✓ 13 results |
+| **OpenGameCospan** | Composition by pushout: universal property, unit iso, conservation | ✓ |
+| **Stratification** | Typed-pullback stratification: pullback UP, identity-leg iso | ✓ |
+| **Coend** | Mean-field coupling as a coend: bilinearity, graphon-limit exactness | ✓ |
 
 ## References
 
