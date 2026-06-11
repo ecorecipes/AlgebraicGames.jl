@@ -12,7 +12,8 @@ LEAN_FILES = \
 	AlgebraicGamesProofs/DiscreteTimeOpenGames.lean \
 	AlgebraicGamesProofs/OpenGameCospan.lean \
 	AlgebraicGamesProofs/Stratification.lean \
-	AlgebraicGamesProofs/Coend.lean
+	AlgebraicGamesProofs/Coend.lean \
+	AlgebraicGamesProofs/Rewiring.lean
 
 .PHONY: build mdgen html pdf all clean
 

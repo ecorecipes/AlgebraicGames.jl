@@ -30,6 +30,7 @@ include("MeanFieldGames.jl")
 include("StrategicVaccination.jl")
 include("GameNets.jl")
 include("CategoricalGames.jl")
+include("Rewiring.jl")
 include("OpenGameComposition.jl")
 include("ACSetGames.jl")
 include("StrategicVaccinationGames.jl")
@@ -100,6 +101,7 @@ export outgoing_transitions, transition_controls
 export CostGameNet, GameCostTerm, add_cost!, player_costs
 export compose_games_sequential, compose_games_parallel
 export to_open_game
+export relabel, retarget_control, sir_to_seir
 # Open game nets as a category of cospans (pushout composition)
 export GameCospan, open_game_net, identity_cospan
 export compose_cospan, tensor_cospan, ⋄, ⊠
