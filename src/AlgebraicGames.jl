@@ -27,6 +27,7 @@ include("Lenses.jl")
 include("OpenGames.jl")
 include("Equilibria.jl")
 include("MeanFieldGames.jl")
+include("Observation.jl")
 include("StrategicVaccination.jl")
 include("GameNets.jl")
 include("CategoricalGames.jl")
@@ -58,6 +59,7 @@ export MFGProblem, MFGSolution, StackelbergMFG
 export forward_sweep, backward_sweep, compute_control
 export solve_nash_mfg, solve_social_optimum, solve_stackelberg_mfg
 export mean_field_trace
+export reporting_channel, report, belief_update, observed_mfg
 # Strategic Vaccination & Socialization MFG (Liu & Dayanıklı 2026)
 export StrategicVaccinationMFG, StrategicVaccinationSolution
 export solve_strategic_vaccination, sv_jump_time, sv_count_jumps

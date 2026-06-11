@@ -8,6 +8,7 @@ import AlgebraicGamesProofs.DiscreteTimeOpenGames
 import AlgebraicGamesProofs.OpenGameCospan
 import AlgebraicGamesProofs.Stratification
 import AlgebraicGamesProofs.Coend
+import AlgebraicGamesProofs.Observation
 
 /-!
 # AlgebraicGamesProofs
