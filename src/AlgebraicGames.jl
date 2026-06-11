@@ -33,6 +33,7 @@ include("CategoricalGames.jl")
 include("OpenGameComposition.jl")
 include("ACSetGames.jl")
 include("StrategicVaccinationGames.jl")
+include("Institutions.jl")
 include("Stratification.jl")
 include("ProfunctorCoupling.jl")
 include("Examples.jl")
@@ -62,6 +63,9 @@ export mean_field_trace
 export StrategicVaccinationMFG, StrategicVaccinationSolution
 export solve_strategic_vaccination, sv_jump_time, sv_count_jumps
 export strategic_vaccination_datainformed, strategic_vaccination_single, strategic_vaccination_incorp
+# Compositional policy institutions
+export Institution, apply, identity_institution, compose_institutions, ⊕
+export vaccination_subsidy, distancing_guideline, information_campaign
 # Strategic Vaccination — categorical representation + lowering
 export StrategicVaccinationGame, strategic_vaccination_game, strategic_vaccination_game_net
 export to_strategic_vaccination_mfg, strategic_vaccination_forward
