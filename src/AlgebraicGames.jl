@@ -35,6 +35,7 @@ include("ACSetGames.jl")
 include("StrategicVaccinationGames.jl")
 include("Stratification.jl")
 include("ProfunctorCoupling.jl")
+include("CoarseGrain.jl")
 include("Examples.jl")
 include("EthicalEpidemics.jl")
 
@@ -72,6 +73,7 @@ export TypedGameNet, typed_game_net, type_of, pullback_states
 export stratify, strategic_vaccination_stratified
 # Mean-field coupling as a profunctor/coend
 export ProfunctorCoupling, coend, mean_field_coend, graphon_coend, sample_graphon
+export coarse_grain, block_feature, network_to_graphon
 export sir_npi_nash, sir_npi_social_optimum, sir_npi_stackelberg
 export sir_vaccination_nash, sir_vaccination_social_optimum
 export sir_vaccination_finite_n_best_response
