@@ -179,4 +179,6 @@ include("strategic_vaccination_tests.jl")
 
 include("categorical_constructions_tests.jl")
 
+include("fixedpoint_tests.jl")
+
 end  # @testset "AlgebraicGames.jl"
