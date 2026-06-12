@@ -10,18 +10,19 @@ jobs:
     name: Julia ${{ matrix.version }} - ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     env:
-      # Cap precompile parallelism to bound peak memory: a cold-cache precompile of
-      # the heavy Enzyme/Lux stack otherwise OOMs the runner (signal 15 mid-build).
+      # Cap precompile parallelism to bound peak memory (cold-cache precompile of the
+      # Enzyme/Lux stack otherwise OOMs the runner).
       JULIA_NUM_PRECOMPILE_TASKS: 2
+      # Latest Julia runs the full suite incl. the heavy FBSDE/Enzyme tests; the 1.11
+      # floor job skips them (they OOM the free runner at runtime).
+      AG_TEST_FBSDE: ${{ matrix.fbsde }}
     strategy:
       fail-fast: false
       matrix:
-        version:
-          - '1.11'   # minimum supported (see [compat] in Project.toml)
-          - '1'      # latest stable
-        os:
-          - ubuntu-latest
-          - macOS-latest
+        include:
+          - { version: '1',    os: ubuntu-latest, fbsde: 'true'  }
+          - { version: '1',    os: macOS-latest,  fbsde: 'true'  }
+          - { version: '1.11', os: ubuntu-latest, fbsde: 'false' }   # floor check
     steps:
       - uses: actions/checkout@v4
       - uses: julia-actions/setup-julia@v2
