@@ -171,12 +171,25 @@ include("category_laws_tests.jl")
 
 include("regression_tests.jl")
 
-include("fbsde_tests.jl")
+# The FBSDE Stackelberg solver (Lux + Enzyme) is memory-heavy at runtime and OOMs
+# cold CI runners on older Julia; gate it so the floor-version job can skip it.
+if get(ENV, "AG_TEST_FBSDE", "true") == "true"
+    include("fbsde_tests.jl")
+else
+    @info "Skipping FBSDE tests (AG_TEST_FBSDE != true)"
+end
 
 include("ethical_tests.jl")
 
 include("strategic_vaccination_tests.jl")
 
 include("categorical_constructions_tests.jl")
+
+include("fixedpoint_tests.jl")
+include("externality_tests.jl")
+include("coarsegrain_tests.jl")
+include("institutions_tests.jl")
+include("rewiring_tests.jl")
+include("observation_tests.jl")
 
 end  # @testset "AlgebraicGames.jl"

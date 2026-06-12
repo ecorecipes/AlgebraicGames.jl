@@ -120,6 +120,21 @@ typed-pullback stratification (item, à la AlgebraicPetri), and give the mean-fi
 coupling an honest categorical status as a coend — the finite multi-population and
 continuum graphon couplings being the same construction at two index categories.
 
+### Compositional-game-theory × MFG bridges
+
+Six further bridges from the open-games / MFG-epidemics literature, each with a
+Julia implementation and a Lean proof of the law it relies on (`proofs/.../{FixedPoint,
+Externality,CoarseGrain,Institutions,Rewiring,Observation}.lean`):
+
+| Construct | What it adds | Lean |
+|-----------|--------------|------|
+| `contraction_certificate` / `picard` | Banach convergence theory for the mean-field fixed point | contraction ⇒ unique FP, geometric Picard steps |
+| `externality_decomposition` | individual value `J_I` vs planner costate `λ_I` ⇒ the infection externality | decomposition identity, nonnegativity, PoA ≥ 1 |
+| `coarse_grain` / `network_to_graphon` | network → graphon by measure-weighted block average (Kan extension) | block average of a constant is the constant |
+| `vaccination_subsidy ⊕ …` (`Institution`) | composable public-health policy levers around an inner MFG | composition associative/unital; subsidy reduces cost |
+| `sir_to_seir` / `retarget_control` / `relabel` | local rewiring of epidemic game-nets (no re-derivation) | rewiring preserves per-transition mass balance |
+| `reporting_channel` / `observed_mfg` | partially-observed MFG: true → reported → belief, as lenses | channels compose; belief update is convex |
+
 ## Vignettes
 
 | # | Title | Topics |

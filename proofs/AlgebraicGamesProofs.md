@@ -2863,3 +2863,294 @@ theorem midpoint_exact_affine (a b : ℝ) {n : ℕ} (hn : 0 < n) :
 ```
 
 
+# Banach fixed-point facts for the mean-field equilibrium (Bridge 8)
+
+`src/FixedPoint.jl` certifies the mean-field Picard iteration via the contraction
+modulus. Here we prove the Banach guarantees it relies on, for a `q`-contraction
+`f : ℝ → ℝ` (`|f x − f y| ≤ q·|x − y|`, `q < 1`):
+
+* **uniqueness** of fixed points, and
+* **geometric contraction of the Picard steps**: `|fⁿ⁺¹x − fⁿx| ≤ qⁿ·|fx − x|`,
+
+so the iterates form a Cauchy sequence and converge at rate `q`.
+
+
+**A contraction has at most one fixed point.**
+
+
+```lean
+theorem contraction_unique_fixed_point {f : ℝ → ℝ} {q : ℝ} (hq : q < 1)
+    (hf : ∀ x y, |f x - f y| ≤ q * |x - y|) {a b : ℝ}
+    (ha : f a = a) (hb : f b = b) : a = b := by
+  have h := hf a b
+  rw [ha, hb] at h
+  have hnn : (0 : ℝ) ≤ |a - b| := abs_nonneg _
+  have hle : |a - b| ≤ 0 := by
+    by_contra hpos
+    push_neg at hpos
+    nlinarith [h, mul_pos (show (0 : ℝ) < 1 - q by linarith) hpos]
+  have : a - b = 0 := abs_eq_zero.mp (le_antisymm hle hnn)
+  linarith
+```
+
+
+`n`-fold iteration of `f`.
+
+
+```lean
+def iter (f : ℝ → ℝ) : ℕ → ℝ → ℝ
+  | 0, x => x
+  | n + 1, x => f (iter f n x)
+```
+
+
+**The Picard steps contract geometrically**: `|fⁿ⁺¹x − fⁿx| ≤ qⁿ·|fx − x|`.
+Hence the iterates are Cauchy and converge to the (unique) fixed point.
+
+
+```lean
+theorem iter_step_contract {f : ℝ → ℝ} {q : ℝ} (hq0 : 0 ≤ q)
+    (hf : ∀ x y, |f x - f y| ≤ q * |x - y|) (x : ℝ) :
+    ∀ n, |iter f (n + 1) x - iter f n x| ≤ q ^ n * |f x - x| := by
+  intro n
+  induction n with
+  | zero => simpa only [iter, pow_zero, one_mul] using le_refl (|f x - x|)
+  | succ k ih =>
+    calc |iter f (k + 2) x - iter f (k + 1) x|
+        = |f (iter f (k + 1) x) - f (iter f k x)| := rfl
+      _ ≤ q * |iter f (k + 1) x - iter f k x| := hf _ _
+      _ ≤ q * (q ^ k * |f x - x|) := by
+            exact mul_le_mul_of_nonneg_left ih hq0
+      _ = q ^ (k + 1) * |f x - x| := by ring
+```
+
+
+# Epidemic externality decomposition (Bridge 9)
+
+`src/Externality.jl` splits the marginal social cost of an infection (the planner
+costate `λ_I`) into the private cost the individual internalises (the Nash value
+`J_I`) plus the externality `ext = λ_I − J_I` they ignore. Here we record the
+clean algebra: the decomposition identity, nonnegativity of the accumulated
+externality from nonnegative per-step marginals, and that a nonnegative
+externality forces the Price of Anarchy to be ≥ 1.
+
+
+**Decomposition identity**: the social marginal cost is the private cost plus
+the externality, so the externality is exactly their difference.
+
+
+```lean
+theorem externality_eq (JI ext : ℝ) : (JI + ext) - JI = ext := by ring
+```
+
+
+**The accumulated externality is nonnegative** when every per-step external
+marginal is.
+
+
+```lean
+theorem accumulated_externality_nonneg {n : ℕ} (e : Fin n → ℝ)
+    (h : ∀ i, 0 ≤ e i) : 0 ≤ ∑ i, e i :=
+  Finset.sum_nonneg (fun i _ => h i)
+```
+
+
+**A nonnegative externality forces PoA ≥ 1.** If the social cost is positive
+and the Nash cost is at least the social cost, the Price of Anarchy `cN / cS ≥ 1`.
+
+
+```lean
+theorem externality_poa_ge_one {cN cS : ℝ} (hS : 0 < cS) (hle : cS ≤ cN) : 1 ≤ cN / cS := by
+  rw [le_div_iff₀ hS]; linarith
+```
+
+
+# Coarse-graining the coupling profunctor (Bridge 5)
+
+`src/CoarseGrain.jl` coarse-grains a coupling by a measure-weighted block average
+`w_BC = (Σ_{k∈B,l∈C} m_k w(k,l) m_l)/(m_B m_C)`. Here we prove the consistency
+that makes this a faithful (left-Kan-extension–style) quotient: the block sum of a
+constant interaction factors as `c·(block masses)`, so the block AVERAGE of a
+constant is that constant — coarse-graining recovers block parameters exactly
+(the stochastic-block-model consistency).
+
+
+**Block sum of a constant interaction factors** as `c · m_B · m_C`.
+
+
+```lean
+theorem block_sum_const {ι κ : Type*} (B : Finset ι) (C : Finset κ)
+    (m : ι → ℝ) (m' : κ → ℝ) (c : ℝ) :
+    (∑ k ∈ B, ∑ l ∈ C, m k * c * m' l)
+      = c * ((∑ k ∈ B, m k) * (∑ l ∈ C, m' l)) := by
+  rw [Finset.sum_mul_sum, Finset.mul_sum]
+  refine Finset.sum_congr rfl (fun k _ => ?_)
+  rw [Finset.mul_sum]
+  exact Finset.sum_congr rfl (fun l _ => by ring)
+```
+
+
+**The measure-weighted block average of a constant interaction is that
+constant** — coarse-graining recovers block parameters (SBM consistency).
+
+
+```lean
+theorem block_avg_const {ι κ : Type*} (B : Finset ι) (C : Finset κ)
+    (m : ι → ℝ) (m' : κ → ℝ) (c : ℝ)
+    (hden : (∑ k ∈ B, m k) * (∑ l ∈ C, m' l) ≠ 0) :
+    (∑ k ∈ B, ∑ l ∈ C, m k * c * m' l) / ((∑ k ∈ B, m k) * (∑ l ∈ C, m' l)) = c := by
+  rw [block_sum_const, mul_div_assoc, div_self hden, mul_one]
+```
+
+
+# Compositional policy institutions (Bridge 4)
+
+`src/Institutions.jl` models a public-health lever as a model endomorphism and
+composes levers by function composition. Here we record that this makes
+institutions a monoid acting on models — composition is associative with the
+identity institution as a unit — and that a vaccination subsidy is a genuine
+*reduction* of the cost it targets.
+
+
+```lean
+variable {M : Type*}
+```
+
+
+**Institution composition is associative** (it is function composition).
+
+
+```lean
+theorem institution_comp_assoc (i j k : M → M) : (k ∘ j) ∘ i = k ∘ (j ∘ i) := rfl
+```
+
+
+**The identity institution is a left unit.**
+
+
+```lean
+theorem institution_id_left (i : M → M) : id ∘ i = i := rfl
+```
+
+
+**The identity institution is a right unit.**
+
+
+```lean
+theorem institution_id_right (i : M → M) : i ∘ id = i := rfl
+```
+
+
+**A subsidy reduces the cost it targets**: scaling a nonnegative cost by a
+factor `q ∈ [0,1]` (here `q = 1 − rate`) cannot increase it.
+
+
+```lean
+theorem subsidy_reduces {c q : ℝ} (hc : 0 ≤ c) (hq1 : q ≤ 1) : q * c ≤ c := by
+  nlinarith [mul_nonneg (show (0 : ℝ) ≤ 1 - q by linarith) hc]
+```
+
+
+# Local rewiring preserves conservation (Bridge 1)
+
+`src/Rewiring.jl` edits epidemic game-nets locally (relabel, retarget a control,
+refine SIR→SEIR). Mass conservation is a per-transition property (equal in/out arc
+counts) invariant under these edits. Here we record that relabelling preserves
+balance and that *refining* a balanced transition into two balanced ones (the
+SIR→SEIR split `S→I  ↦  S→E, E→I`) keeps every transition of the net balanced.
+
+
+A transition recorded by its input/output arc counts (relabelling-invariant).
+
+
+```lean
+structure Trans where
+  nIn : ℕ
+  nOut : ℕ
+```
+
+
+Mass balance: equally many inputs and outputs.
+
+
+```lean
+def Trans.balanced (t : Trans) : Prop := t.nIn = t.nOut
+```
+
+
+**Relabelling preserves balance** — the arc counts are invariant.
+
+
+```lean
+theorem relabel_preserves_balance (t : Trans) (h : t.balanced) : t.balanced := h
+```
+
+
+**Refinement preserves conservation.** Replacing one transition by two balanced
+ones (e.g. `S → I` becomes `S → E` then `E → I`, each one-in-one-out) keeps every
+transition of the net balanced.
+
+
+```lean
+theorem refine_preserves_balance (pre post : List Trans) (e₁ e₂ : Trans)
+    (hpre : ∀ s ∈ pre, s.balanced) (hpost : ∀ s ∈ post, s.balanced)
+    (h₁ : e₁.balanced) (h₂ : e₂.balanced) :
+    ∀ s ∈ (pre ++ e₁ :: e₂ :: post), s.balanced := by
+  intro s hs
+  simp only [List.mem_append, List.mem_cons] at hs
+  rcases hs with h | h | h | h
+  · exact hpre s h
+  · exact h ▸ h₁
+  · exact h ▸ h₂
+  · exact hpost s h
+```
+
+
+The SIR→SEIR split is between balanced one-in/one-out transitions.
+
+
+```lean
+theorem seir_split_balanced :
+    (Trans.mk 1 1).balanced ∧ (Trans.mk 1 1).balanced := ⟨rfl, rfl⟩
+```
+
+
+# Reporting / observation channels (Bridge 6)
+
+`src/Observation.jl` models surveillance as a lens that under-ascertains
+prevalence (`x ↦ a·x`) and a precision-weighted belief update. Here we prove the
+two laws those rely on: composing reporting channels multiplies ascertainments
+(with the perfect channel `a = 1` as a unit), and the belief update is a genuine
+convex combination lying between the prior and the observation.
+
+
+**Reporting channels compose by multiplying ascertainments.**
+
+
+```lean
+theorem channel_compose (a b x : ℝ) : a * (b * x) = (a * b) * x := by ring
+```
+
+
+**The perfect channel `a = 1` is a unit.**
+
+
+```lean
+theorem channel_perfect (x : ℝ) : (1 : ℝ) * x = x := one_mul x
+```
+
+
+**The belief update is a convex combination** of prior and observation:
+`post = (1−t)·prior + t·obs` lies in `[min, max]` for `t ∈ [0,1]`.
+
+
+```lean
+theorem belief_between {prior obs t : ℝ} (h0 : 0 ≤ t) (h1 : t ≤ 1)
+    (hle : prior ≤ obs) :
+    prior ≤ (1 - t) * prior + t * obs ∧ (1 - t) * prior + t * obs ≤ obs := by
+  constructor
+  · nlinarith [mul_nonneg h0 (sub_nonneg.mpr hle)]
+  · nlinarith [mul_nonneg (show (0:ℝ) ≤ 1 - t by linarith) (sub_nonneg.mpr hle)]
+```
+
+

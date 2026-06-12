@@ -8,6 +8,12 @@ import AlgebraicGamesProofs.DiscreteTimeOpenGames
 import AlgebraicGamesProofs.OpenGameCospan
 import AlgebraicGamesProofs.Stratification
 import AlgebraicGamesProofs.Coend
+import AlgebraicGamesProofs.FixedPoint
+import AlgebraicGamesProofs.Externality
+import AlgebraicGamesProofs.CoarseGrain
+import AlgebraicGamesProofs.Institutions
+import AlgebraicGamesProofs.Rewiring
+import AlgebraicGamesProofs.Observation
 
 /-!
 # AlgebraicGamesProofs
@@ -29,6 +35,12 @@ a compositional game theory framework for mean field epidemic games.
 | **OpenGameCospan** | Composition by pushout: universal property, unit iso, conservation | ✓ |
 | **Stratification** | Typed-pullback stratification: pullback UP, identity-leg iso | ✓ |
 | **Coend** | Mean-field coupling as a coend: bilinearity, graphon-limit exactness | ✓ |
+| **FixedPoint** | Banach: contraction ⇒ unique fixed point, geometric Picard steps | ✓ |
+| **Externality** | Externality decomposition, accumulated nonnegativity, PoA ≥ 1 | ✓ |
+| **CoarseGrain** | Network→graphon block-average: constant-recovery consistency | ✓ |
+| **Institutions** | Policy institutions: composition associative/unital, subsidy reduces cost | ✓ |
+| **Rewiring** | Local rewiring preserves per-transition mass balance | ✓ |
+| **Observation** | Reporting channels compose; belief update is convex | ✓ |
 
 ## References
 
