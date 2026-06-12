@@ -9,6 +9,10 @@ jobs:
   test:
     name: Julia ${{ matrix.version }} - ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
+    env:
+      # Cap precompile parallelism to bound peak memory: a cold-cache precompile of
+      # the heavy Enzyme/Lux stack otherwise OOMs the runner (signal 15 mid-build).
+      JULIA_NUM_PRECOMPILE_TASKS: 2
     strategy:
       fail-fast: false
       matrix:
@@ -26,6 +30,8 @@ jobs:
       - uses: julia-actions/cache@v2
       - uses: julia-actions/julia-buildpkg@v1
       - uses: julia-actions/julia-runtest@v1
+        with:
+          coverage: false   # coverage instrumentation ~doubles compile time/memory
 
   lean:
     name: Lean proofs
