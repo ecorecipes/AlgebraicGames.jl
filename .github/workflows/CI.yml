@@ -19,10 +19,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        version: ['1']                       # latest stable: full suite (incl. FBSDE)
+        os: [ubuntu-latest, macOS-latest]
+        fbsde: ['true']
         include:
-          - { version: '1',    os: ubuntu-latest, fbsde: 'true'  }
-          - { version: '1',    os: macOS-latest,  fbsde: 'true'  }
-          - { version: '1.11', os: ubuntu-latest, fbsde: 'false' }   # floor check
+          # 1.11 floor check (ubuntu only), skipping the OOM-prone FBSDE tests.
+          - version: '1.11'
+            os: ubuntu-latest
+            fbsde: 'false'
     steps:
       - uses: actions/checkout@v4
       - uses: julia-actions/setup-julia@v2
