@@ -5,28 +5,22 @@ on:
       - main
     tags: ['*']
   pull_request:
+env:
+  # Cap precompile parallelism to bound peak memory (cold-cache precompile of the
+  # Enzyme/Lux stack otherwise OOMs the runner).
+  JULIA_NUM_PRECOMPILE_TASKS: 2
 jobs:
   test:
     name: Julia ${{ matrix.version }} - ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    env:
-      # Cap precompile parallelism to bound peak memory (cold-cache precompile of the
-      # Enzyme/Lux stack otherwise OOMs the runner).
-      JULIA_NUM_PRECOMPILE_TASKS: 2
-      # Latest Julia runs the full suite incl. the heavy FBSDE/Enzyme tests; the 1.11
-      # floor job skips them (they OOM the free runner at runtime).
-      AG_TEST_FBSDE: ${{ matrix.fbsde }}
     strategy:
       fail-fast: false
       matrix:
-        version: ['1']                       # latest stable: full suite (incl. FBSDE)
-        os: [ubuntu-latest, macOS-latest]
-        fbsde: ['true']
-        include:
-          # 1.11 floor check (ubuntu only), skipping the OOM-prone FBSDE tests.
-          - version: '1.11'
-            os: ubuntu-latest
-            fbsde: 'false'
+        version:
+          - '1'      # latest stable: full suite (including the FBSDE/Enzyme tests)
+        os:
+          - ubuntu-latest
+          - macOS-latest
     steps:
       - uses: actions/checkout@v4
       - uses: julia-actions/setup-julia@v2
@@ -37,6 +31,23 @@ jobs:
       - uses: julia-actions/julia-runtest@v1
         with:
           coverage: false   # coverage instrumentation ~doubles compile time/memory
+
+  floor:
+    name: Julia 1.11 floor (no FBSDE)
+    runs-on: ubuntu-latest
+    env:
+      # The FBSDE/Enzyme tests OOM the free runner at runtime on the floor version.
+      AG_TEST_FBSDE: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: '1.11'   # minimum supported (see [compat] in Project.toml)
+      - uses: julia-actions/cache@v2
+      - uses: julia-actions/julia-buildpkg@v1
+      - uses: julia-actions/julia-runtest@v1
+        with:
+          coverage: false
 
   lean:
     name: Lean proofs
