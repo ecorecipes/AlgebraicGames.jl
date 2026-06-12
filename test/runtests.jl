@@ -185,6 +185,8 @@ include("strategic_vaccination_tests.jl")
 
 include("categorical_constructions_tests.jl")
 
+include("mixed_games_tests.jl")
+
 include("fixedpoint_tests.jl")
 include("externality_tests.jl")
 include("coarsegrain_tests.jl")

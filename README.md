@@ -89,10 +89,12 @@ open games needs more structure:
 
 ### Categorical constructions (composition · stratification · coupling)
 
-Three of the items above are now load-bearing rather than aspirational. Each has a
-Julia implementation **and** a Lean formalization of the universal property /
-algebra it relies on (`proofs/.../OpenGameCospan.lean`, `Stratification.lean`,
-`Coend.lean`; `test/categorical_constructions_tests.jl`).
+All five items of the note above are now load-bearing rather than aspirational
+(item 5 — mean-field feedback as a Banach fixed point, *not* a categorical trace —
+is `mean_field_trace` / `FixedPoint.jl`). Each construction has a Julia
+implementation **and** a Lean formalization of the universal property / algebra it
+relies on (`proofs/.../OpenGameCospan.lean`, `Stratification.lean`, `Coend.lean`,
+`MixedGames.lean`; `test/categorical_constructions_tests.jl`, `mixed_games_tests.jl`).
 
 ```julia
 # 1. Composition by PUSHOUT — open game nets as a category of structured cospans.
@@ -113,12 +115,25 @@ mean_field_coend(gg, P)                            # Zᵏ = ∫ˡ w(k,l)·F(l)·
 graphon_coend(kernel, feature, x)                  # the continuum (K→∞) graphon limit
 #   Lean: coend bilinearity / additivity / positivity / monotonicity,
 #   and the midpoint quadrature is exact for affine integrands (graphon-limit consistency).
+
+# 4. MIXED ACSet/open-game category — boundary with forward AND backward ports.
+B_in  = GameBoundary(forward=Symbol[],   backward=[:reg_cost])      # note item 1
+B_mid = GameBoundary(forward=[:λ],       backward=[:social_value])  # forward state + payoff/costate wire
+leader, follower = stackelberg_morphisms()                          # leader ⊚ follower wires λ forward, value backward
+stack = hcompose(leader, follower)                                  # note items 2,3
+semantics(stack)                                                    # the executable Lens — note item 4
+#   Lean: the semantics functor preserves identity & composition (functorial),
+#   horizontal composition is associative/unital, and the double-category
+#   interchange law holds (all from the lens category + interchange laws).
 ```
 
-These replace the name-mangling composition (item 3 of the note), implement the
-typed-pullback stratification (item, à la AlgebraicPetri), and give the mean-field
-coupling an honest categorical status as a coend — the finite multi-population and
-continuum graphon couplings being the same construction at two index categories.
+These realize the note's five items: pushout composition (3), typed-pullback
+stratification (2, à la AlgebraicPetri), the mean-field coupling as a coend (the
+finite and continuum graphon couplings being the same construction), a **boundary
+schema with forward *and* backward/payoff ports** (1) carried by `OpenGameMorphism`,
+a **double category** of lens-decorated cospans with the interchange law (2), and a
+**functor to the executable layer** (`semantics`, functorial) (4); item 5 (the
+fixed-point feedback) is `mean_field_trace`/`FixedPoint.jl`, honestly *not* a trace.
 
 ### Compositional-game-theory × MFG bridges
 

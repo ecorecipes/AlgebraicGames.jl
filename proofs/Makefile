@@ -18,7 +18,8 @@ LEAN_FILES = \
 	AlgebraicGamesProofs/CoarseGrain.lean \
 	AlgebraicGamesProofs/Institutions.lean \
 	AlgebraicGamesProofs/Rewiring.lean \
-	AlgebraicGamesProofs/Observation.lean
+	AlgebraicGamesProofs/Observation.lean \
+	AlgebraicGamesProofs/MixedGames.lean
 
 .PHONY: build mdgen html pdf all clean
 
