@@ -6,5 +6,4 @@ vignettes/*/*_files/libs/
 vignettes_old/
 proofs/.lake/
 proofs/lake-packages/
-proofs/lake-manifest.json
 proofs/build/
