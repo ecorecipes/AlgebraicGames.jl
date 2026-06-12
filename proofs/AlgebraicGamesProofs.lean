@@ -8,6 +8,7 @@ import AlgebraicGamesProofs.DiscreteTimeOpenGames
 import AlgebraicGamesProofs.OpenGameCospan
 import AlgebraicGamesProofs.Stratification
 import AlgebraicGamesProofs.Coend
+import AlgebraicGamesProofs.MixedGames
 import AlgebraicGamesProofs.FixedPoint
 import AlgebraicGamesProofs.Externality
 import AlgebraicGamesProofs.CoarseGrain
@@ -35,6 +36,7 @@ a compositional game theory framework for mean field epidemic games.
 | **OpenGameCospan** | Composition by pushout: universal property, unit iso, conservation | ✓ |
 | **Stratification** | Typed-pullback stratification: pullback UP, identity-leg iso | ✓ |
 | **Coend** | Mean-field coupling as a coend: bilinearity, graphon-limit exactness | ✓ |
+| **MixedGames** | Open-game decoration: semantics functor functorial, interchange | ✓ |
 | **FixedPoint** | Banach: contraction ⇒ unique fixed point, geometric Picard steps | ✓ |
 | **Externality** | Externality decomposition, accumulated nonnegativity, PoA ≥ 1 | ✓ |
 | **CoarseGrain** | Network→graphon block-average: constant-recovery consistency | ✓ |

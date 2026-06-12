@@ -35,6 +35,7 @@ include("GameNets.jl")
 include("CategoricalGames.jl")
 include("Rewiring.jl")
 include("OpenGameComposition.jl")
+include("MixedGames.jl")
 include("ACSetGames.jl")
 include("StrategicVaccinationGames.jl")
 include("Institutions.jl")
@@ -117,6 +118,9 @@ export relabel, retarget_control, sir_to_seir
 export GameCospan, open_game_net, identity_cospan
 export compose_cospan, tensor_cospan, ⋄, ⊠
 export cospan_states, cospan_vectorfield, cospan_signature, cospan_isomorphic
+# Mixed ACSet/open-game category: boundary-decorated morphisms + semantics functor
+export GameBoundary, OpenGameMorphism, open_morphism, identity_morphism, boundary
+export semantics, hcompose, tensor_morphism, stackelberg_morphisms
 export generate_vectorfield, generate_running_cost
 export sir_game, seird_game, nash_npi_game, stackelberg_npi_game
 
