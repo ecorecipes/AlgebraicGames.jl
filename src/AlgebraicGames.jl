@@ -27,14 +27,20 @@ include("Lenses.jl")
 include("OpenGames.jl")
 include("Equilibria.jl")
 include("MeanFieldGames.jl")
+include("FixedPoint.jl")
+include("Externality.jl")
+include("Observation.jl")
 include("StrategicVaccination.jl")
 include("GameNets.jl")
 include("CategoricalGames.jl")
+include("Rewiring.jl")
 include("OpenGameComposition.jl")
 include("ACSetGames.jl")
 include("StrategicVaccinationGames.jl")
+include("Institutions.jl")
 include("Stratification.jl")
 include("ProfunctorCoupling.jl")
+include("CoarseGrain.jl")
 include("Examples.jl")
 include("EthicalEpidemics.jl")
 
@@ -58,10 +64,15 @@ export MFGProblem, MFGSolution, StackelbergMFG
 export forward_sweep, backward_sweep, compute_control
 export solve_nash_mfg, solve_social_optimum, solve_stackelberg_mfg
 export mean_field_trace
+export contraction_modulus, contraction_certificate, picard, geometric_rate
+export externality_decomposition
+export reporting_channel, report, belief_update, observed_mfg
 # Strategic Vaccination & Socialization MFG (Liu & Dayanıklı 2026)
 export StrategicVaccinationMFG, StrategicVaccinationSolution
 export solve_strategic_vaccination, sv_jump_time, sv_count_jumps
 export strategic_vaccination_datainformed, strategic_vaccination_single, strategic_vaccination_incorp
+export Institution, apply, identity_institution, compose_institutions, ⊕
+export vaccination_subsidy, distancing_guideline, information_campaign
 # Strategic Vaccination — categorical representation + lowering
 export StrategicVaccinationGame, strategic_vaccination_game, strategic_vaccination_game_net
 export to_strategic_vaccination_mfg, strategic_vaccination_forward
@@ -72,6 +83,7 @@ export TypedGameNet, typed_game_net, type_of, pullback_states
 export stratify, strategic_vaccination_stratified
 # Mean-field coupling as a profunctor/coend
 export ProfunctorCoupling, coend, mean_field_coend, graphon_coend, sample_graphon
+export coarse_grain, block_feature, network_to_graphon
 export sir_npi_nash, sir_npi_social_optimum, sir_npi_stackelberg
 export sir_vaccination_nash, sir_vaccination_social_optimum
 export sir_vaccination_finite_n_best_response
@@ -100,6 +112,7 @@ export outgoing_transitions, transition_controls
 export CostGameNet, GameCostTerm, add_cost!, player_costs
 export compose_games_sequential, compose_games_parallel
 export to_open_game
+export relabel, retarget_control, sir_to_seir
 # Open game nets as a category of cospans (pushout composition)
 export GameCospan, open_game_net, identity_cospan
 export compose_cospan, tensor_cospan, ⋄, ⊠
