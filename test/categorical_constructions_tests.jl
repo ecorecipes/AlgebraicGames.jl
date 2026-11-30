@@ -6,8 +6,10 @@
         dg = DynamicGameNet([S, I, R])
         add_transition!(dg, Symbol(tag, :_inf), β, [S, I], [I, I])
         add_transition!(dg, Symbol(tag, :_rec), γ, [I], [R])
-        set_initial!(dg, S, 0.99); set_initial!(dg, I, 0.01); set_initial!(dg, R, 0.0)
-        CostGameNet(dg)
+        set_initial!(dg, S, 0.99)
+        set_initial!(dg, I, 0.01)
+        set_initial!(dg, R, 0.0)
+        return CostGameNet(dg)
     end
 
     @testset "Item 1 — pushout composition of open game nets" begin
@@ -39,7 +41,7 @@
 
         # Non-composable feet are rejected.
         wide = open_game_net(_region(:d, 0.5, 0.25); left=[:d_S, :d_I], right=[:d_R])
-        @test_throws ErrorException g ⋄ wide
+        @test_throws GameInterfaceMismatchError g ⋄ wide
     end
 
     @testset "Item 2 — typed-pullback stratification" begin
@@ -60,7 +62,7 @@
         nd = length(AlgebraicGames.all_decisions(strat))
         dm = vf(fill(0.3, 18), fill(0.5, nd), 0.0)
         for k in 0:5                          # six groups, three compartments each
-            @test abs(sum(dm[3k+1:3k+3])) < 1e-12
+            @test abs(sum(dm[(3k + 1):(3k + 3)])) < 1e-12
         end
 
         # Genuine pullback (fibered product), not a blind product: a base SIR typed
@@ -77,7 +79,7 @@
         @test length(pb) < AlgebraicGames.nstates(sirnet) * 9   # < blind product (27)
 
         # Untyped compartments are rejected.
-        @test_throws ErrorException typed_game_net(sirnet; types=Dict(:g1_S => :S))
+        @test_throws InvalidGameNetError typed_game_net(sirnet; types=Dict(:g1_S => :S))
     end
 
     @testset "Item 3 — mean-field coupling as a profunctor coend" begin
@@ -91,8 +93,10 @@
 
         # Coend is bilinear in the feature functor (a profunctor/colimit property).
         Pc = ProfunctorCoupling(3, [1.0 0.5 0.2; 0.3 1.0 0.4; 0.1 0.6 1.0], [0.3, 0.3, 0.4])
-        f1 = [0.1, 0.2, 0.3]; f2 = [0.5, 0.1, 0.4]
-        @test coend(Pc, 2.0 .* f1 .+ 3.0 .* f2) ≈ 2.0 .* coend(Pc, f1) .+ 3.0 .* coend(Pc, f2)
+        f1 = [0.1, 0.2, 0.3]
+        f2 = [0.5, 0.1, 0.4]
+        @test coend(Pc, 2.0 .* f1 .+ 3.0 .* f2) ≈
+              2.0 .* coend(Pc, f1) .+ 3.0 .* coend(Pc, f2)
 
         # Positivity: a nonnegative profunctor against a nonnegative feature.
         @test all(coend(Pc, [0.1, 0.2, 0.3]) .>= 0)
@@ -107,10 +111,9 @@
             Pk = sample_graphon(kernel, K)
             feat = [feature((l - 0.5) / K) for l in 1:K]
             kidx = argmin(abs.([(l - 0.5) / K for l in 1:K] .- x0))
-            abs(coend(Pk, feat)[kidx] - Z_int)
+            return abs(coend(Pk, feat)[kidx] - Z_int)
         end
         @test issorted(errs, rev=true)     # monotone convergence
         @test errs[end] < 1e-4             # accurate in the limit
     end
-
 end

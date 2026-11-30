@@ -23,13 +23,15 @@ Formalises the governance and social-choice laws of `SocioEcologicalGames.jl/src
 * **Condorcet Winner Uniqueness** (`condorcet_winner_unique`): a tournament admits at most one
   Condorcet winner.
 * **Schulze Beatpath Strict Order** (`schulze_beats_irrefl`, `schulze_beats_asymm`,
-  `schulze_beats_trans`): whenever strongest-path strengths satisfy the tropical ultrametric
-  inequality `min (p a b) (p b c) ≤ p a c`, the Schulze relation `p a b > p b a` is a strict
-  partial order (irreflexive, asymmetric, transitive).
-* **Schulze Monotonicity** (`schulze_step_monotone`, `schulze_strongest_monotone`): increasing
+  `schulze_beats_trans`, `schulzeIter_ultrametric`, `schulze_beats_trans_of_iter`):
+  the `m`-step Floyd–Warshall relaxation `schulzeIter p₀ m` always satisfies the tropical
+  ultrametric inequality `min (p a b) (p b c) ≤ p a c`, so `SchulzeBeats (schulzeIter p₀ m)`
+  is unconditionally a strict partial order (irreflexive, asymmetric, transitive).
+* **Schulze Monotonicity** (`schulze_relax_monotone`, `schulze_iter_monotone`): increasing
   pairwise support weakly increases every strongest-path strength.
-* **Schulze Condorcet Consistency** (`schulze_condorcet_consistent`): a Condorcet winner strictly
-  beats every other alternative in the Schulze ranking.
+* **Schulze Condorcet Consistency** (`schulze_condorcet_consistent`,
+  `schulze_condorcet_consistent_of_winner`): a Condorcet winner under `d ≥ 0` strictly
+  beats every other alternative under `schulzeIter (schulzeInit d) m`.
 
 These are exact finite-model results over `ℝ`, not a verification of floating-point arithmetic.
 -/
@@ -272,5 +274,104 @@ theorem schulze_condorcet_consistent {m : ℕ} (p₀ : Fin m → Fin m → ℝ) 
       (lt_of_le_of_lt hdiag (hout_pos y hyw))
       m y
   exact lt_of_lt_of_le h1 (le_schulzeIter p₀ m w y)
+
+/-- Winning-votes initialisation of the Schulze beatpath matrix from raw pairwise counts `d`
+(matching `SocioEcologicalGames.jl/src/mcda_social.jl:schulze_ranking`). -/
+noncomputable def schulzeInit {m : ℕ} (d : Fin m → Fin m → ℝ) (a b : Fin m) : ℝ :=
+  if d b a < d a b then d a b else 0
+
+/-- **End-to-end Schulze Condorcet Consistency** directly from `IsCondorcetWinner d w`
+and nonnegativity of pairwise counts `d`: initializing with winning votes `schulzeInit d`
+guarantees that `w` strictly beats every `y ≠ w` in `schulzeIter (schulzeInit d) m`. -/
+theorem schulze_condorcet_consistent_of_winner {m : ℕ} (d : Fin m → Fin m → ℝ) (w : Fin m)
+    (hnn : ∀ a b : Fin m, 0 ≤ d a b) (hcw : IsCondorcetWinner d w) :
+    ∀ y : Fin m, y ≠ w → SchulzeBeats (schulzeIter (schulzeInit d) m) w y := by
+  refine schulze_condorcet_consistent (schulzeInit d) w ?_ ?_ ?_
+  · simp [schulzeInit]
+  · intro x hxw
+    have hlt : d x w < d w x := hcw x hxw
+    have hnot : ¬ d w x < d x w := not_lt_of_gt hlt
+    simp [schulzeInit, hnot]
+  · intro y hyw
+    have hlt : d y w < d w y := hcw y hyw
+    have hpos : 0 < d w y := lt_of_le_of_lt (hnn y w) hlt
+    simp [schulzeInit, hlt, hpos]
+
+/-- Floyd–Warshall invariant: `p` satisfies the tropical ultrametric inequality for every
+intermediate pivot `b` with `b.val < k`. -/
+def IsUltrametricUpTo {m : ℕ} (p : Fin m → Fin m → ℝ) (k : ℕ) : Prop :=
+  ∀ a b c : Fin m, b.val < k → min (p a b) (p b c) ≤ p a c
+
+private theorem schulzeRelax_pivot_left {m : ℕ} (p : Fin m → Fin m → ℝ) (v a : Fin m) :
+    schulzeRelax p v a v = p a v := by
+  unfold schulzeRelax
+  exact max_eq_left (min_le_left _ _)
+
+private theorem schulzeRelax_pivot_right {m : ℕ} (p : Fin m → Fin m → ℝ) (v c : Fin m) :
+    schulzeRelax p v v c = p v c := by
+  unfold schulzeRelax
+  exact max_eq_left (min_le_right _ _)
+
+private theorem schulzeRelax_preserves_ultrametricUpTo {m : ℕ} (p : Fin m → Fin m → ℝ)
+    {k : ℕ} (hk : k < m) (ih : IsUltrametricUpTo p k) :
+    IsUltrametricUpTo (schulzeRelax p ⟨k, hk⟩) (k + 1) := by
+  set v : Fin m := ⟨k, hk⟩
+  intro a b c hb
+  by_cases hbv : b.val = k
+  · have heq : b = v := Fin.ext hbv
+    subst heq
+    rw [schulzeRelax_pivot_left, schulzeRelax_pivot_right]
+    exact le_max_right _ _
+  · have hbk : b.val < k := by omega
+    -- Case-split on which branch achieves each `max` in `schulzeRelax p v a b` and `schulzeRelax p v b c`
+    have h1 : min (p a b) (p b c) ≤ schulzeRelax p v a c :=
+      le_trans (ih a b c hbk) (le_max_left _ _)
+    have h2 : min (p a b) (min (p b v) (p v c)) ≤ schulzeRelax p v a c := by
+      have hassoc : min (p a b) (min (p b v) (p v c)) = min (min (p a b) (p b v)) (p v c) :=
+        (min_assoc _ _ _).symm
+      rw [hassoc]
+      exact le_trans (min_le_min_right (p v c) (ih a b v hbk)) (le_max_right _ _)
+    have h3 : min (min (p a v) (p v b)) (p b c) ≤ schulzeRelax p v a c := by
+      rw [min_assoc]
+      exact le_trans (min_le_min_left (p a v) (ih v b c hbk)) (le_max_right _ _)
+    have h4 : min (min (p a v) (p v b)) (min (p b v) (p v c)) ≤ schulzeRelax p v a c := by
+      have hle : min (min (p a v) (p v b)) (min (p b v) (p v c)) ≤ min (p a v) (p v c) :=
+        min_le_min (min_le_left _ _) (min_le_right _ _)
+      exact le_trans hle (le_max_right _ _)
+    unfold schulzeRelax
+    rcases le_total (p a b) (min (p a v) (p v b)) with hab | hab <;>
+    rcases le_total (p b c) (min (p b v) (p v c)) with hbc | hbc
+    · rw [max_eq_right hab, max_eq_right hbc]; exact h4
+    · rw [max_eq_right hab, max_eq_left hbc]; exact h3
+    · rw [max_eq_left hab, max_eq_right hbc]; exact h2
+    · rw [max_eq_left hab, max_eq_left hbc]; exact h1
+
+/-- **Floyd–Warshall Ultrametric Soundness**: after relaxing over all `m` pivots,
+`schulzeIter p₀ m` always satisfies the tropical ultrametric inequality `IsUltrametric`. -/
+theorem schulzeIter_ultrametric {m : ℕ} (p₀ : Fin m → Fin m → ℝ) :
+    IsUltrametric (schulzeIter p₀ m) := by
+  have hstep : ∀ k : ℕ, k ≤ m → IsUltrametricUpTo (schulzeIter p₀ k) k := by
+    intro k hkm
+    induction k with
+    | zero =>
+      intro a b c hb
+      omega
+    | succ k ih =>
+      have hk : k < m := by omega
+      have hprev := ih (by omega)
+      have heq : schulzeIter p₀ (k + 1) = schulzeRelax (schulzeIter p₀ k) ⟨k, hk⟩ := by
+        funext a b
+        simp [schulzeIter, hk]
+      rw [heq]
+      exact schulzeRelax_preserves_ultrametricUpTo (schulzeIter p₀ k) hk hprev
+  intro a b c
+  exact hstep m (le_refl m) a b c b.isLt
+
+/-- **Unconditional Schulze Strict Transitivity**: the `m`-step Floyd–Warshall beatpath
+relation `SchulzeBeats (schulzeIter p₀ m)` is transitive for every initial matrix `p₀`. -/
+theorem schulze_beats_trans_of_iter {m : ℕ} (p₀ : Fin m → Fin m → ℝ) {a b c : Fin m}
+    (hab : SchulzeBeats (schulzeIter p₀ m) a b) (hbc : SchulzeBeats (schulzeIter p₀ m) b c) :
+    SchulzeBeats (schulzeIter p₀ m) a c :=
+  schulze_beats_trans (schulzeIter_ultrametric p₀) hab hbc
 
 end AlgebraicGamesProofs

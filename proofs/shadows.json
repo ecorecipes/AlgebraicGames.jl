@@ -1,0 +1,65 @@
+{
+  "library": "AlgebraicGamesProofs",
+  "claims": [
+    {
+      "id": "ag.lens-smc",
+      "module": "LensAndMonoidal",
+      "shadows": 4,
+      "source": "LensCategory.lean, MonoidalLens.lean"
+    },
+    {
+      "id": "ag.nash-spe",
+      "module": "NashAndSequential",
+      "shadows": 3,
+      "source": "NashEquilibrium.lean, DiscreteTimeOpenGames.lean"
+    },
+    {
+      "id": "ag.fb-sir",
+      "module": "ForwardBackwardAndSIR",
+      "shadows": 3,
+      "source": "ForwardBackward.lean, SIRDynamics.lean"
+    },
+    {
+      "id": "ag.welfare-externality",
+      "module": "WelfareAndExternality",
+      "shadows": 4,
+      "source": "WelfareOrdering.lean, Externality.lean"
+    },
+    {
+      "id": "ag.cospan-mixed",
+      "module": "OpenCospanAndMixed",
+      "shadows": 4,
+      "source": "OpenGameCospan.lean, MixedGames.lean"
+    },
+    {
+      "id": "ag.strat-rewire",
+      "module": "StratificationAndRewiring",
+      "shadows": 3,
+      "source": "Stratification.lean, Rewiring.lean"
+    },
+    {
+      "id": "ag.coend-coarse",
+      "module": "CoendAndCoarsening",
+      "shadows": 4,
+      "source": "Coend.lean, CoarseGrain.lean"
+    },
+    {
+      "id": "ag.fp-inst-obs",
+      "module": "FixedPointInstitutionsObservation",
+      "shadows": 3,
+      "source": "FixedPoint.lean, Institutions.lean, Observation.lean"
+    },
+    {
+      "id": "ag.coop-shapley-core",
+      "module": "CooperativeShapleyCore",
+      "shadows": 4,
+      "source": "CooperativeGames.lean"
+    },
+    {
+      "id": "ag.vcg-social-choice",
+      "module": "VCGAndSocialChoice",
+      "shadows": 4,
+      "source": "MechanismDesign.lean, SocialChoice.lean"
+    }
+  ]
+}

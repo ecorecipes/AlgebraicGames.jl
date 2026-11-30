@@ -19,16 +19,16 @@ Defines a mean field game problem with forward-backward ODE structure.
 The forward dynamics describe population evolution; the backward dynamics
 describe the value function (Nash) or social costate (SO). The FOC couples them.
 """
-struct MFGProblem
+struct MFGProblem{FF,BF,OC,RC}
     n_steps::Int
     Δt::Float64
     m0::Vector{Float64}
     J_terminal::Vector{Float64}
-    forward_dynamics::Function    # (m, u, t) -> Δm per unit time
-    backward_dynamics::Function   # (m, J_next, u, t) -> J_t
-    optimal_control::Function     # (m, J_next, t) -> u*
-    running_cost::Function        # (m, u, t) -> scalar
-    control_bounds::Tuple{Float64, Float64}
+    forward_dynamics::FF          # (m, u, t) -> Δm per unit time
+    backward_dynamics::BF         # (m, J_next, u, t) -> J_t
+    optimal_control::OC           # (m, J_next, t) -> u*
+    running_cost::RC              # (m, u, t) -> scalar
+    control_bounds::Tuple{Float64,Float64}
 end
 
 """Solution returned by MFG solvers."""
@@ -42,11 +42,11 @@ struct MFGSolution
 end
 
 """Stackelberg MFG: leader chooses λ, followers play Nash MFG under λ."""
-struct StackelbergMFG
-    make_follower::Function  # λ_traj -> MFGProblem (parameterized follower)
-    leader_cost::Function    # (m_traj, λ_traj) -> scalar
+struct StackelbergMFG{MF,LC}
+    make_follower::MF  # λ_traj -> MFGProblem (parameterized follower)
+    leader_cost::LC    # (m_traj, λ_traj) -> scalar
     λ_dim::Int
-    λ_bounds::Tuple{Float64, Float64}
+    λ_bounds::Tuple{Float64,Float64}
     n_steps::Int
     Δt::Float64
 end
@@ -57,36 +57,37 @@ end
 function forward_sweep(prob::MFGProblem, u_traj)
     m_traj = Vector{Vector{Float64}}(undef, prob.n_steps + 1)
     m_traj[1] = copy(prob.m0)
-    for t in 1:prob.n_steps
+    for t in 1:(prob.n_steps)
         dm = prob.forward_dynamics(m_traj[t], u_traj[t], t)
-        m_traj[t+1] = m_traj[t] .+ dm .* prob.Δt
+        m_traj[t + 1] = m_traj[t] .+ dm .* prob.Δt
     end
-    m_traj
+    return m_traj
 end
 
 """Backward sweep: compute value/costate trajectory given state and control."""
 function backward_sweep(prob::MFGProblem, m_traj, u_traj)
     J_traj = Vector{Vector{Float64}}(undef, prob.n_steps + 1)
     J_traj[prob.n_steps + 1] = copy(prob.J_terminal)
-    for t in prob.n_steps:-1:1
-        J_traj[t] = prob.backward_dynamics(m_traj[t], J_traj[t+1], u_traj[t], t)
+    for t in (prob.n_steps):-1:1
+        J_traj[t] = prob.backward_dynamics(m_traj[t], J_traj[t + 1], u_traj[t], t)
     end
-    J_traj
+    return J_traj
 end
 
 """Compute optimal control from FOC given state and value trajectories."""
 function compute_control(prob::MFGProblem, m_traj, J_traj)
     u_traj = Vector{Vector{Float64}}(undef, prob.n_steps)
-    for t in 1:prob.n_steps
-        u_raw = prob.optimal_control(m_traj[t], J_traj[t+1], t)
+    for t in 1:(prob.n_steps)
+        u_raw = prob.optimal_control(m_traj[t], J_traj[t + 1], t)
         u_traj[t] = clamp.(u_raw, prob.control_bounds[1], prob.control_bounds[2])
     end
-    u_traj
+    return u_traj
 end
 
 """Compute total running cost along a trajectory."""
 function total_cost(prob::MFGProblem, m_traj, u_traj)
-    sum(prob.running_cost(m_traj[t], u_traj[t], t) * prob.Δt for t in 1:prob.n_steps)
+    return sum(prob.running_cost(m_traj[t], u_traj[t], t) * prob.Δt
+               for t in 1:(prob.n_steps))
 end
 
 # --- Solvers ---
@@ -113,12 +114,20 @@ function solve_nash_mfg(prob::MFGProblem; maxiter=200, tol=1e-4, damping=0.3, ve
         J_traj = backward_sweep(prob, m_traj, u_traj)
         u_new = compute_control(prob, m_traj, J_traj)
 
-        diff = maximum(maximum(abs.(u_new[t] .- u_traj[t])) for t in 1:n)
+        diff = 0.0
+        for t in 1:n
+            dt = maximum(abs.(u_new[t] .- u_traj[t]))
+            dt > diff && (diff = dt)
+        end
         if verbose && (iter <= 5 || iter % 20 == 0)
             @printf("  Iter %4d: max|Δu| = %.4e\n", iter, diff)
         end
 
-        u_traj = [(1 - damping) .* u_traj[t] .+ damping .* u_new[t] for t in 1:n]
+        u_next = Vector{Vector{Float64}}(undef, n)
+        for t in 1:n
+            u_next[t] = (1 - damping) .* u_traj[t] .+ damping .* u_new[t]
+        end
+        u_traj = u_next
 
         if diff < tol
             # Final sweep with converged control
@@ -132,7 +141,7 @@ function solve_nash_mfg(prob::MFGProblem; maxiter=200, tol=1e-4, damping=0.3, ve
     m_traj = forward_sweep(prob, u_traj)
     J_traj = backward_sweep(prob, m_traj, u_traj)
     cost = total_cost(prob, m_traj, u_traj)
-    MFGSolution(m_traj, J_traj, u_traj, cost, false, maxiter)
+    return MFGSolution(m_traj, J_traj, u_traj, cost, false, maxiter)
 end
 
 """
@@ -144,9 +153,10 @@ but with the planner's costate equations (provided in `prob.backward_dynamics`).
 The caller should construct an MFGProblem with the social planner's backward
 dynamics and FOC, which differ from the individual's by internalizing externalities.
 """
-function solve_social_optimum(prob::MFGProblem; maxiter=200, tol=1e-4, damping=0.3, verbose=false)
+function solve_social_optimum(prob::MFGProblem; maxiter=200, tol=1e-4, damping=0.3,
+                              verbose=false)
     # Same algorithm — the difference is in the backward_dynamics and optimal_control
-    solve_nash_mfg(prob; maxiter, tol, damping, verbose)
+    return solve_nash_mfg(prob; maxiter, tol, damping, verbose)
 end
 
 """
@@ -179,15 +189,18 @@ sup-norm of the update.
 """
 function mean_field_trace(br::Function, m0; damping::Float64=0.5,
                           maxiter::Int=200, tol::Float64=1e-8, verbose::Bool=false)
-    supnorm(x) = x isa AbstractArray ? maximum(abs.(x)) : abs(x)
+    (0.0 < damping <= 1.0) ||
+        throw(ArgumentError("damping must lie in (0, 1], got $damping"))
+    supnorm(x) = x isa AbstractArray ? (isempty(x) ? 0.0 : maximum(abs, x)) : abs(x)
     m = m0
     residual = Inf
     iter = 0
     for it in 1:maxiter
         iter = it
         m_br = br(m)
+        # Measure convergence on the true fixed-point residual ‖br(m) - m‖_∞
+        residual = supnorm(m_br .- m)
         m_new = (1 - damping) .* m .+ damping .* m_br
-        residual = supnorm(m_new .- m)
         if verbose && (it <= 5 || it % 20 == 0)
             @printf("  MF trace iter %4d: residual = %.4e\n", it, residual)
         end
@@ -196,7 +209,7 @@ function mean_field_trace(br::Function, m0; damping::Float64=0.5,
             return (fixedpoint=m, residual=residual, iterations=iter, converged=true)
         end
     end
-    (fixedpoint=m, residual=residual, iterations=iter, converged=false)
+    return (fixedpoint=m, residual=residual, iterations=iter, converged=false)
 end
 
 """
@@ -234,10 +247,10 @@ At each iteration:
 4. Take a projected central-difference gradient step (with optional line search).
 """
 function solve_stackelberg_mfg(stack::StackelbergMFG;
-                                maxiter=100, tol=1e-3, lr=0.01, verbose=false,
-                                n_basis::Int=20, fd_step::Float64=1e-4,
-                                inner_tol::Float64=1e-9, inner_maxiter::Int=300,
-                                linesearch::Bool=true)
+                               maxiter=100, tol=1e-3, lr=0.01, verbose=false,
+                               n_basis::Int=20, fd_step::Float64=1e-4,
+                               inner_tol::Float64=1e-9, inner_maxiter::Int=300,
+                               linesearch::Bool=true)
     n = stack.n_steps
     ε = fd_step
 
@@ -246,26 +259,26 @@ function solve_stackelberg_mfg(stack::StackelbergMFG;
     seg_size = n / K
     function expand_weights(w)
         # w is Vector of K vectors (each λ_dim), expand to n time steps
-        [w[min(K, 1 + floor(Int, (t-1) / seg_size))] for t in 1:n]
+        return [w[min(K, 1 + floor(Int, (t - 1) / seg_size))] for t in 1:n]
     end
 
     project(w) = [clamp.(wk, stack.λ_bounds[1], stack.λ_bounds[2]) for wk in w]
 
-    # Initialize basis weights at zero (= no lockdown)
-    weights = [zeros(stack.λ_dim) for _ in 1:K]
+    # Initialize basis weights inside λ_bounds
+    weights = project([zeros(stack.λ_dim) for _ in 1:K])
 
     function eval_leader(w)
         λ_traj = expand_weights(w)
         prob = stack.make_follower(λ_traj)
         sol = solve_nash_mfg(prob; maxiter=inner_maxiter, tol=inner_tol)
-        stack.leader_cost(sol.m_traj, λ_traj)
+        return stack.leader_cost(sol.m_traj, λ_traj)
     end
 
-    local best_cost, best_weights, converged, iterations
     best_cost = Inf
     best_weights = [copy(w) for w in weights]
     converged = false
     iterations = 0
+    lb, ub = stack.λ_bounds
 
     for iter in 1:maxiter
         iterations = iter
@@ -280,36 +293,54 @@ function solve_stackelberg_mfg(stack::StackelbergMFG;
             @printf("  Leader iter %4d: cost = %.4e, peak λ = %.4f\n", iter, cost, peak_w)
         end
 
-        # Gradient via central differences over K basis weights
+        # Bounded finite differences respecting [lb, ub]
         grad = [zeros(stack.λ_dim) for _ in 1:K]
         for k in 1:K
-            for d in 1:stack.λ_dim
-                w_plus = [copy(weights[j]) for j in 1:K]
-                w_minus = [copy(weights[j]) for j in 1:K]
-                w_plus[k][d] += ε
-                w_minus[k][d] -= ε
-                grad[k][d] = (eval_leader(w_plus) - eval_leader(w_minus)) / (2ε)
+            for d in 1:(stack.λ_dim)
+                w_cur = weights[k][d]
+                hi = min(ub, w_cur + ε)
+                lo = max(lb, w_cur - ε)
+                span = hi - lo
+                if span > 0.0
+                    w_plus = [copy(weights[j]) for j in 1:K]
+                    w_minus = [copy(weights[j]) for j in 1:K]
+                    w_plus[k][d] = hi
+                    w_minus[k][d] = lo
+                    grad[k][d] = (eval_leader(w_plus) - eval_leader(w_minus)) / span
+                end
             end
         end
 
-        grad_norm = sqrt(sum(sum(g .^ 2) for g in grad))
+        # Projected gradient norm: ‖w - proj(w - g)‖₂ (vanishes at box-constrained optima)
+        proj_step = project([weights[k] .- grad[k] for k in 1:K])
+        pg_sq = 0.0
+        for k in 1:K
+            for d in 1:(stack.λ_dim)
+                pg_sq += (weights[k][d] - proj_step[k][d])^2
+            end
+        end
+        grad_norm = sqrt(pg_sq)
         if verbose && (iter <= 5 || iter % 10 == 0)
-            @printf("                   grad_norm = %.4e\n", grad_norm)
+            @printf("                   proj_grad_norm = %.4e\n", grad_norm)
         end
         if grad_norm < tol
             converged = true
             break
         end
 
-        # Projected (optionally line-searched) gradient step.
+        # Projected (optionally line-searched) gradient step using actual directional descent
         if linesearch
             step = lr
             took_step = false
-            # Armijo sufficient-decrease constant
             armijo = 1e-4
             for _ in 1:20
                 trial = project([weights[k] .- step .* grad[k] for k in 1:K])
-                if eval_leader(trial) <= cost - armijo * step * grad_norm^2
+                # Actual directional inner product ⟨g, w - trial⟩ >= 0 for projected gradient
+                dir_desc = 0.0
+                for k in 1:K, d in 1:(stack.λ_dim)
+                    dir_desc += grad[k][d] * (weights[k][d] - trial[k][d])
+                end
+                if eval_leader(trial) <= cost - armijo * dir_desc
                     weights = trial
                     took_step = true
                     break
@@ -317,8 +348,8 @@ function solve_stackelberg_mfg(stack::StackelbergMFG;
                 step /= 2
             end
             if !took_step
-                # No decrease found; converged to a (projected) stationary point.
-                converged = true
+                # Line search stalled; only report converged if projected gradient is small
+                converged = grad_norm < 10 * tol
                 break
             end
         else
@@ -332,8 +363,8 @@ function solve_stackelberg_mfg(stack::StackelbergMFG;
     sol = solve_nash_mfg(prob; maxiter=inner_maxiter, tol=inner_tol)
     final_cost = stack.leader_cost(sol.m_traj, λ_traj)
 
-    (follower=sol, λ_traj=λ_traj, leader_cost=final_cost,
-     converged=converged, iterations=iterations)
+    return (follower=sol, λ_traj=λ_traj, leader_cost=final_cost,
+            converged=converged, iterations=iterations)
 end
 
 # --- SIR NPI Problem Constructors ---
@@ -346,35 +377,39 @@ SIR model with voluntary NPI (distancing) as a Nash MFG.
 Individual FOC: `c_u · u = β · m_I · (J_I - J_S)`, clamped to [0,1].
 """
 function sir_npi_nash(; β=0.5, γ=0.25, c_I=1.0, c_u=2.0,
-                        T=200.0, Δt=0.1, S0=0.99, I0=0.01)
+                      T=200.0, Δt=0.1, S0=0.99, I0=0.01)
     n_steps = round(Int, T / Δt)
-    ts = range(0.0, T, length=n_steps + 1)
-    JI = [(c_I / γ) * (1 - exp(-γ * (T - ts[t]))) for t in 1:n_steps+1]
+    ts = range(0.0, T; length=n_steps + 1)
+    JI = [(c_I / γ) * (1 - exp(-γ * (T - ts[t]))) for t in 1:(n_steps + 1)]
 
-    MFGProblem(
-        n_steps, Δt,
-        [S0, I0, 1 - S0 - I0],
-        [0.0, 0.0, 0.0],
-        # Forward SIR
-        (m, u, t) -> begin
-            S, I, R = m; uv = u[1]
-            [-β * (1 - uv) * S * I, β * (1 - uv) * S * I - γ * I, γ * I]
-        end,
-        # Backward: individual J_S (J_I analytical, J_R = 0)
-        (m, J_next, u, t) -> begin
-            S, I, R = m; uv = u[1]; Js = J_next[1]
-            Js_new = Js + (0.5 * c_u * uv^2 + β * (1 - uv) * I * (JI[t+1] - Js)) * Δt
-            [Js_new, JI[t], 0.0]
-        end,
-        # FOC
-        (m, J_next, t) -> begin
-            S, I, R = m; Js = J_next[1]
-            [clamp(β * I * (JI[t+1] - Js) / c_u, 0.0, 1.0)]
-        end,
-        # Running cost
-        (m, u, t) -> c_I * m[2] + 0.5 * c_u * u[1]^2,
-        (0.0, 1.0)
-    )
+    return MFGProblem(n_steps, Δt,
+                      [S0, I0, 1 - S0 - I0],
+                      [0.0, 0.0, 0.0],
+                      # Forward SIR
+                      (m, u, t) -> begin
+                          S, I, R = m
+                          uv = u[1]
+                          [-β * (1 - uv) * S * I, β * (1 - uv) * S * I - γ * I, γ * I]
+                      end,
+                      # Backward: individual J_S (J_I analytical, J_R = 0)
+                      (m, J_next, u, t) -> begin
+                          S, I, R = m
+                          uv = u[1]
+                          Js = J_next[1]
+                          Js_new = Js +
+                                   (0.5 * c_u * uv^2 + β * (1 - uv) * I * (JI[t + 1] - Js)) *
+                                   Δt
+                          [Js_new, JI[t], 0.0]
+                      end,
+                      # FOC
+                      (m, J_next, t) -> begin
+                          S, I, R = m
+                          Js = J_next[1]
+                          [clamp(β * I * (JI[t + 1] - Js) / c_u, 0.0, 1.0)]
+                      end,
+                      # Running cost
+                      (m, u, t) -> c_I * m[2] + 0.5 * c_u * u[1]^2,
+                      (0.0, 1.0))
 end
 
 """
@@ -402,38 +437,39 @@ The Nash↔SO gap has two distinct sources, both visible here:
    is this aggregation Jacobian, not an internalised externality per se.
 """
 function sir_npi_social_optimum(; β=0.5, γ=0.25, c_I=1.0, c_u=2.0,
-                                   T=200.0, Δt=0.1, S0=0.99, I0=0.01)
+                                T=200.0, Δt=0.1, S0=0.99, I0=0.01)
     n_steps = round(Int, T / Δt)
 
-    MFGProblem(
-        n_steps, Δt,
-        [S0, I0, 1 - S0 - I0],
-        [0.0, 0.0, 0.0],
-        # Forward SIR (same as Nash)
-        (m, u, t) -> begin
-            S, I, R = m; uv = u[1]
-            [-β * (1 - uv) * S * I, β * (1 - uv) * S * I - γ * I, γ * I]
-        end,
-        # Backward: social planner's costate (λ_S, λ_I, λ_R)
-        # Driver = -dλ/dt so that λ(t) = λ(t+1) + driver·Δt (backward Euler)
-        (m, λ_next, u, t) -> begin
-            S, I, R = m; uv = u[1]
-            λS, λI, λR = λ_next
-            dS = β * (1 - uv) * I * (λI - λS)
-            dI = c_I + β * (1 - uv) * S * (λI - λS) + γ * (λR - λI)
-            dR = 0.0
-            [λS + dS * Δt, λI + dI * Δt, λR + dR * Δt]
-        end,
-        # FOC: ∂H/∂u = 0 with H carrying the aggregate flux β(1-u)·m_S·m_I.
-        # The m_S factor is the aggregation Jacobian (population-wide control);
-        # the internalised externality lives in the λ_I costate, not here.
-        (m, λ_next, t) -> begin
-            S, I, R = m; λS, λI, _ = λ_next
-            [clamp(β * S * I * (λI - λS) / c_u, 0.0, 1.0)]
-        end,
-        (m, u, t) -> c_I * m[2] + 0.5 * c_u * u[1]^2,
-        (0.0, 1.0)
-    )
+    return MFGProblem(n_steps, Δt,
+                      [S0, I0, 1 - S0 - I0],
+                      [0.0, 0.0, 0.0],
+                      # Forward SIR (same as Nash)
+                      (m, u, t) -> begin
+                          S, I, R = m
+                          uv = u[1]
+                          [-β * (1 - uv) * S * I, β * (1 - uv) * S * I - γ * I, γ * I]
+                      end,
+                      # Backward: social planner's costate (λ_S, λ_I, λ_R)
+                      # Driver = -dλ/dt so that λ(t) = λ(t+1) + driver·Δt (backward Euler)
+                      (m, λ_next, u, t) -> begin
+                          S, I, R = m
+                          uv = u[1]
+                          λS, λI, λR = λ_next
+                          dS = β * (1 - uv) * I * (λI - λS)
+                          dI = c_I + β * (1 - uv) * S * (λI - λS) + γ * (λR - λI)
+                          dR = 0.0
+                          [λS + dS * Δt, λI + dI * Δt, λR + dR * Δt]
+                      end,
+                      # FOC: ∂H/∂u = 0 with H carrying the aggregate flux β(1-u)·m_S·m_I.
+                      # The m_S factor is the aggregation Jacobian (population-wide control);
+                      # the internalised externality lives in the λ_I costate, not here.
+                      (m, λ_next, t) -> begin
+                          S, I, R = m
+                          λS, λI, _ = λ_next
+                          [clamp(β * S * I * (λI - λS) / c_u, 0.0, 1.0)]
+                      end,
+                      (m, u, t) -> c_I * m[2] + 0.5 * c_u * u[1]^2,
+                      (0.0, 1.0))
 end
 
 """
@@ -447,31 +483,29 @@ vaccinate at the maximum rate when the continuation cost of remaining
 susceptible exceeds the instantaneous vaccination cost.
 """
 function sir_vaccination_nash(; β=73.0, γ=36.5, c_I=36.5, c_v=0.5,
-                                v_max=10.0, T=1.0, Δt=1e-4,
-                                S0=0.99, I0=0.01)
+                              v_max=10.0, T=1.0, Δt=1e-4,
+                              S0=0.99, I0=0.01)
     n_steps = round(Int, T / Δt)
 
-    MFGProblem(
-        n_steps, Δt,
-        [S0, I0, 1 - S0 - I0],
-        [0.0, 0.0, 0.0],
-        (m, u, t) -> begin
-            S, I, R = m
-            vv = u[1]
-            [-β * S * I - vv * S, β * S * I - γ * I, γ * I + vv * S]
-        end,
-        (m, J_next, u, t) -> begin
-            _, I, _ = m
-            vv = u[1]
-            Js, Ji, _ = J_next
-            dJs = β * I * (Ji - Js) + vv * (c_v - Js)
-            dJi = c_I - γ * Ji
-            [Js + dJs * Δt, Ji + dJi * Δt, 0.0]
-        end,
-        (m, J_next, t) -> [J_next[1] > c_v ? v_max : 0.0],
-        (m, u, t) -> c_I * m[2] + c_v * m[1] * u[1],
-        (0.0, v_max),
-    )
+    return MFGProblem(n_steps, Δt,
+                      [S0, I0, 1 - S0 - I0],
+                      [0.0, 0.0, 0.0],
+                      (m, u, t) -> begin
+                          S, I, R = m
+                          vv = u[1]
+                          [-β * S * I - vv * S, β * S * I - γ * I, γ * I + vv * S]
+                      end,
+                      (m, J_next, u, t) -> begin
+                          _, I, _ = m
+                          vv = u[1]
+                          Js, Ji, _ = J_next
+                          dJs = β * I * (Ji - Js) + vv * (c_v - Js)
+                          dJi = c_I - γ * Ji
+                          [Js + dJs * Δt, Ji + dJi * Δt, 0.0]
+                      end,
+                      (m, J_next, t) -> [J_next[1] > c_v ? v_max : 0.0],
+                      (m, u, t) -> c_I * m[2] + c_v * m[1] * u[1],
+                      (0.0, v_max))
 end
 
 """
@@ -484,35 +518,33 @@ Because the running cost is linear in the vaccination rate, the planner's
 optimal vaccination is also bang-bang.
 """
 function sir_vaccination_social_optimum(; β=73.0, γ=36.5, c_I=36.5, c_v=0.5,
-                                          v_max=10.0, T=1.0, Δt=1e-4,
-                                          S0=0.99, I0=0.01)
+                                        v_max=10.0, T=1.0, Δt=1e-4,
+                                        S0=0.99, I0=0.01)
     n_steps = round(Int, T / Δt)
 
-    MFGProblem(
-        n_steps, Δt,
-        [S0, I0, 1 - S0 - I0],
-        [0.0, 0.0, 0.0],
-        (m, u, t) -> begin
-            S, I, R = m
-            vv = u[1]
-            [-β * S * I - vv * S, β * S * I - γ * I, γ * I + vv * S]
-        end,
-        (m, λ_next, u, t) -> begin
-            S, I, _ = m
-            vv = u[1]
-            λS, λI, λR = λ_next
-            dS = c_v * vv + β * I * (λI - λS) + vv * (λR - λS)
-            dI = c_I + β * S * (λI - λS) + γ * (λR - λI)
-            [λS + dS * Δt, λI + dI * Δt, λR]
-        end,
-        (m, λ_next, t) -> begin
-            S, _, _ = m
-            λS, _, λR = λ_next
-            [(S > 0.0 && λS > c_v + λR) ? v_max : 0.0]
-        end,
-        (m, u, t) -> c_I * m[2] + c_v * m[1] * u[1],
-        (0.0, v_max),
-    )
+    return MFGProblem(n_steps, Δt,
+                      [S0, I0, 1 - S0 - I0],
+                      [0.0, 0.0, 0.0],
+                      (m, u, t) -> begin
+                          S, I, R = m
+                          vv = u[1]
+                          [-β * S * I - vv * S, β * S * I - γ * I, γ * I + vv * S]
+                      end,
+                      (m, λ_next, u, t) -> begin
+                          S, I, _ = m
+                          vv = u[1]
+                          λS, λI, λR = λ_next
+                          dS = c_v * vv + β * I * (λI - λS) + vv * (λR - λS)
+                          dI = c_I + β * S * (λI - λS) + γ * (λR - λI)
+                          [λS + dS * Δt, λI + dI * Δt, λR]
+                      end,
+                      (m, λ_next, t) -> begin
+                          S, _, _ = m
+                          λS, _, λR = λ_next
+                          [(S > 0.0 && λS > c_v + λR) ? v_max : 0.0]
+                      end,
+                      (m, u, t) -> c_I * m[2] + c_v * m[1] * u[1],
+                      (0.0, v_max))
 end
 
 """
@@ -566,27 +598,32 @@ function sir_vaccination_finite_n_best_response(mass_policy::AbstractArray{<:Rea
                 p_m_vaccinate = m_pi / C_val * ms
                 p_m_infect_i = β / C_val * ms * (mi + 1) / N
 
-                Js[cur, ms + 1, mi + 1] =
-                    c_v * pl0_pi / C_val +
-                    (mi > 0 ? p_x_infect * Ji[nxt, ms + 1, mi + 1] : 0.0) +
-                    (ms > 0 ? p_m_infect_s * Js[nxt, ms, mi + 2] : 0.0) +
-                    (mi > 0 ? p_m_recover * Js[nxt, ms + 1, mi] : 0.0) +
-                    (ms > 0 ? p_m_vaccinate * Js[nxt, ms, mi + 1] : 0.0) +
-                    (1 - p_x_infect - p_x_vaccinate - p_m_infect_s - p_m_recover - p_m_vaccinate) *
-                    Js[nxt, ms + 1, mi + 1]
+                Js[cur, ms + 1, mi + 1] = c_v * pl0_pi / C_val +
+                                          (mi > 0 ? p_x_infect * Ji[nxt, ms + 1, mi + 1] :
+                                           0.0) +
+                                          (ms > 0 ? p_m_infect_s * Js[nxt, ms, mi + 2] :
+                                           0.0) +
+                                          (mi > 0 ? p_m_recover * Js[nxt, ms + 1, mi] : 0.0) +
+                                          (ms > 0 ? p_m_vaccinate * Js[nxt, ms, mi + 1] :
+                                           0.0) +
+                                          (1 - p_x_infect - p_x_vaccinate - p_m_infect_s -
+                                           p_m_recover - p_m_vaccinate) *
+                                          Js[nxt, ms + 1, mi + 1]
 
-                Ji[cur, ms + 1, mi + 1] =
-                    c_I / C_val +
-                    (ms > 0 ? p_m_infect_i * Ji[nxt, ms, mi + 2] : 0.0) +
-                    (mi > 0 ? p_m_recover * Ji[nxt, ms + 1, mi] : 0.0) +
-                    (ms > 0 ? p_m_vaccinate * Ji[nxt, ms, mi + 1] : 0.0) +
-                    (1 - p_x_recover - p_m_infect_i - p_m_recover - p_m_vaccinate) *
-                    Ji[nxt, ms + 1, mi + 1]
+                Ji[cur, ms + 1, mi + 1] = c_I / C_val +
+                                          (ms > 0 ? p_m_infect_i * Ji[nxt, ms, mi + 2] :
+                                           0.0) +
+                                          (mi > 0 ? p_m_recover * Ji[nxt, ms + 1, mi] : 0.0) +
+                                          (ms > 0 ? p_m_vaccinate * Ji[nxt, ms, mi + 1] :
+                                           0.0) +
+                                          (1 - p_x_recover - p_m_infect_i - p_m_recover -
+                                           p_m_vaccinate) *
+                                          Ji[nxt, ms + 1, mi + 1]
             end
         end
     end
 
-    (; policy, susceptible_values=Js, infected_values=Ji, C=C_val)
+    return (; policy, susceptible_values=Js, infected_values=Ji, C=C_val)
 end
 
 function _vaccination_initial_policy(N::Int, C::Int, v_max::Float64)
@@ -598,7 +635,7 @@ function _vaccination_initial_policy(N::Int, C::Int, v_max::Float64)
             end
         end
     end
-    m_pol
+    return m_pol
 end
 
 """
@@ -616,28 +653,27 @@ function sir_vaccination_finite_n_equilibrium(N::Integer;
                                               v_max=10.0,
                                               T=1.0,
                                               C::Union{Nothing,Int}=nothing,
-                                              initial_policy::Union{Nothing,AbstractArray{<:Real,3}}=nothing,
+                                              initial_policy::Union{Nothing,
+                                                                    AbstractArray{<:Real,3}}=nothing,
                                               damping=0.0,
                                               maxiter=1_000)
     N > 0 || throw(ArgumentError("N must be positive"))
     C_val = something(C, round(Int, T * N * 100))
     mass_policy = initial_policy === nothing ?
-        _vaccination_initial_policy(N, C_val, v_max) :
-        Float64.(initial_policy)
+                  _vaccination_initial_policy(N, C_val, v_max) :
+                  Float64.(initial_policy)
     size(mass_policy) == (C_val + 1, N + 1, N + 1) ||
         throw(DimensionMismatch("initial_policy must have size ($(C_val + 1), $(N + 1), $(N + 1))"))
 
-    result = sir_vaccination_finite_n_best_response(
-        mass_policy,
-        N;
-        β,
-        γ,
-        c_I,
-        c_v,
-        v_max,
-        T,
-        C=C_val,
-    )
+    result = sir_vaccination_finite_n_best_response(mass_policy,
+                                                    N;
+                                                    β,
+                                                    γ,
+                                                    c_I,
+                                                    c_v,
+                                                    v_max,
+                                                    T,
+                                                    C=C_val,)
     policy = result.policy
     Js = result.susceptible_values
     Ji = result.infected_values
@@ -647,7 +683,8 @@ function sir_vaccination_finite_n_equilibrium(N::Integer;
     converged = false
     iterations = 0
     for iter in 0:maxiter
-        diff_count = count(identity, .!isapprox.(policy, previous_policy; atol=1e-10, rtol=0.0))
+        diff_count = count(identity,
+                           .!isapprox.(policy, previous_policy; atol=1e-10, rtol=0.0))
         if diff_count == 0
             converged = true
             iterations = iter
@@ -658,27 +695,25 @@ function sir_vaccination_finite_n_equilibrium(N::Integer;
         iterations = iter + 1
         previous_policy .= policy
         mass_policy = damping == 0.0 ?
-            copy(policy) :
-            (1 - damping) .* policy .+ damping .* mass_policy
+                      copy(policy) :
+                      (1 - damping) .* policy .+ damping .* mass_policy
 
-        result = sir_vaccination_finite_n_best_response(
-            mass_policy,
-            N;
-            β,
-            γ,
-            c_I,
-            c_v,
-            v_max,
-            T,
-            C=C_val,
-        )
+        result = sir_vaccination_finite_n_best_response(mass_policy,
+                                                        N;
+                                                        β,
+                                                        γ,
+                                                        c_I,
+                                                        c_v,
+                                                        v_max,
+                                                        T,
+                                                        C=C_val,)
         policy = result.policy
         Js = result.susceptible_values
         Ji = result.infected_values
     end
 
-    (; policy, mass_policy, susceptible_values=Js, infected_values=Ji,
-       iterations, converged, C=C_val)
+    return (; policy, mass_policy, susceptible_values=Js, infected_values=Ji,
+            iterations, converged, C=C_val)
 end
 
 """
@@ -709,10 +744,9 @@ function sir_vaccination_finite_n_social_optimum(N::Integer;
         nxt = t + 1
 
         for mi in 1:N
-            values[cur, 1, mi + 1] =
-                c_I * mi / N / C_val +
-                γ / C_val * mi * values[nxt, 1, mi] +
-                (1 - γ / C_val * mi) * values[nxt, 1, mi + 1]
+            values[cur, 1, mi + 1] = c_I * mi / N / C_val +
+                                     γ / C_val * mi * values[nxt, 1, mi] +
+                                     (1 - γ / C_val * mi) * values[nxt, 1, mi + 1]
             policy[cur, 1, mi + 1] = 0.0
         end
 
@@ -720,31 +754,35 @@ function sir_vaccination_finite_n_social_optimum(N::Integer;
             values[cur, ms + 1, 1] = 0.0
             policy[cur, ms + 1, 1] = 0.0
             for mi in 1:(N - ms)
-                vaccinate =
-                    c_v / N + values[nxt, ms, mi + 1] - values[nxt, ms + 1, mi + 1] < 0
+                vaccinate = c_v / N + values[nxt, ms, mi + 1] -
+                            values[nxt, ms + 1, mi + 1] < 0
                 if vaccinate
-                    values[cur, ms + 1, mi + 1] =
-                        (c_v * v_max * ms / N + c_I * mi / N) / C_val +
-                        v_max / C_val * ms * values[nxt, ms, mi + 1] +
-                        γ / C_val * mi * values[nxt, ms + 1, mi] +
-                        β / C_val * mi * ms / N * values[nxt, ms, mi + 2] +
-                        (1 - v_max / C_val * ms - γ / C_val * mi - β / C_val * mi * ms / N) *
-                        values[nxt, ms + 1, mi + 1]
+                    values[cur, ms + 1, mi + 1] = (c_v * v_max * ms / N + c_I * mi / N) /
+                                                  C_val +
+                                                  v_max / C_val * ms *
+                                                  values[nxt, ms, mi + 1] +
+                                                  γ / C_val * mi * values[nxt, ms + 1, mi] +
+                                                  β / C_val * mi * ms / N *
+                                                  values[nxt, ms, mi + 2] +
+                                                  (1 - v_max / C_val * ms - γ / C_val * mi -
+                                                   β / C_val * mi * ms / N) *
+                                                  values[nxt, ms + 1, mi + 1]
                     policy[cur, ms + 1, mi + 1] = v_max
                 else
-                    values[cur, ms + 1, mi + 1] =
-                        c_I * mi / N / C_val +
-                        γ / C_val * mi * values[nxt, ms + 1, mi] +
-                        β / C_val * mi * ms / N * values[nxt, ms, mi + 2] +
-                        (1 - γ / C_val * mi - β / C_val * mi * ms / N) *
-                        values[nxt, ms + 1, mi + 1]
+                    values[cur, ms + 1, mi + 1] = c_I * mi / N / C_val +
+                                                  γ / C_val * mi * values[nxt, ms + 1, mi] +
+                                                  β / C_val * mi * ms / N *
+                                                  values[nxt, ms, mi + 2] +
+                                                  (1 - γ / C_val * mi -
+                                                   β / C_val * mi * ms / N) *
+                                                  values[nxt, ms + 1, mi + 1]
                     policy[cur, ms + 1, mi + 1] = 0.0
                 end
             end
         end
     end
 
-    (; policy, values, C=C_val)
+    return (; policy, values, C=C_val)
 end
 
 """
@@ -759,18 +797,18 @@ The leader chooses two contact targets: a target susceptible contact factor
 their own susceptible contact factor `a_S(t)` in response.
 """
 function sir_contact_stackelberg(; β=0.25,
-                                   γ=1 / 10,
-                                   κ=0.0,
-                                   c_I=0.5,
-                                   c_λ=10.0,
-                                   c_log=1.0,
-                                   β_reg=(0.2, 1.0),
-                                   λ_goal=(1.0, 0.7),
-                                   T=30.0,
-                                   Δt=0.1,
-                                   S0=0.9,
-                                   I0=0.1,
-                                   λ_bounds=(0.0, 1.0))
+                                 γ=1 / 10,
+                                 κ=0.0,
+                                 c_I=0.5,
+                                 c_λ=10.0,
+                                 c_log=1.0,
+                                 β_reg=(0.2, 1.0),
+                                 λ_goal=(1.0, 0.7),
+                                 T=30.0,
+                                 Δt=0.1,
+                                 S0=0.9,
+                                 I0=0.1,
+                                 λ_bounds=(0.0, 1.0))
     β_reg_vals = Float64[β_reg...]
     λ_goal_vals = Float64[λ_goal...]
     length(β_reg_vals) == 2 || throw(ArgumentError("β_reg must have length 2"))
@@ -779,62 +817,54 @@ function sir_contact_stackelberg(; β=0.25,
     n_steps = round(Int, T / Δt)
     m0 = [S0, I0, 1 - S0 - I0]
 
-    StackelbergMFG(
-        λ_traj -> MFGProblem(
-            n_steps,
-            Δt,
-            m0,
-            [0.0, 0.0, 0.0],
-            (m, u, t) -> begin
-                S, I, R = m
-                aS = u[1]
-                λS, αI = λ_traj[t]
-                [
-                    -β * I * aS * αI * S + κ * R,
-                    β * I * aS * αI * S - γ * I,
-                    γ * I - κ * R,
-                ]
-            end,
-            (m, J_next, u, t) -> begin
-                _, I, _ = m
-                aS = u[1]
-                λS, αI = λ_traj[t]
-                JS, JI, JR = J_next
-                [
-                    JS + (0.5 * c_λ * (λS - aS)^2 + β * I * aS * αI * (JI - JS)) * Δt,
-                    JI + (c_I + γ * (JR - JI)) * Δt,
-                    JR + κ * (JS - JR) * Δt,
-                ]
-            end,
-            (m, J_next, t) -> begin
-                _, I, _ = m
-                JS, JI, _ = J_next
-                λS, αI = λ_traj[t]
-                [clamp(λS + β * I * αI * (JS - JI) / c_λ, 0.0, 1.0)]
-            end,
-            (m, u, t) -> begin
-                S, I, _ = m
-                aS = u[1]
-                λS = λ_traj[t][1]
-                S * 0.5 * c_λ * (λS - aS)^2 + I * c_I
-            end,
-            (0.0, 1.0),
-        ),
-        (m_traj, λ_traj) -> begin
-            sum(
-                (
-                    0.5 * c_log * m_traj[t][2]^2 +
-                    0.5 * β_reg_vals[1] * (λ_traj[t][1] - λ_goal_vals[1])^2 +
-                    0.5 * β_reg_vals[2] * (λ_traj[t][2] - λ_goal_vals[2])^2
-                ) * Δt
-                for t in 1:n_steps
-            )
-        end,
-        2,
-        λ_bounds,
-        n_steps,
-        Δt,
-    )
+    return StackelbergMFG(λ_traj -> MFGProblem(n_steps,
+                                               Δt,
+                                               m0,
+                                               [0.0, 0.0, 0.0],
+                                               (m, u, t) -> begin
+                                                   S, I, R = m
+                                                   aS = u[1]
+                                                   λS, αI = λ_traj[t]
+                                                   [-β * I * aS * αI * S + κ * R,
+                                                    β * I * aS * αI * S - γ * I,
+                                                    γ * I - κ * R]
+                                               end,
+                                               (m, J_next, u, t) -> begin
+                                                   _, I, _ = m
+                                                   aS = u[1]
+                                                   λS, αI = λ_traj[t]
+                                                   JS, JI, JR = J_next
+                                                   [JS +
+                                                    (0.5 * c_λ * (λS - aS)^2 +
+                                                     β * I * aS * αI * (JI - JS)) * Δt,
+                                                    JI + (c_I + γ * (JR - JI)) * Δt,
+                                                    JR + κ * (JS - JR) * Δt]
+                                               end,
+                                               (m, J_next, t) -> begin
+                                                   _, I, _ = m
+                                                   JS, JI, _ = J_next
+                                                   λS, αI = λ_traj[t]
+                                                   [clamp(λS + β * I * αI * (JS - JI) / c_λ,
+                                                          0.0, 1.0)]
+                                               end,
+                                               (m, u, t) -> begin
+                                                   S, I, _ = m
+                                                   aS = u[1]
+                                                   λS = λ_traj[t][1]
+                                                   S * 0.5 * c_λ * (λS - aS)^2 + I * c_I
+                                               end,
+                                               (0.0, 1.0)),
+                          (m_traj, λ_traj) -> begin
+                              sum((0.5 * c_log * m_traj[t][2]^2 +
+                                   0.5 * β_reg_vals[1] * (λ_traj[t][1] - λ_goal_vals[1])^2 +
+                                   0.5 * β_reg_vals[2] * (λ_traj[t][2] - λ_goal_vals[2])^2) *
+                                  Δt
+                                  for t in 1:n_steps)
+                          end,
+                          2,
+                          λ_bounds,
+                          n_steps,
+                          Δt)
 end
 
 """
@@ -850,25 +880,25 @@ dimension is retained in the regulator penalty even though it does not feed
 back into the follower dynamics.
 """
 function seird_contact_stackelberg(; β=0.25,
-                                     σ=2.0,
-                                     γ=1 / 10,
-                                     δ=1 / 100,
-                                     η=1 / 100,
-                                     c_I=1.0,
-                                     c_λ=10.0,
-                                     c_sq=1.0,
-                                     minorcost_D=20.0,
-                                     regcost_D=20.0,
-                                     β_reg=(0.2, 0.2, 1.0),
-                                     λ_goal=(1.0, 1.0, 0.7),
-                                     T=30.0,
-                                     Δt=0.1,
-                                     S0=0.9,
-                                     E0=0.0,
-                                     I0=0.1,
-                                     D0=0.0,
-                                     R0=0.0,
-                                     λ_bounds=(0.0, 1.0))
+                                   σ=2.0,
+                                   γ=1 / 10,
+                                   δ=1 / 100,
+                                   η=1 / 100,
+                                   c_I=1.0,
+                                   c_λ=10.0,
+                                   c_sq=1.0,
+                                   minorcost_D=20.0,
+                                   regcost_D=20.0,
+                                   β_reg=(0.2, 0.2, 1.0),
+                                   λ_goal=(1.0, 1.0, 0.7),
+                                   T=30.0,
+                                   Δt=0.1,
+                                   S0=0.9,
+                                   E0=0.0,
+                                   I0=0.1,
+                                   D0=0.0,
+                                   R0=0.0,
+                                   λ_bounds=(0.0, 1.0))
     β_reg_vals = Float64[β_reg...]
     λ_goal_vals = Float64[λ_goal...]
     length(β_reg_vals) == 3 || throw(ArgumentError("β_reg must have length 3"))
@@ -877,67 +907,62 @@ function seird_contact_stackelberg(; β=0.25,
     n_steps = round(Int, T / Δt)
     m0 = [S0, E0, I0, D0, R0]
 
-    StackelbergMFG(
-        λ_traj -> MFGProblem(
-            n_steps,
-            Δt,
-            m0,
-            [0.0, 0.0, 0.0, 0.0, 0.0],
-            (m, u, t) -> begin
-                S, E, I, D, R = m
-                aS = u[1]
-                λS, λE, αI = λ_traj[t]
-                [
-                    -β * I * aS * αI * S + η * R,
-                    β * I * aS * αI * S - σ * E,
-                    σ * E - (γ + δ) * I,
-                    δ * I,
-                    γ * I - η * R,
-                ]
-            end,
-            (m, J_next, u, t) -> begin
-                _, _, I, _, _ = m
-                aS = u[1]
-                λS, λE, αI = λ_traj[t]
-                JS, JE, JI, JD, JR = J_next
-                [
-                    JS + (0.5 * c_λ * (λS - aS)^2 + β * I * aS * αI * (JE - JS)) * Δt,
-                    JE + σ * (JI - JE) * Δt,
-                    JI + (c_I + γ * (JR - JI) + δ * (JD - JI)) * Δt,
-                    JD + minorcost_D * Δt,
-                    JR + η * (JS - JR) * Δt,
-                ]
-            end,
-            (m, J_next, t) -> begin
-                _, _, I, _, _ = m
-                JS, JE, JI, _, _ = J_next
-                λS, λE, αI = λ_traj[t]
-                [clamp(λS + β * I * αI * (JS - JI) / c_λ, 0.0, 1.0)]
-            end,
-            (m, u, t) -> begin
-                S, _, I, D, _ = m
-                aS = u[1]
-                λS = λ_traj[t][1]
-                S * 0.5 * c_λ * (λS - aS)^2 + I * c_I + D * minorcost_D
-            end,
-            (0.0, 1.0),
-        ),
-        (m_traj, λ_traj) -> begin
-            sum(
-                (
-                    0.5 * c_sq * m_traj[t][2]^2 +
-                    0.5 * β_reg_vals[1] * (λ_traj[t][1] - λ_goal_vals[1])^2 +
-                    0.5 * β_reg_vals[2] * (λ_traj[t][2] - λ_goal_vals[2])^2 +
-                    0.5 * β_reg_vals[3] * (λ_traj[t][3] - λ_goal_vals[3])^2
-                ) * Δt
-                for t in 1:n_steps
-            ) + regcost_D * m_traj[end][4]
-        end,
-        3,
-        λ_bounds,
-        n_steps,
-        Δt,
-    )
+    return StackelbergMFG(λ_traj -> MFGProblem(n_steps,
+                                               Δt,
+                                               m0,
+                                               [0.0, 0.0, 0.0, 0.0, 0.0],
+                                               (m, u, t) -> begin
+                                                   S, E, I, D, R = m
+                                                   aS = u[1]
+                                                   λS, λE, αI = λ_traj[t]
+                                                   [-β * I * aS * αI * S + η * R,
+                                                    β * I * aS * αI * S - σ * E,
+                                                    σ * E - (γ + δ) * I,
+                                                    δ * I,
+                                                    γ * I - η * R]
+                                               end,
+                                               (m, J_next, u, t) -> begin
+                                                   _, _, I, _, _ = m
+                                                   aS = u[1]
+                                                   λS, λE, αI = λ_traj[t]
+                                                   JS, JE, JI, JD, JR = J_next
+                                                   [JS +
+                                                    (0.5 * c_λ * (λS - aS)^2 +
+                                                     β * I * aS * αI * (JE - JS)) * Δt,
+                                                    JE + σ * (JI - JE) * Δt,
+                                                    JI +
+                                                    (c_I + γ * (JR - JI) + δ * (JD - JI)) *
+                                                    Δt,
+                                                    JD + minorcost_D * Δt,
+                                                    JR + η * (JS - JR) * Δt]
+                                               end,
+                                               (m, J_next, t) -> begin
+                                                   _, _, I, _, _ = m
+                                                   JS, JE, _, _, _ = J_next
+                                                   λS, _, αI = λ_traj[t]
+                                                   [clamp(λS + β * I * αI * (JS - JE) / c_λ,
+                                                          0.0, 1.0)]
+                                               end,
+                                               (m, u, t) -> begin
+                                                   S, _, I, D, _ = m
+                                                   aS = u[1]
+                                                   λS = λ_traj[t][1]
+                                                   S * 0.5 * c_λ * (λS - aS)^2 + I * c_I +
+                                                   D * minorcost_D
+                                               end,
+                                               (0.0, 1.0)),
+                          (m_traj, λ_traj) -> begin
+                              sum((0.5 * c_sq * m_traj[t][3]^2 +
+                                   0.5 * β_reg_vals[1] * (λ_traj[t][1] - λ_goal_vals[1])^2 +
+                                   0.5 * β_reg_vals[2] * (λ_traj[t][2] - λ_goal_vals[2])^2 +
+                                   0.5 * β_reg_vals[3] * (λ_traj[t][3] - λ_goal_vals[3])^2) *
+                                  Δt
+                                  for t in 1:n_steps) + regcost_D * m_traj[end][4]
+                          end,
+                          3,
+                          λ_bounds,
+                          n_steps,
+                          Δt)
 end
 
 """
@@ -949,40 +974,50 @@ followers respond with distancing u(t).
 Composition: Leader ; MeanFieldTrace(Follower ⊗ SIR_dynamics)
 """
 function sir_npi_stackelberg(; β=0.5, γ=0.25, c_I=1.0, c_u=2.0,
-                               c_inf=5.0, c_lam=0.5, λ_max=0.5,
-                               T=200.0, Δt=0.1, S0=0.99, I0=0.01)
+                             c_inf=5.0, c_lam=0.5, λ_max=0.5,
+                             T=200.0, Δt=0.1, S0=0.99, I0=0.01)
     n_steps = round(Int, T / Δt)
-    ts = range(0.0, T, length=n_steps + 1)
-    JI = [(c_I / γ) * (1 - exp(-γ * (T - ts[t]))) for t in 1:n_steps+1]
+    ts = range(0.0, T; length=n_steps + 1)
+    JI = [(c_I / γ) * (1 - exp(-γ * (T - ts[t]))) for t in 1:(n_steps + 1)]
 
-    StackelbergMFG(
-        # make_follower: given λ trajectory, return modified Nash problem
-        λ_traj -> MFGProblem(
-            n_steps, Δt,
-            [S0, I0, 1 - S0 - I0],
-            [0.0, 0.0, 0.0],
-            (m, u, t) -> begin
-                S, I, R = m; uv = u[1]; λv = λ_traj[t][1]
-                [-β*(1-λv)*(1-uv)*S*I, β*(1-λv)*(1-uv)*S*I - γ*I, γ*I]
-            end,
-            (m, J_next, u, t) -> begin
-                S, I, R = m; uv = u[1]; Js = J_next[1]; λv = λ_traj[t][1]
-                Js_new = Js + (0.5*c_u*uv^2 + β*(1-λv)*(1-uv)*I*(JI[t+1] - Js)) * Δt
-                [Js_new, JI[t], 0.0]
-            end,
-            (m, J_next, t) -> begin
-                S, I, R = m; Js = J_next[1]; λv = λ_traj[t][1]
-                [clamp(β*(1-λv)*I*(JI[t+1] - Js) / c_u, 0.0, 1.0)]
-            end,
-            (m, u, t) -> c_I * m[2] + 0.5 * c_u * u[1]^2,
-            (0.0, 1.0)
-        ),
-        # leader cost
-        (m_traj, λ_traj) -> sum(
-            (0.5*c_inf*m_traj[t][2]^2 + 0.5*c_lam*λ_traj[t][1]^2) * Δt
-            for t in 1:n_steps),
-        1, (0.0, λ_max), n_steps, Δt
-    )
+    return StackelbergMFG(
+                          # make_follower: given λ trajectory, return modified Nash problem
+                          λ_traj -> MFGProblem(n_steps, Δt,
+                                               [S0, I0, 1 - S0 - I0],
+                                               [0.0, 0.0, 0.0],
+                                               (m, u, t) -> begin
+                                                   S, I, R = m
+                                                   uv = u[1]
+                                                   λv = λ_traj[t][1]
+                                                   [-β * (1 - λv) * (1 - uv) * S * I,
+                                                    β * (1 - λv) * (1 - uv) * S * I - γ * I,
+                                                    γ * I]
+                                               end,
+                                               (m, J_next, u, t) -> begin
+                                                   S, I, R = m
+                                                   uv = u[1]
+                                                   Js = J_next[1]
+                                                   λv = λ_traj[t][1]
+                                                   Js_new = Js +
+                                                            (0.5 * c_u * uv^2 +
+                                                             β * (1 - λv) * (1 - uv) * I *
+                                                             (JI[t + 1] - Js)) * Δt
+                                                   [Js_new, JI[t], 0.0]
+                                               end,
+                                               (m, J_next, t) -> begin
+                                                   S, I, R = m
+                                                   Js = J_next[1]
+                                                   λv = λ_traj[t][1]
+                                                   [clamp(β * (1 - λv) * I *
+                                                          (JI[t + 1] - Js) / c_u, 0.0, 1.0)]
+                                               end,
+                                               (m, u, t) -> c_I * m[2] + 0.5 * c_u * u[1]^2,
+                                               (0.0, 1.0)),
+                          # leader cost
+                          (m_traj, λ_traj) -> sum((0.5 * c_inf * m_traj[t][2]^2 +
+                                                   0.5 * c_lam * λ_traj[t][1]^2) * Δt
+                                                  for t in 1:n_steps),
+                          1, (0.0, λ_max), n_steps, Δt)
 end
 
 # --- Welfare Metrics ---
@@ -997,13 +1032,13 @@ Compute welfare metrics from MFG solutions.
 - **Price of Stackelberg** (PoS) = W_Stackelberg / W_SO  (bilevel inefficiency)
 """
 function welfare_metrics(; nash::MFGSolution, social_optimum::MFGSolution,
-                           stackelberg::Union{MFGSolution,Nothing}=nothing)
+                         stackelberg::Union{MFGSolution,Nothing}=nothing)
     function safe_ratio(num, den, label)
         if abs(den) < 1e-12
             @warn "$label is ill-defined because the denominator is approximately zero"
             return copysign(Inf, num)
         end
-        num / den
+        return num / den
     end
 
     PoA = safe_ratio(nash.cost, social_optimum.cost, "PoA")
@@ -1013,7 +1048,7 @@ function welfare_metrics(; nash::MFGSolution, social_optimum::MFGSolution,
         PoS = safe_ratio(stackelberg.cost, social_optimum.cost, "PoS")
         result = (PoA=PoA, VoR=VoR, PoS=PoS)
     end
-    result
+    return result
 end
 
 # --- Lens Interpretation ---
@@ -1029,24 +1064,26 @@ This makes explicit the categorical structure: the MFG is a morphism in the
 category of lenses, and composition of MFG time steps is lens composition.
 """
 function mfg_as_lens(prob::MFGProblem, u_traj)
-    Lens(m0 -> begin
-        # Forward sweep
-        m_traj = Vector{Vector{Float64}}(undef, prob.n_steps + 1)
-        m_traj[1] = copy(m0)
-        for t in 1:prob.n_steps
-            dm = prob.forward_dynamics(m_traj[t], u_traj[t], t)
-            m_traj[t+1] = m_traj[t] .+ dm .* prob.Δt
-        end
-        # Return final state and backward function
-        (m_traj[end], J_T -> begin
-            J_traj = Vector{Vector{Float64}}(undef, prob.n_steps + 1)
-            J_traj[prob.n_steps + 1] = copy(J_T)
-            for t in prob.n_steps:-1:1
-                J_traj[t] = prob.backward_dynamics(m_traj[t], J_traj[t+1], u_traj[t], t)
-            end
-            J_traj[1]
-        end)
-    end)
+    return Lens(m0 -> begin
+                    # Forward sweep
+                    m_traj = Vector{Vector{Float64}}(undef, prob.n_steps + 1)
+                    m_traj[1] = copy(m0)
+                    for t in 1:(prob.n_steps)
+                        dm = prob.forward_dynamics(m_traj[t], u_traj[t], t)
+                        m_traj[t + 1] = m_traj[t] .+ dm .* prob.Δt
+                    end
+                    # Return final state and backward function
+                    (m_traj[end],
+                     J_T -> begin
+                         J_traj = Vector{Vector{Float64}}(undef, prob.n_steps + 1)
+                         J_traj[prob.n_steps + 1] = copy(J_T)
+                         for t in (prob.n_steps):-1:1
+                             J_traj[t] = prob.backward_dynamics(m_traj[t], J_traj[t + 1],
+                                                                u_traj[t], t)
+                         end
+                         J_traj[1]
+                     end)
+                end)
 end
 
 # ============================================================================
@@ -1112,49 +1149,50 @@ nlambda(::SEIRDContactEquation) = 3
 # --- SIR equation methods ---
 
 function qrates(eq::SIRContactEquation, states::Vector{Int}, P, aS, aI)
-    Float64[s == 1 ? eq.β * P[2] * aS * aI :
-            (s == 2 ? eq.γ : eq.κ) for s in states]
+    return Float64[s == 1 ? eq.β * P[2] * aS * aI :
+                   (s == 2 ? eq.γ : eq.κ) for s in states]
 end
 
 function qmatrix(eq::SIRContactEquation, P, aS, aI)
     r01 = eq.β * P[2] * aS * aI
-    Float64[-r01 r01 0.0;
-            0.0 -eq.γ eq.γ;
-            eq.κ 0.0 -eq.κ]
+    return Float64[-r01 r01 0.0;
+                   0.0 -eq.γ eq.γ;
+                   eq.κ 0.0 -eq.κ]
 end
 
 function get_dZ(eq::SIRContactEquation, Z, X, states)
     idx = findfirst(==(1), states)
     idx === nothing && return 0.0
-    Z[idx, 1] - Z[idx, 2]
+    return Z[idx, 1] - Z[idx, 2]
 end
 
 function get_a_hat_S(eq::SIRContactEquation, P, Z, aI, X, Λ, states)
-    Λ[1] + (1.0 / eq.cost_lambda1) * eq.β * P[2] * aI * get_dZ(eq, Z, X, states)
+    return Λ[1] + (1.0 / eq.cost_lambda1) * eq.β * P[2] * aI * get_dZ(eq, Z, X, states)
 end
 
 function driver_f(eq::SIRContactEquation, states, Z, P, aI, Λ, n)
     aS = get_a_hat_S(eq, P, Z, aI, nothing, Λ, states)
-    Float64[(states[i] == 1 ? 0.5 * eq.cost_lambda1 * (Λ[1] - aS)^2 : 0.0) +
-            (states[i] == 2 ? eq.cost_I : 0.0) for i in 1:n]
+    return Float64[(states[i] == 1 ? 0.5 * eq.cost_lambda1 * (Λ[1] - aS)^2 : 0.0) +
+                   (states[i] == 2 ? eq.cost_I : 0.0) for i in 1:n]
 end
 
 function reg_driver_f(eq::SIRContactEquation, Λ, P)
-    0.5 * eq.clog * P[2]^2 +
-    0.5 * eq.beta_reg[1] * (Λ[1] - eq.lambda_goal[1])^2 +
-    0.5 * eq.beta_reg[2] * (Λ[2] - eq.lambda_goal[2])^2
+    return 0.5 * eq.clog * P[2]^2 +
+           0.5 * eq.beta_reg[1] * (Λ[1] - eq.lambda_goal[1])^2 +
+           0.5 * eq.beta_reg[2] * (Λ[2] - eq.lambda_goal[2])^2
 end
 
 reg_terminal_g(eq::SIRContactEquation, P) = 0.0
 
 function next_state_sir(s::Int)
-    s == 1 ? 2 : (s == 2 ? 3 : 1)
+    return s == 1 ? 2 : (s == 2 ? 3 : 1)
 end
 
 function step_X(eq::SIRContactEquation, states, T_sample, P, aS, aI, T_horizon)
     n = length(states)
     rates = qrates(eq, states, P, aS, aI)
-    holding = Float64[rates[i] > 0 ? T_sample[i] / rates[i] : (T_horizon + 1.0) for i in 1:n]
+    holding = Float64[rates[i] > 0 ? T_sample[i] / rates[i] : (T_horizon + 1.0)
+                      for i in 1:n]
     i_star = argmin(holding)
     states_next = [i == i_star ? next_state_sir(states[i]) : states[i] for i in 1:n]
     return states_next, holding[i_star], i_star
@@ -1168,78 +1206,86 @@ function qrates(eq::SEIRDContactEquation, states::Vector{Int}, P, aS, aI)
     rateIR = eq.γ
     rateID = eq.δ
     rateRS = eq.η
-    Float64[s == 1 ? rateSE :
-            (s == 2 ? rateEI :
-             (s == 3 ? (rateIR + rateID) :
-              (s == 5 ? rateRS : 0.0))) for s in states]
+    return Float64[s == 1 ? rateSE :
+                   (s == 2 ? rateEI :
+                    (s == 3 ? (rateIR + rateID) :
+                     (s == 5 ? rateRS : 0.0))) for s in states]
 end
 
 function qmatrix(eq::SEIRDContactEquation, P, aS, aI)
     rateSE = eq.β * P[3] * aS * aI
-    Float64[-rateSE rateSE 0.0 0.0 0.0;
-            0.0 -eq.LAM eq.LAM 0.0 0.0;
-            0.0 0.0 -(eq.γ+eq.δ) eq.γ eq.δ;
-            0.0 0.0 0.0 0.0 0.0;
-            eq.η 0.0 0.0 -eq.η 0.0]
+    # Valid CTMC generator for state order [S=1, E=2, I=3, D=4, R=5]:
+    # I -> D at rate δ (col 4), I -> R at rate γ (col 5), R -> S at rate η (col 1, diag -η at col 5).
+    return Float64[-rateSE rateSE 0.0 0.0 0.0;
+                   0.0 -eq.LAM eq.LAM 0.0 0.0;
+                   0.0 0.0 -(eq.γ + eq.δ) eq.δ eq.γ;
+                   0.0 0.0 0.0 0.0 0.0;
+                   eq.η 0.0 0.0 0.0 -eq.η]
 end
 
 function get_dZ(eq::SEIRDContactEquation, Z, X, states)
     idx = findfirst(==(1), states)
     idx === nothing && return 0.0
-    Z[idx, 1] - Z[idx, 3]  # Z_S - Z_I (source quirk)
+    return Z[idx, 1] - Z[idx, 2]  # Z_S - Z_E (consistent with S -> E transition)
 end
 
 function get_a_hat_S(eq::SEIRDContactEquation, P, Z, aI, X, Λ, states)
-    Λ[1] + (1.0 / eq.cost_lambda1) * eq.β * P[3] * aI * get_dZ(eq, Z, X, states)
+    return Λ[1] + (1.0 / eq.cost_lambda1) * eq.β * P[3] * aI * get_dZ(eq, Z, X, states)
 end
 
 function driver_f(eq::SEIRDContactEquation, states, Z, P, aI, Λ, n)
     aS = get_a_hat_S(eq, P, Z, aI, nothing, Λ, states)
-    Float64[(states[i] == 1 ? 0.5 * eq.cost_lambda1 * (Λ[1] - aS)^2 : 0.0) +
-            (states[i] == 3 ? eq.cost_I : 0.0) +
-            (states[i] == 4 ? eq.minorcost_D : 0.0) for i in 1:n]
+    return Float64[(states[i] == 1 ? 0.5 * eq.cost_lambda1 * (Λ[1] - aS)^2 : 0.0) +
+                   (states[i] == 3 ? eq.cost_I : 0.0) +
+                   (states[i] == 4 ? eq.minorcost_D : 0.0) for i in 1:n]
 end
 
 function reg_driver_f(eq::SEIRDContactEquation, Λ, P)
-    0.5 * eq.c_sq * P[2]^2 +  # cost on E (source index 1 = E)
-    0.5 * eq.beta_reg[1] * (Λ[1] - eq.lambda_goal[1])^2 +
-    0.5 * eq.beta_reg[2] * (Λ[2] - eq.lambda_goal[2])^2 +
-    0.5 * eq.beta_reg[3] * (Λ[3] - eq.lambda_goal[3])^2
+    return 0.5 * eq.c_sq * P[3]^2 +  # cost on infected prevalence P[I] = P[3]
+           0.5 * eq.beta_reg[1] * (Λ[1] - eq.lambda_goal[1])^2 +
+           0.5 * eq.beta_reg[2] * (Λ[2] - eq.lambda_goal[2])^2 +
+           0.5 * eq.beta_reg[3] * (Λ[3] - eq.lambda_goal[3])^2
 end
 
 reg_terminal_g(eq::SEIRDContactEquation, P) = eq.regcost_D * P[4]
 
-function step_X_seird(eq::SEIRDContactEquation, states, T_sample, P, aS, aI, T_horizon)
+function step_X_seird(eq::SEIRDContactEquation, states, T_sample, P, aS, aI, T_horizon;
+                      rng::AbstractRNG=Random.default_rng())
     n = length(states)
-    U_sample = rand(n)  # uniform for I→R vs I→D branching
+    U_sample = rand(rng, n)  # seeded uniform for I -> R vs I -> D competing-risks branching
     rateSE = eq.β * P[3] * aS * aI
     rateEI = eq.LAM
     rateIR = eq.γ
     rateID = eq.δ
+    rateI_total = rateIR + rateID
     rateRS = eq.η
 
-    rates = Float64[]
-    branch = Int[]  # next state for each particle
+    rates = Vector{Float64}(undef, n)
+    branch = Vector{Int}(undef, n)
     for i in 1:n
         s = states[i]
         if s == 1
-            push!(rates, rateSE); push!(branch, 2)
+            rates[i] = rateSE
+            branch[i] = 2
         elseif s == 2
-            push!(rates, rateEI); push!(branch, 3)
+            rates[i] = rateEI
+            branch[i] = 3
         elseif s == 3
-            if U_sample[i] < rateIR / (rateIR + rateID)
-                push!(rates, rateIR); push!(branch, 5)  # I→R (circular_shifts[-2])
-            else
-                push!(rates, rateID); push!(branch, 4)  # I→D (circular_shifts[-1])
-            end
+            # Competing exponentials: holding rate is the TOTAL exit rate γ + δ;
+            # destination branches independently with probability γ/(γ+δ) vs δ/(γ+δ).
+            rates[i] = rateI_total
+            branch[i] = (rateI_total > 0.0 && U_sample[i] < rateIR / rateI_total) ? 5 : 4
         elseif s == 5
-            push!(rates, rateRS); push!(branch, 1)
+            rates[i] = rateRS
+            branch[i] = 1
         else
-            push!(rates, 0.0); push!(branch, s)
+            rates[i] = 0.0
+            branch[i] = s
         end
     end
 
-    holding = Float64[rates[i] > 0 ? T_sample[i] / rates[i] : (T_horizon + 1.0) for i in 1:n]
+    holding = Float64[rates[i] > 0 ? T_sample[i] / rates[i] : (T_horizon + 1.0)
+                      for i in 1:n]
     i_star = argmin(holding)
     states_next = [i == i_star ? branch[i] : states[i] for i in 1:n]
     return states_next, holding[i_star], i_star
@@ -1249,15 +1295,14 @@ end
 
 function _require_fbsde_ext(fn::Symbol)
     ext = Base.get_extension(AlgebraicGames, :AlgebraicGamesFBSDEExt)
-    ext === nothing && throw(ArgumentError(
-        "$fn requires the `AlgebraicGamesFBSDEExt` weak-dependency extension. " *
-        "Load `using Lux, Optimisers, Enzyme` before calling `$fn`."))
+    ext === nothing && throw(MissingBridgeExtensionError(fn, :Lux))
     return ext
 end
 
 function make_fbsde_model(Nstates::Int, n_lambda::Int; n_hidden=100, extra_y0=true)
     ext = _require_fbsde_ext(:make_fbsde_model)
-    return ext._make_fbsde_model_impl(Nstates, n_lambda; n_hidden=n_hidden, extra_y0=extra_y0)
+    return ext._make_fbsde_model_impl(Nstates, n_lambda; n_hidden=n_hidden,
+                                      extra_y0=extra_y0)
 end
 
 # --- Particle state helpers ---
@@ -1278,7 +1323,7 @@ end
 
 function states_to_onehot(states::Vector{Int}, Ns::Int)
     basis = Matrix{Float32}(I(Ns))
-    basis[states, :]
+    return basis[states, :]
 end
 
 function empirical_dist(states::Vector{Int}, Ns::Int)
@@ -1296,7 +1341,7 @@ end
 Result from `solve_fbsde_stackelberg`.
 """
 struct FBSDESolution
-    prop_paths::Dict{String, Vector{Float64}}
+    prop_paths::Dict{String,Vector{Float64}}
     t_path::Vector{Float64}
     lambda_path::Vector{Vector{Float64}}
     a_hat_S_path::Vector{Float64}
@@ -1313,19 +1358,20 @@ Uses `Lux`, `Optimisers`, and `Enzyme` via `AlgebraicGamesFBSDEExt`, reproducing
 the TensorFlow implementation from StackelbergMFG_epidemics.
 """
 function solve_fbsde_stackelberg(eq::FBSDEEquation;
-        T::Float64=30.0,
-        m0::Vector{Float64}=[0.9, 0.1, 0.0],
-        batch_size::Int=40,
-        valid_size::Int=80,
-        n_maxstep::Int=300,
-        seed::Int=1,
-        verbose::Bool=true,
-        n_hidden::Int=100,
-        lr_boundaries::Vector{Int}=[100, 200],
-        lr_values::Vector{Float64}=[1e-4, 1e-6, 1e-6])
+                                 T::Float64=30.0,
+                                 m0::Vector{Float64}=[0.9, 0.1, 0.0],
+                                 batch_size::Int=40,
+                                 valid_size::Int=80,
+                                 n_maxstep::Int=300,
+                                 seed::Int=1,
+                                 verbose::Bool=true,
+                                 n_hidden::Int=100,
+                                 lr_boundaries::Vector{Int}=[100, 200],
+                                 lr_values::Vector{Float64}=[1e-4, 1e-6, 1e-6])
     ext = _require_fbsde_ext(:solve_fbsde_stackelberg)
     return ext._solve_fbsde_stackelberg_impl(eq; T, m0, batch_size, valid_size,
-        n_maxstep, seed, verbose, n_hidden, lr_boundaries, lr_values)
+                                             n_maxstep, seed, verbose, n_hidden,
+                                             lr_boundaries, lr_values)
 end
 
 """
@@ -1334,13 +1380,15 @@ end
 Source-faithful SIR Stackelberg FBSDE solver with the source calibration defaults.
 """
 function sir_fbsde_stackelberg(; β=0.25, γ=0.1, κ=0.0, cost_I=0.5,
-        cost_lambda1=10.0, clog=1.0, beta_reg=[0.2, 1.0], lambda_goal=[1.0, 0.7],
-        T=30.0, m0=[0.9, 0.1, 0.0], batch_size=40, valid_size=80,
-        n_maxstep=300, seed=1, verbose=true, n_hidden=100,
-        lr_boundaries=[100, 200], lr_values=[1e-4, 1e-6, 1e-6])
+                               cost_lambda1=10.0, clog=1.0, beta_reg=[0.2, 1.0],
+                               lambda_goal=[1.0, 0.7],
+                               T=30.0, m0=[0.9, 0.1, 0.0], batch_size=40, valid_size=80,
+                               n_maxstep=300, seed=1, verbose=true, n_hidden=100,
+                               lr_boundaries=[100, 200], lr_values=[1e-4, 1e-6, 1e-6])
     eq = SIRContactEquation(β, γ, κ, cost_I, cost_lambda1, clog, beta_reg, lambda_goal)
-    solve_fbsde_stackelberg(eq; T, m0, batch_size, valid_size,
-        n_maxstep, seed, verbose, n_hidden, lr_boundaries, lr_values)
+    return solve_fbsde_stackelberg(eq; T, m0, batch_size, valid_size,
+                                   n_maxstep, seed, verbose, n_hidden, lr_boundaries,
+                                   lr_values)
 end
 
 """
@@ -1349,13 +1397,16 @@ end
 Source-faithful SEIRD Stackelberg FBSDE solver with the source calibration defaults.
 """
 function seird_fbsde_stackelberg(; β=0.25, γ=0.1, LAM=2.0, δ=0.01, η=0.01,
-        cost_I=1.0, cost_lambda1=10.0, c_sq=1.0, minorcost_D=20.0, regcost_D=20.0,
-        beta_reg=[0.2, 0.2, 1.0], lambda_goal=[1.0, 1.0, 0.7],
-        T=30.0, m0=[0.9, 0.0, 0.1, 0.0, 0.0], batch_size=40, valid_size=80,
-        n_maxstep=300, seed=1, verbose=true, n_hidden=100,
-        lr_boundaries=[100, 200], lr_values=[1e-3, 1e-4, 1e-5])
+                                 cost_I=1.0, cost_lambda1=10.0, c_sq=1.0, minorcost_D=20.0,
+                                 regcost_D=20.0,
+                                 beta_reg=[0.2, 0.2, 1.0], lambda_goal=[1.0, 1.0, 0.7],
+                                 T=30.0, m0=[0.9, 0.0, 0.1, 0.0, 0.0], batch_size=40,
+                                 valid_size=80,
+                                 n_maxstep=300, seed=1, verbose=true, n_hidden=100,
+                                 lr_boundaries=[100, 200], lr_values=[1e-3, 1e-4, 1e-5])
     eq = SEIRDContactEquation(β, γ, LAM, δ, η, cost_I, cost_lambda1, c_sq,
-                               minorcost_D, regcost_D, beta_reg, lambda_goal)
-    solve_fbsde_stackelberg(eq; T, m0, batch_size, valid_size,
-        n_maxstep, seed, verbose, n_hidden, lr_boundaries, lr_values)
+                              minorcost_D, regcost_D, beta_reg, lambda_goal)
+    return solve_fbsde_stackelberg(eq; T, m0, batch_size, valid_size,
+                                   n_maxstep, seed, verbose, n_hidden, lr_boundaries,
+                                   lr_values)
 end

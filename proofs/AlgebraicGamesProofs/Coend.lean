@@ -1,4 +1,13 @@
-import Mathlib
+import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+import Mathlib.Algebra.BigOperators.Intervals
+import Mathlib.Algebra.BigOperators.Ring.Finset
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
+import Mathlib.Data.Real.Basic
+import Mathlib.Tactic.FieldSimp
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Ring
+
+set_option autoImplicit false
 
 /-!
 # Mean-field coupling as a profunctor coend (Item 3)
@@ -70,13 +79,13 @@ consistent approximation of the continuum graphon coupling. -/
 theorem midpoint_sum (n : ℕ) (hn : 0 < n) :
     ∑ l ∈ Finset.range n, (((l : ℝ) + 1 / 2) / n) = (n : ℝ) / 2 := by
   have hn' : (n : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr hn.ne'
-  have refl := Finset.sum_range_reflect (fun l => (((l : ℝ) + 1 / 2) / n)) n
+  have hrefl := Finset.sum_range_reflect (fun l => (((l : ℝ) + 1 / 2) / n)) n
   have h2 : (2 : ℝ) * (∑ l ∈ Finset.range n, (((l : ℝ) + 1 / 2) / n)) = n := by
     calc (2 : ℝ) * (∑ l ∈ Finset.range n, (((l : ℝ) + 1 / 2) / n))
         = (∑ l ∈ Finset.range n, (((l : ℝ) + 1 / 2) / n))
           + (∑ l ∈ Finset.range n, (((l : ℝ) + 1 / 2) / n)) := by ring
       _ = (∑ l ∈ Finset.range n, ((((n - 1 - l : ℕ) : ℝ) + 1 / 2) / n))
-          + (∑ l ∈ Finset.range n, (((l : ℝ) + 1 / 2) / n)) := by rw [← refl]
+          + (∑ l ∈ Finset.range n, (((l : ℝ) + 1 / 2) / n)) := by rw [← hrefl]
       _ = ∑ l ∈ Finset.range n,
             (((((n - 1 - l : ℕ) : ℝ) + 1 / 2) / n) + (((l : ℝ) + 1 / 2) / n)) := by
             rw [← Finset.sum_add_distrib]

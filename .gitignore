@@ -7,3 +7,6 @@ vignettes_old/
 proofs/.lake/
 proofs/lake-packages/
 proofs/build/
+docs/build/
+docs/Manifest.toml
+test/bridges/Manifest.toml

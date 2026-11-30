@@ -43,7 +43,7 @@ struct PoissonOffspring <: OffspringDistribution
     Rc::Float64
     function PoissonOffspring(Rc::Real)
         Rc >= 0 || throw(ArgumentError("Rc must be non-negative"))
-        new(Float64(Rc))
+        return new(Float64(Rc))
     end
 end
 
@@ -61,7 +61,7 @@ struct NegBinomialOffspring <: OffspringDistribution
     function NegBinomialOffspring(Rc::Real, κ::Real)
         Rc >= 0 || throw(ArgumentError("Rc must be non-negative"))
         κ > 0 || throw(ArgumentError("κ must be positive"))
-        new(Float64(Rc), Float64(κ))
+        return new(Float64(Rc), Float64(κ))
     end
 end
 
@@ -113,7 +113,8 @@ Returns P = 1 − q.
 
 For Rc ≤ 1, returns 0.0 (certain extinction).
 """
-function epidemic_probability(d::OffspringDistribution; tol::Real=1e-12, maxiter::Int=10_000)
+function epidemic_probability(d::OffspringDistribution; tol::Real=1e-12,
+                              maxiter::Int=10_000)
     mean_Rc(d) <= 1.0 && return 0.0
 
     # Iterate q_{n+1} = μ(q_n) starting from q = 0 (converges to smallest root)
@@ -186,7 +187,7 @@ function averted_by_vaccination(Rc::Real)
     direct = A
     indirect = A * F
     total = A * (1.0 + F)
-    (; total, direct, indirect)
+    return (; total, direct, indirect)
 end
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -243,7 +244,7 @@ function quarantine_benefit(d::OffspringDistribution, M::Int, L::Int)
     with_quarantine = 1.0 - (1.0 - P)^(M - L)
     reduction = baseline - with_quarantine
 
-    per_quarantiner = L > 0 ? reduction / L : P * (1.0 - P)^(M - 1)
+    per_quarantiner = L > 0 ? reduction / L : (M == 0 ? 0.0 : P * (1.0 - P)^(M - 1))
 
     # Marginal: benefit of the (L+1)-th person quarantining
     if L < M
@@ -253,7 +254,7 @@ function quarantine_benefit(d::OffspringDistribution, M::Int, L::Int)
         marginal = with_quarantine  # last non-quarantiner switches
     end
 
-    (; baseline, with_quarantine, reduction, per_quarantiner, marginal)
+    return (; baseline, with_quarantine, reduction, per_quarantiner, marginal)
 end
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -287,7 +288,8 @@ function isolation_benefit(Rc::Real, c::Real)
 
     total_averted = A_base - A_c
     frac_isolating = c * A_c
-    per_isolator = frac_isolating > 0 ? total_averted / frac_isolating : averted_by_isolation(Rc)
+    per_isolator = frac_isolating > 0 ? total_averted / frac_isolating :
+                   averted_by_isolation(Rc)
 
     # Marginal benefit: dA/dc via the effective Rc
     # If Rc_eff > 1: marginal = Rc * (1-A_c) / (1 - Rc_eff * (1-A_c))
@@ -300,9 +302,9 @@ function isolation_benefit(Rc::Real, c::Real)
         marginal = 0.0  # no epidemic to avert
     end
 
-    (; effective_Rc=Rc_eff, baseline_attack_rate=A_base,
-       attack_rate_with_isolation=A_c, total_averted_fraction=total_averted,
-       fraction_isolating=frac_isolating, per_isolator, marginal)
+    return (; effective_Rc=Rc_eff, baseline_attack_rate=A_base,
+            attack_rate_with_isolation=A_c, total_averted_fraction=total_averted,
+            fraction_isolating=frac_isolating, per_isolator, marginal)
 end
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -359,10 +361,10 @@ function vaccination_benefit(Rc::Real, v::Real)
     end
     marginal_total = marginal_direct + marginal_indirect
 
-    (; effective_Rc=Rc_eff, baseline_attack_rate=A_base,
-       unvax_attack_rate=A_u, total_infected_fraction=total_infected,
-       total_averted_fraction=total_averted, per_vaccinee,
-       marginal_total, marginal_direct, marginal_indirect)
+    return (; effective_Rc=Rc_eff, baseline_attack_rate=A_base,
+            unvax_attack_rate=A_u, total_infected_fraction=total_infected,
+            total_averted_fraction=total_averted, per_vaccinee,
+            marginal_total, marginal_direct, marginal_indirect)
 end
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -403,17 +405,18 @@ function averted_distribution(d::OffspringDistribution; maxsize::Int=200, M::Int
         psuc = 1.0 - q
     end
 
-    # Fourier inversion: evaluate Ω on M-th roots of unity scaled by r
-    # Ω(z) = z × μ((1-psuc) + psuc × Ω(z))
-    # P(s averted) = coefficient of z^{s+1} in Ω(z)
-    r = 0.9  # radius < 1 for convergence
+    # Fourier inversion: evaluate Ω on M-th roots of unity scaled by r.
+    # Choose an adaptive radius r = exp(-2 / max(maxsize, 20)) so r^-(s+1) <= e^2 ≈ 7.4
+    # across the entire tail (preventing catastrophic roundoff amplification at large s).
+    M > maxsize || throw(ArgumentError("FFT grid M=$M must exceed maxsize=$maxsize"))
+    r = clamp(exp(-2.0 / max(maxsize, 20)), 0.5, 0.995)
     probs = zeros(Float64, maxsize)
 
-    z_vals = [r * exp(2π * im * m / M) for m in 0:M-1]
+    z_vals = [r * exp(2π * im * m / M) for m in 0:(M - 1)]
     omega_vals = copy(z_vals)
 
     # PGF recursion: iterate until convergence
-    for _ in 1:maxsize + 50
+    for _ in 1:max(maxsize + 100, 300)
         omega_new = [z * pgf(d, 1.0 - psuc + psuc * omega_vals[j])
                      for (j, z) in enumerate(z_vals)]
         maxdiff = maximum(abs.(omega_new .- omega_vals))
@@ -422,9 +425,9 @@ function averted_distribution(d::OffspringDistribution; maxsize::Int=200, M::Int
     end
 
     # Extract coefficients of z^{s+1} (shifted: "s averted" = tree size s+1)
-    for s in 0:maxsize-1
+    for s in 0:(maxsize - 1)
         coeff = 0.0 + 0.0im
-        for m in 0:M-1
+        for m in 0:(M - 1)
             coeff += omega_vals[m + 1] * exp(-2π * im * m * (s + 1) / M)
         end
         probs[s + 1] = real(coeff) / (M * r^(s + 1))
@@ -454,20 +457,21 @@ Fields:
   - `infection_cost` — cost of one infection (default 1.0; for comparing with compliance_cost)
   - `offspring` — offspring distribution (for epidemic probability calculations)
 """
-struct ComplianceGame{I<:Intervention}
+struct ComplianceGame{I<:Intervention,D<:OffspringDistribution}
     intervention::I
     Rc::Float64
     compliance_cost::Float64
     infection_cost::Float64
-    offspring::OffspringDistribution
+    offspring::D
 end
 
 function ComplianceGame(intervention::I, Rc::Real;
                         compliance_cost::Real=0.1,
                         infection_cost::Real=1.0,
-                        offspring::OffspringDistribution=PoissonOffspring(Rc)) where {I<:Intervention}
-    ComplianceGame{I}(intervention, Float64(Rc), Float64(compliance_cost),
-                      Float64(infection_cost), offspring)
+                        offspring::D=PoissonOffspring(Rc)) where {I<:Intervention,
+                                                                  D<:OffspringDistribution}
+    return ComplianceGame{I,D}(intervention, Float64(Rc), Float64(compliance_cost),
+                               Float64(infection_cost), offspring)
 end
 
 """
@@ -485,7 +489,7 @@ Returns the equilibrium compliance fraction ∈ [0, 1].
 """
 function nash_compliance(game::ComplianceGame{Isolation})
     # Isolating has no private benefit — rational agents never isolate
-    game.compliance_cost <= 0.0 ? 1.0 : 0.0
+    return game.compliance_cost <= 0.0 ? 1.0 : 0.0
 end
 
 function nash_compliance(game::ComplianceGame{Vaccination})
@@ -516,7 +520,7 @@ end
 function nash_compliance(game::ComplianceGame{Quarantine})
     # Quarantine is a discrete/threshold problem; return 0 for simplicity
     # (single quarantiner has negligible benefit unless compliance is already very high)
-    game.compliance_cost <= 0.0 ? 1.0 : 0.0
+    return game.compliance_cost <= 0.0 ? 1.0 : 0.0
 end
 
 """
@@ -527,65 +531,89 @@ marginal social benefit = compliance cost.
 
 Social benefit includes both private and external effects.
 """
-function social_compliance(game::ComplianceGame{Isolation})
-    Rc = game.Rc
-    cost = game.compliance_cost / game.infection_cost
-    Rc <= 1.0 && return 0.0
-
-    # Social optimum: marginal social benefit of isolation = cost
-    # At fraction c: marginal = Rc*(1-A_c) / (1 - Rc(1-c)(1-A_c))
-    # Binary search for c* where marginal = cost
-    # Note: marginal is monotonically increasing in c (synergy), so search works
-
-    # First check: is it worth any isolation?
-    A_0 = attack_rate(Rc)
-    F_0 = averted_by_isolation(Rc)
-    if F_0 <= cost
-        return 0.0
-    end
-
-    # The threshold where Rc(1-c) = 1 eliminates the epidemic
-    c_threshold = 1.0 - 1.0 / Rc
-    # At c_threshold, marginal → ∞, so social optimum is below threshold
-    # unless cost is very small
-
-    lo, hi = 0.0, min(c_threshold, 1.0)
-    for _ in 1:100
-        mid = (lo + hi) / 2
-        b = isolation_benefit(Rc, mid)
-        if b.marginal > cost
-            lo = mid
-        else
-            hi = mid
+function _minimize_1d_grid_golden(f, lo::Float64, hi::Float64; n_grid::Int=200)
+    hi <= lo && return lo
+    xs = range(lo, hi; length=n_grid + 1)
+    best_x = lo
+    best_val = f(lo)
+    best_i = 1
+    vals = Vector{Float64}(undef, length(xs))
+    for (i, x) in enumerate(xs)
+        v = f(x)
+        vals[i] = v
+        if v < best_val
+            best_val = v
+            best_x = x
+            best_i = i
         end
     end
-    return (lo + hi) / 2
+    # Refine locally around the best grid point via golden-section search
+    a = best_i > 1 ? xs[best_i - 1] : lo
+    b = best_i < length(xs) ? xs[best_i + 1] : hi
+    φ = (sqrt(5.0) - 1.0) / 2.0
+    c = b - φ * (b - a)
+    d = a + φ * (b - a)
+    fc, fd = f(c), f(d)
+    for _ in 1:60
+        if fc < fd
+            b, d, fd = d, c, fc
+            c = b - φ * (b - a)
+            fc = f(c)
+        else
+            a, c, fc = c, d, fd
+            d = a + φ * (b - a)
+            fd = f(d)
+        end
+    end
+    cand = (a + b) / 2
+    fcand = f(cand)
+    return fcand < best_val ? cand : best_x
+end
+
+function social_compliance(game::ComplianceGame{Isolation})
+    Rc = game.Rc
+    Rc <= 1.0 && return 0.0
+    c_threshold = 1.0 - 1.0 / Rc
+    # Exact global minimization of social cost A(Rc*(1-c)) * (c_inf + c * c_comp) over [0, c_threshold]
+    cost_fn(c) = begin
+        ar = isolation_benefit(Rc, c).attack_rate_with_isolation
+        ar * game.infection_cost + c * ar * game.compliance_cost
+    end
+    best = _minimize_1d_grid_golden(cost_fn, 0.0, c_threshold)
+    # Explicitly compare endpoints 0.0 and c_threshold (where attack rate vanishes)
+    c0, ct, cb = cost_fn(0.0), cost_fn(c_threshold), cost_fn(best)
+    if ct <= cb && ct <= c0
+        return c_threshold
+    elseif c0 <= cb
+        return 0.0
+    else
+        return best
+    end
 end
 
 function social_compliance(game::ComplianceGame{Vaccination})
     Rc = game.Rc
-    cost = game.compliance_cost / game.infection_cost
     Rc <= 1.0 && return 0.0
-
-    # Social optimum: marginal total benefit = cost
-    # Binary search
-    lo, hi = 0.0, 1.0
-    for _ in 1:100
-        mid = (lo + hi) / 2
-        b = vaccination_benefit(Rc, mid)
-        if b.marginal_total > cost
-            lo = mid
-        else
-            hi = mid
-        end
+    v_threshold = 1.0 - 1.0 / Rc
+    # Exact global minimization of social cost (1-v)*A(Rc*(1-v))*c_inf + v*c_comp over [0, v_threshold]
+    cost_fn(v) = begin
+        inf = vaccination_benefit(Rc, v).total_infected_fraction
+        inf * game.infection_cost + v * game.compliance_cost
     end
-    return (lo + hi) / 2
+    best = _minimize_1d_grid_golden(cost_fn, 0.0, v_threshold)
+    c0, ct, cb = cost_fn(0.0), cost_fn(v_threshold), cost_fn(best)
+    if c0 <= cb && c0 <= ct
+        return 0.0
+    elseif ct <= cb
+        return v_threshold
+    else
+        return best
+    end
 end
 
 function social_compliance(game::ComplianceGame{Quarantine})
-    # Quarantine social optimum: reduce epidemic probability
-    # This is a discrete problem; approximate as vaccination-like
-    game.compliance_cost <= 0.0 ? 1.0 : 0.0
+    game.Rc <= 1.0 && return 0.0
+    return game.compliance_cost <= game.infection_cost * attack_rate(game.Rc) ? 1.0 : 0.0
 end
 
 """
@@ -643,15 +671,23 @@ function compliance_welfare(game::ComplianceGame)
         ext = 1.0
     end
 
-    nash_ar = game.intervention isa Vaccination ?
-        vaccination_benefit(game.Rc, cn).total_infected_fraction :
+    nash_ar = if game.intervention isa Vaccination
+        vaccination_benefit(game.Rc, cn).total_infected_fraction
+    elseif game.intervention isa Isolation
         isolation_benefit(game.Rc, cn).attack_rate_with_isolation
-    social_ar = game.intervention isa Vaccination ?
-        vaccination_benefit(game.Rc, cs).total_infected_fraction :
+    else
+        (1.0 - cn) * attack_rate(game.Rc)
+    end
+    social_ar = if game.intervention isa Vaccination
+        vaccination_benefit(game.Rc, cs).total_infected_fraction
+    elseif game.intervention isa Isolation
         isolation_benefit(game.Rc, cs).attack_rate_with_isolation
+    else
+        (1.0 - cs) * attack_rate(game.Rc)
+    end
 
-    (; nash=cn, social=cs,
-       nash_attack_rate=nash_ar, social_attack_rate=social_ar,
-       nash_cost, social_cost,
-       price_of_anarchy=poa, externality_ratio=ext)
+    return (; nash=cn, social=cs,
+            nash_attack_rate=nash_ar, social_attack_rate=social_ar,
+            nash_cost, social_cost,
+            price_of_anarchy=poa, externality_ratio=ext)
 end

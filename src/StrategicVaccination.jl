@@ -109,17 +109,21 @@ defaults to the identity (no cross-group coupling); `π0` to `(0.99, 0.01, 0.0)`
 per group; `ξI` defaults to `λI`.
 """
 function StrategicVaccinationMFG(; K::Int=1,
-        m=fill(1.0 / K, K), β=0.4, κ=0.003, γ=1/7,
-        c_ν=0.015, c_I=1.0, c_λ=1.0, λS=0.9, λI=0.9, λR=0.9,
-        w=Matrix{Float64}(LinearAlgebra.I, K, K), π0=nothing,
-        η=0.0, follower=true, ξI=nothing, vacc_cost::Symbol=:linear, V::Real=1.0)
+                                 m=fill(1.0 / K, K), β=0.4, κ=0.003, γ=1 / 7,
+                                 c_ν=0.015, c_I=1.0, c_λ=1.0, λS=0.9, λI=0.9, λR=0.9,
+                                 w=Matrix{Float64}(LinearAlgebra.I, K, K), π0=nothing,
+                                 η=0.0, follower=true, ξI=nothing,
+                                 vacc_cost::Symbol=:linear, V::Real=1.0)
     π0m = π0 === nothing ? repeat([0.99 0.01 0.0], K, 1) : Matrix{Float64}(π0)
     λIv = _asvec(λI, K)
-    StrategicVaccinationMFG(K, _asvec(m, K), _asvec(β, K), _asvec(κ, K),
-        _asvec(γ, K), _asvec(c_ν, K), _asvec(c_I, K), _asvec(c_λ, K),
-        _asvec(λS, K), λIv, _asvec(λR, K), Matrix{Float64}(w), π0m,
-        _asvec(η, K), _asbool(follower, K),
-        ξI === nothing ? copy(λIv) : _asvec(ξI, K), vacc_cost, float(V))
+    return StrategicVaccinationMFG(K, _asvec(m, K), _asvec(β, K), _asvec(κ, K),
+                                   _asvec(γ, K), _asvec(c_ν, K), _asvec(c_I, K),
+                                   _asvec(c_λ, K),
+                                   _asvec(λS, K), λIv, _asvec(λR, K), Matrix{Float64}(w),
+                                   π0m,
+                                   _asvec(η, K), _asbool(follower, K),
+                                   ξI === nothing ? copy(λIv) : _asvec(ξI, K), vacc_cost,
+                                   float(V))
 end
 
 """
@@ -138,27 +142,36 @@ struct StrategicVaccinationSolution
     converged::Bool
     iterations::Int
     residual::Float64
+    V::Float64
+end
+
+function StrategicVaccinationSolution(p, u, αS, ν, ts, converged, iterations, residual)
+    return StrategicVaccinationSolution(p, u, αS, ν, ts, converged, iterations, residual,
+                                        1.0)
 end
 
 """Closed-form infected value `uᵏ_t(I) = (cᵏ_I/γᵏ)(1 − e^{−γᵏ(T−t)})` (no-waning case)."""
-_uI_closed(model::StrategicVaccinationMFG, k, t, T) =
-    (model.c_I[k] / model.γ[k]) * (1 - exp(-model.γ[k] * (T - t)))
+_uI_closed(model::StrategicVaccinationMFG, k, t, T) = (model.c_I[k] / model.γ[k]) *
+                                                      (1 - exp(-model.γ[k] * (T - t)))
 
 """Socialization target τ_S in state S: the guideline λ^S (follower) or 1 (indifferent)."""
 _soc_target(model::StrategicVaccinationMFG, k) = model.follower[k] ? model.λS[k] : 1.0
 
 """Average infected socialization entering Z: λ^I (follower) or ξ_I (indifferent)."""
-_alphabar_I(model::StrategicVaccinationMFG, k) = model.follower[k] ? model.λI[k] : model.ξI[k]
+_alphabar_I(model::StrategicVaccinationMFG, k) = model.follower[k] ? model.λI[k] :
+                                                 model.ξI[k]
 
 """Infection pressure `Zᵏ = Σ_l w(k,l) ᾱ^l(I) p^l(I) m^l`."""
 function _Z(model::StrategicVaccinationMFG, p::AbstractMatrix)
-    [sum(model.w[k, l] * _alphabar_I(model, l) * p[l, _SV_I] * model.m[l] for l in 1:model.K)
-     for k in 1:model.K]
+    return [sum(model.w[k, l] * _alphabar_I(model, l) * p[l, _SV_I] * model.m[l]
+                for l in 1:(model.K))
+            for k in 1:(model.K)]
 end
 
 """Equilibrium socialization in S, clamped to [0,1]."""
 function _alpha_S(model::StrategicVaccinationMFG, k, Zk, uS, uI)
-    clamp(_soc_target(model, k) + model.β[k] * Zk * (uS - uI) / (2 * model.c_λ[k]), 0.0, 1.0)
+    return clamp(_soc_target(model, k) + model.β[k] * Zk * (uS - uI) / (2 * model.c_λ[k]),
+                 0.0, 1.0)
 end
 
 """Equilibrium vaccination rate: bang-bang (linear cost) or interior (quadratic cost)."""
@@ -172,8 +185,8 @@ function _nu(model::StrategicVaccinationMFG, k, uS, uR)
 end
 
 """Vaccination running cost `cᵏ_ν ν` (linear) or `cᵏ_ν ν²` (quadratic)."""
-_vax_cost(model::StrategicVaccinationMFG, k, ν) =
-    model.vacc_cost == :quadratic ? model.c_ν[k] * ν^2 : model.c_ν[k] * ν
+_vax_cost(model::StrategicVaccinationMFG, k, ν) = model.vacc_cost == :quadratic ?
+                                                  model.c_ν[k] * ν^2 : model.c_ν[k] * ν
 
 """
     solve_strategic_vaccination(model; T=80.0, Δt=0.016, maxiter=500, tol=1e-9,
@@ -186,24 +199,25 @@ and only `u(S)` is iterated; with waning, all three value functions are
 integrated jointly backward.
 """
 function solve_strategic_vaccination(model::StrategicVaccinationMFG;
-        T::Float64=80.0, Δt::Float64=0.016, maxiter::Int=500, tol::Float64=1e-9,
-        damping::Float64=0.5, verbose::Bool=false)
+                                     T::Float64=80.0, Δt::Float64=0.016, maxiter::Int=500,
+                                     tol::Float64=1e-9,
+                                     damping::Float64=0.5, verbose::Bool=false)
     K = model.K
     n = round(Int, T / Δt)
-    ts = collect(range(0.0, T, length=n + 1))
+    ts = collect(range(0.0, T; length=n + 1))
     waning = any(model.η .> 0)
 
     # Value functions (uS, uI, uR) over time.
-    uS = [zeros(K) for _ in 1:n+1]
-    uI = [zeros(K) for _ in 1:n+1]
-    uR = [zeros(K) for _ in 1:n+1]
+    uS = [zeros(K) for _ in 1:(n + 1)]
+    uI = [zeros(K) for _ in 1:(n + 1)]
+    uR = [zeros(K) for _ in 1:(n + 1)]
     if !waning
-        for t in 1:n+1, k in 1:K
+        for t in 1:(n + 1), k in 1:K
             uI[t][k] = _uI_closed(model, k, ts[t], T)   # uR ≡ 0
         end
     end
 
-    p = [zeros(K, 3) for _ in 1:n+1]
+    p = [zeros(K, 3) for _ in 1:(n + 1)]
     αS_traj = [zeros(K) for _ in 1:n]
     ν_traj = [zeros(K) for _ in 1:n]
 
@@ -222,9 +236,9 @@ function solve_strategic_vaccination(model::StrategicVaccinationMFG;
                 vac = model.κ[k] * νk * pS
                 rec = model.γ[k] * pI
                 wan = model.η[k] * pR
-                p[t+1][k, _SV_S] = pS + Δt * (-inf - vac + wan)
-                p[t+1][k, _SV_I] = pI + Δt * (inf - rec)
-                p[t+1][k, _SV_R] = pR + Δt * (rec + vac - wan)
+                p[t + 1][k, _SV_S] = pS + Δt * (-inf - vac + wan)
+                p[t + 1][k, _SV_I] = pI + Δt * (inf - rec)
+                p[t + 1][k, _SV_R] = pR + Δt * (rec + vac - wan)
             end
         end
     end
@@ -239,15 +253,15 @@ function solve_strategic_vaccination(model::StrategicVaccinationMFG;
         forward!()
 
         # Backward value sweep.
-        uS_new = [zeros(K) for _ in 1:n+1]
-        uI_new = waning ? [zeros(K) for _ in 1:n+1] : uI
-        uR_new = waning ? [zeros(K) for _ in 1:n+1] : uR
+        uS_new = [zeros(K) for _ in 1:(n + 1)]
+        uI_new = waning ? [zeros(K) for _ in 1:(n + 1)] : uI
+        uR_new = waning ? [zeros(K) for _ in 1:(n + 1)] : uR
         for t in n:-1:1
             Z = _Z(model, p[t])
             for k in 1:K
-                uSx = uS_new[t+1][k]
-                uIx = uI_new[t+1][k]
-                uRx = uR_new[t+1][k]
+                uSx = uS_new[t + 1][k]
+                uIx = uI_new[t + 1][k]
+                uRx = uR_new[t + 1][k]
                 αk = _alpha_S(model, k, Z[k], uSx, uIx)
                 νk = _nu(model, k, uSx, uRx)
                 duS = model.β[k] * αk * Z[k] * (uSx - uIx) +
@@ -264,8 +278,13 @@ function solve_strategic_vaccination(model::StrategicVaccinationMFG;
             end
         end
 
-        diff = maximum(maximum(abs.(uS_new[t] .- uS[t])) for t in 1:n+1)
-        for t in 1:n+1
+        diff = maximum(maximum(abs.(uS_new[t] .- uS[t])) for t in 1:(n + 1))
+        if waning
+            diff = max(diff,
+                       maximum(maximum(abs.(uI_new[t] .- uI[t])) for t in 1:(n + 1)),
+                       maximum(maximum(abs.(uR_new[t] .- uR[t])) for t in 1:(n + 1)))
+        end
+        for t in 1:(n + 1)
             uS[t] .= (1 - damping) .* uS[t] .+ damping .* uS_new[t]
             if waning
                 uI[t] .= (1 - damping) .* uI[t] .+ damping .* uI_new[t]
@@ -274,16 +293,16 @@ function solve_strategic_vaccination(model::StrategicVaccinationMFG;
         end
         residual = diff
         if verbose && (it <= 5 || it % 50 == 0)
-            @printf("  SV iter %4d: max|ΔuS| = %.4e\n", it, diff)
+            @printf("  SV iter %4d: max|Δu| = %.4e\n", it, diff)
         end
         if diff < tol
             converged = true
             break
         end
-        # Bang-bang plateau: the linear-cost vaccination control is discontinuous,
-        # so the value residual cannot fall below a single grid cell's ν flip
-        # (~ c_ν·Δt). Detect a stalled residual and treat the fixed point as reached.
-        if abs(diff - prev_diff) <= 1e-12 * max(1.0, diff)
+        # Bang-bang plateau: in linear-cost vaccination, discrete single-cell flips can
+        # produce a small constant residual plateau (~O(Δt)). Only declare converged if
+        # the plateau is genuinely small (bounded by 50 * Δt or 1e-2).
+        if abs(diff - prev_diff) <= 1e-12 * max(1.0, diff) && diff <= max(1e-2, 50.0 * Δt)
             stall += 1
             if stall >= 5
                 converged = true
@@ -296,49 +315,54 @@ function solve_strategic_vaccination(model::StrategicVaccinationMFG;
     end
 
     # Assemble value matrices and a final forward pass consistent with the fixed point.
-    u = [zeros(K, 3) for _ in 1:n+1]
-    for t in 1:n+1, k in 1:K
+    u = [zeros(K, 3) for _ in 1:(n + 1)]
+    for t in 1:(n + 1), k in 1:K
         u[t][k, _SV_S] = uS[t][k]
         u[t][k, _SV_I] = uI[t][k]
         u[t][k, _SV_R] = uR[t][k]
     end
     forward!()
 
-    StrategicVaccinationSolution(p, u, αS_traj, ν_traj, ts, converged, iter, residual)
+    return StrategicVaccinationSolution(p, u, αS_traj, ν_traj, ts, converged, iter,
+                                        residual, model.V)
 end
 
 """
-    sv_jump_time(sol, k) -> Float64
+    sv_jump_time(sol, k; threshold=0.5 * sol.V) -> Float64
 
 Vaccination jump time for group `k`: the first time the bang-bang control `νᵏ`
-switches from 1 to 0 (linear-cost / bang-bang case, paper Theorem 2.5). Returns
-`0.0` if the group never vaccinates, and the horizon if it never stops.
+switches from `>= threshold` to `< threshold` (default `0.5 * sol.V`). Returns
+`0.0` if the group never vaccinates above `threshold`, and `sol.ts[end]` if it never stops.
 """
-function sv_jump_time(sol::StrategicVaccinationSolution, k::Int)
+function sv_jump_time(sol::StrategicVaccinationSolution, k::Int;
+                      threshold::Union{Nothing,Real}=nothing)
     ν = sol.ν
     n = length(ν)
-    ν[1][k] < 0.5 && return 0.0
+    thresh = threshold === nothing ? 0.5 * sol.V : Float64(threshold)
+    ν[1][k] < thresh && return 0.0
     for t in 1:n
-        if ν[t][k] < 0.5
+        if ν[t][k] < thresh
             return sol.ts[t]
         end
     end
-    sol.ts[end]
+    return sol.ts[end]
 end
 
 """
-    sv_count_jumps(sol, k) -> Int
+    sv_count_jumps(sol, k; threshold=0.5 * sol.V) -> Int
 
-Number of switches in the bang-bang vaccination control `νᵏ`. Theorem 2.5
-guarantees this is at most 1 in the linear-cost model.
+Number of switches in the bang-bang vaccination control `νᵏ` across `threshold`
+(default `0.5 * sol.V`).
 """
-function sv_count_jumps(sol::StrategicVaccinationSolution, k::Int)
+function sv_count_jumps(sol::StrategicVaccinationSolution, k::Int;
+                        threshold::Union{Nothing,Real}=nothing)
     ν = sol.ν
+    thresh = threshold === nothing ? 0.5 * sol.V : Float64(threshold)
     jumps = 0
     for t in 2:length(ν)
-        (ν[t][k] >= 0.5) != (ν[t-1][k] >= 0.5) && (jumps += 1)
+        (ν[t][k] >= thresh) != (ν[t - 1][k] >= thresh) && (jumps += 1)
     end
-    jumps
+    return jumps
 end
 
 """
@@ -349,21 +373,19 @@ The data-informed three-group (low/middle/high income) bang-bang experiment
 """
 function strategic_vaccination_datainformed(; λI=0.9)
     w = [1.0 0.925 0.925; 0.925 1.0 0.925; 0.925 0.925 1.0]
-    StrategicVaccinationMFG(
-        K=3,
-        m=[0.3224, 0.3164, 0.3612],
-        β=[0.40, 0.35, 0.30],
-        κ=[0.003, 0.003, 0.003],
-        γ=[1/7, 1/7, 1/7],
-        c_ν=[0.015, 0.013, 0.009],
-        c_I=[1.05, 1.00, 0.80],
-        c_λ=[1.0, 1.0, 1.0],
-        λS=[0.9, 0.9, 0.9],
-        λI=[λI, λI, λI],
-        λR=[0.9, 0.9, 0.9],
-        w=w,
-        π0=[0.99 0.01 0.0; 0.99 0.01 0.0; 0.99 0.01 0.0],
-    )
+    return StrategicVaccinationMFG(; K=3,
+                                   m=[0.3224, 0.3164, 0.3612],
+                                   β=[0.40, 0.35, 0.30],
+                                   κ=[0.003, 0.003, 0.003],
+                                   γ=[1 / 7, 1 / 7, 1 / 7],
+                                   c_ν=[0.015, 0.013, 0.009],
+                                   c_I=[1.05, 1.00, 0.80],
+                                   c_λ=[1.0, 1.0, 1.0],
+                                   λS=[0.9, 0.9, 0.9],
+                                   λI=[λI, λI, λI],
+                                   λR=[0.9, 0.9, 0.9],
+                                   w=w,
+                                   π0=[0.99 0.01 0.0; 0.99 0.01 0.0; 0.99 0.01 0.0])
 end
 
 """
@@ -374,13 +396,11 @@ experiment (reference notebook `BangBangEXP.ipynb`, cell 2): `β=0.4, γ=1/7,
 κ=0.005, c_ν=0.001, c_I=c_λ=1, λ=0.9`, giving threshold `c_ν/κ = 0.2` and the
 reported jump time `t* ≈ 63.5` (with `u(S)` peaking ≈ 4.83) on `T=80`.
 """
-function strategic_vaccination_single(; β=0.4, κ=0.005, γ=1/7, c_ν=0.001, c_I=1.0,
-                                        c_λ=1.0, λS=0.9, λI=0.9, π0=(0.99, 0.01, 0.0))
-    StrategicVaccinationMFG(
-        K=1, m=[1.0], β=β, κ=κ, γ=γ, c_ν=c_ν, c_I=c_I, c_λ=c_λ,
-        λS=λS, λI=λI, λR=λS, w=fill(1.0, 1, 1),
-        π0=reshape(collect(Float64, π0), 1, 3),
-    )
+function strategic_vaccination_single(; β=0.4, κ=0.005, γ=1 / 7, c_ν=0.001, c_I=1.0,
+                                      c_λ=1.0, λS=0.9, λI=0.9, π0=(0.99, 0.01, 0.0))
+    return StrategicVaccinationMFG(; K=1, m=[1.0], β=β, κ=κ, γ=γ, c_ν=c_ν, c_I=c_I, c_λ=c_λ,
+                                   λS=λS, λI=λI, λR=λS, w=fill(1.0, 1, 1),
+                                   π0=reshape(collect(Float64, π0), 1, 3))
 end
 
 """
@@ -401,24 +421,22 @@ function strategic_vaccination_incorp()
                0.90 0.95 0.90 0.95 1.00 0.95;
                0.90 0.90 0.95 0.95 0.95 1.00]
     π0 = repeat([0.99 0.01 0.0], 6, 1)
-    StrategicVaccinationMFG(
-        K=6,
-        m=[0.1473, 0.1509, 0.1859, 0.1751, 0.1655, 0.1753],
-        β=[0.4, 0.35, 0.3, 0.4, 0.35, 0.3],
-        κ=[0.03, 0.03, 0.03, 0.03, 0.03, 0.03],
-        γ=fill(1/7, 6),
-        c_ν=[1.4, 1.2, 0.8, 1.6, 1.4, 1.0],
-        c_I=[1.05, 1.0, 0.8, 1.05, 1.0, 0.8],
-        c_λ=fill(1.0, 6),
-        λS=[0.9, 0.8, 0.7, 0.6, 0.5, 0.4],
-        λI=[0.9, 0.8, 0.7, 0.6, 0.5, 0.4],
-        λR=[0.9, 0.8, 0.7, 0.6, 0.5, 0.4],
-        w=graphon,
-        π0=π0,
-        η=fill(1/250, 6),
-        follower=[true, true, true, false, false, false],
-        ξI=fill(0.97, 6),
-        vacc_cost=:quadratic,
-        V=1.0,
-    )
+    return StrategicVaccinationMFG(; K=6,
+                                   m=[0.1473, 0.1509, 0.1859, 0.1751, 0.1655, 0.1753],
+                                   β=[0.4, 0.35, 0.3, 0.4, 0.35, 0.3],
+                                   κ=[0.03, 0.03, 0.03, 0.03, 0.03, 0.03],
+                                   γ=fill(1 / 7, 6),
+                                   c_ν=[1.4, 1.2, 0.8, 1.6, 1.4, 1.0],
+                                   c_I=[1.05, 1.0, 0.8, 1.05, 1.0, 0.8],
+                                   c_λ=fill(1.0, 6),
+                                   λS=[0.9, 0.8, 0.7, 0.6, 0.5, 0.4],
+                                   λI=[0.9, 0.8, 0.7, 0.6, 0.5, 0.4],
+                                   λR=[0.9, 0.8, 0.7, 0.6, 0.5, 0.4],
+                                   w=graphon,
+                                   π0=π0,
+                                   η=fill(1 / 250, 6),
+                                   follower=[true, true, true, false, false, false],
+                                   ξI=fill(0.97, 6),
+                                   vacc_cost=:quadratic,
+                                   V=1.0)
 end

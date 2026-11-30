@@ -1,4 +1,9 @@
-import Mathlib
+import Mathlib.Algebra.BigOperators.Group.List.Basic
+import Mathlib.Data.Real.Basic
+import Mathlib.Logic.Equiv.Defs
+import Mathlib.Tactic.Ring
+
+set_option autoImplicit false
 
 /-!
 # Open game nets compose by pushout (Item 1)

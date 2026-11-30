@@ -1,4 +1,9 @@
-import Mathlib
+import Mathlib.Data.Finset.Basic
+import Mathlib.Data.Real.Basic
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.NormNum
+
+set_option autoImplicit false
 
 /-!
 # Nash Equilibrium: Definitions and Classic Examples
@@ -77,8 +82,8 @@ This verifies `test/runtests.jl` line 50:
 `@test is_nash_equilibrium(pd, strat_dd; ...)`. -/
 theorem pd_DD_is_NE : IsNashEquilibrium prisonersDilemma .D .D := by
   constructor
-  · intro a₁'; cases a₁' <;> simp [prisonersDilemma] <;> norm_num
-  · intro a₂'; cases a₂' <;> simp [prisonersDilemma] <;> norm_num
+  · intro a₁'; cases a₁' <;> simp [prisonersDilemma]
+  · intro a₂'; cases a₂' <;> simp [prisonersDilemma]
 
 /-! ## Result 11: (C,C) is NOT Nash equilibrium of PD -/
 
@@ -95,7 +100,8 @@ theorem pd_CC_not_NE : ¬ IsNashEquilibrium prisonersDilemma .C .C := by
 /-- **D is a dominant strategy** for player 1 in PD. -/
 theorem pd_D_dominant : IsDominantStrategy₁ prisonersDilemma .D := by
   intro a₂ a₁'
-  cases a₁' <;> cases a₂ <;> simp [prisonersDilemma] <;> norm_num
+  cases a₁' <;> cases a₂ <;> simp [prisonersDilemma]
+  norm_num
 
 /-! ## Coordination Game -/
 
@@ -119,15 +125,15 @@ def coordinationGame : TwoPlayerGame CoordAction CoordAction where
 Verifies `test/runtests.jl` line 74. -/
 theorem coord_AA_is_NE : IsNashEquilibrium coordinationGame .A .A := by
   constructor
-  · intro a₁'; cases a₁' <;> simp [coordinationGame] <;> norm_num
-  · intro a₂'; cases a₂' <;> simp [coordinationGame] <;> norm_num
+  · intro a₁'; cases a₁' <;> simp [coordinationGame]
+  · intro a₂'; cases a₂' <;> simp [coordinationGame]
 
 /-- **(B, B) is a Nash equilibrium** of the Coordination Game.
 Verifies `test/runtests.jl` line 78. -/
 theorem coord_BB_is_NE : IsNashEquilibrium coordinationGame .B .B := by
   constructor
-  · intro a₁'; cases a₁' <;> simp [coordinationGame] <;> norm_num
-  · intro a₂'; cases a₂' <;> simp [coordinationGame] <;> norm_num
+  · intro a₁'; cases a₁' <;> simp [coordinationGame]
+  · intro a₂'; cases a₂' <;> simp [coordinationGame]
 
 /-! ## Result 14: (A, B) is NOT Nash equilibrium -/
 
@@ -248,6 +254,6 @@ theorem dominant_dominant_unique_ne {A₁ A₂ : Type*} (G : TwoPlayerGame A₁ 
 /-- (D,D) is a NE because D is dominant for both players. -/
 theorem pd_DD_via_dominant : IsNashEquilibrium prisonersDilemma .D .D :=
   dominant_implies_ne prisonersDilemma .D .D pd_D_dominant
-    (fun a₂' => by cases a₂' <;> simp [prisonersDilemma] <;> norm_num)
+    (fun a₂' => by cases a₂' <;> simp [prisonersDilemma])
 
 end AlgebraicGamesProofs

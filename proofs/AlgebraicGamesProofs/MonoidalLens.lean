@@ -41,6 +41,8 @@ rearrangements and close by definitional `rfl` (using Lean's structure-eta for
   `initial_plan.md` relies on for graphon / multi-group composition.
 -/
 
+set_option autoImplicit false
+
 namespace AlgebraicGamesProofs
 
 universe u
@@ -92,26 +94,26 @@ def Lens.leftUnitorInv (X S : Type u) : Lens X S (PUnit × X) (PUnit × S) where
 theorem Lens.rightUnitor_iso (X S : Type u) :
     Lens.comp (Lens.rightUnitor X S) (Lens.rightUnitorInv X S)
       = Lens.id (X × PUnit) (S × PUnit) := by
-  simp only [Lens.comp, Lens.rightUnitor, Lens.rightUnitorInv, Lens.id, Function.comp]
+  simp only [Lens.comp, Lens.rightUnitor, Lens.rightUnitorInv, Lens.id]
   rfl
 
 /-- `ρ⁻¹ ; ρ = id` (the other composite of the right-unitor iso). -/
 theorem Lens.rightUnitorInv_iso (X S : Type u) :
     Lens.comp (Lens.rightUnitorInv X S) (Lens.rightUnitor X S) = Lens.id X S := by
-  simp only [Lens.comp, Lens.rightUnitor, Lens.rightUnitorInv, Lens.id, Function.comp]
+  simp only [Lens.comp, Lens.rightUnitor, Lens.rightUnitorInv, Lens.id]
   rfl
 
 /-- **The left unitor is an isomorphism** (`λ ; λ⁻¹ = id`). -/
 theorem Lens.leftUnitor_iso (X S : Type u) :
     Lens.comp (Lens.leftUnitor X S) (Lens.leftUnitorInv X S)
       = Lens.id (PUnit × X) (PUnit × S) := by
-  simp only [Lens.comp, Lens.leftUnitor, Lens.leftUnitorInv, Lens.id, Function.comp]
+  simp only [Lens.comp, Lens.leftUnitor, Lens.leftUnitorInv, Lens.id]
   rfl
 
 /-- `λ⁻¹ ; λ = id` (the other composite of the left-unitor iso). -/
 theorem Lens.leftUnitorInv_iso (X S : Type u) :
     Lens.comp (Lens.leftUnitorInv X S) (Lens.leftUnitor X S) = Lens.id X S := by
-  simp only [Lens.comp, Lens.leftUnitor, Lens.leftUnitorInv, Lens.id, Function.comp]
+  simp only [Lens.comp, Lens.leftUnitor, Lens.leftUnitorInv, Lens.id]
   rfl
 
 /-! ## Result 7: Interchange law -/
@@ -152,7 +154,7 @@ def Lens.swap (X₁ S₁ X₂ S₂ : Type u) : Lens (X₁ × X₂) (S₁ × S₂
 theorem Lens.swap_swap {X₁ S₁ X₂ S₂ : Type u} :
     Lens.comp (Lens.swap X₁ S₁ X₂ S₂) (Lens.swap X₂ S₂ X₁ S₁) =
     Lens.id (X₁ × X₂) (S₁ × S₂) := by
-  simp only [Lens.comp, Lens.swap, Lens.id, Function.comp]
+  simp only [Lens.comp, Lens.swap, Lens.id]
   rfl
 
 /-! ## Result 11: Braiding naturality
@@ -165,7 +167,7 @@ theorem Lens.swap_natural
     (l₁ : Lens X₁ S₁ Y₁ R₁) (l₂ : Lens X₂ S₂ Y₂ R₂) :
     Lens.comp (Lens.par l₁ l₂) (Lens.swap Y₁ R₁ Y₂ R₂)
       = Lens.comp (Lens.swap X₁ S₁ X₂ S₂) (Lens.par l₂ l₁) := by
-  simp only [Lens.comp, Lens.par, Lens.swap, Function.comp]
+  simp only [Lens.comp, Lens.par, Lens.swap]
   rfl
 
 /-! ## Result 9: Associator and its inverse -/
@@ -186,14 +188,14 @@ def Lens.assocInv (X₁ S₁ X₂ S₂ X₃ S₃ : Type u) :
 theorem Lens.assoc_iso (X₁ S₁ X₂ S₂ X₃ S₃ : Type u) :
     Lens.comp (Lens.assoc X₁ S₁ X₂ S₂ X₃ S₃) (Lens.assocInv X₁ S₁ X₂ S₂ X₃ S₃)
       = Lens.id ((X₁ × X₂) × X₃) ((S₁ × S₂) × S₃) := by
-  simp only [Lens.comp, Lens.assoc, Lens.assocInv, Lens.id, Function.comp]
+  simp only [Lens.comp, Lens.assoc, Lens.assocInv, Lens.id]
   rfl
 
 /-- `α⁻¹ ; α = id` (the other composite of the associator iso). -/
 theorem Lens.assocInv_iso (X₁ S₁ X₂ S₂ X₃ S₃ : Type u) :
     Lens.comp (Lens.assocInv X₁ S₁ X₂ S₂ X₃ S₃) (Lens.assoc X₁ S₁ X₂ S₂ X₃ S₃)
       = Lens.id (X₁ × X₂ × X₃) (S₁ × S₂ × S₃) := by
-  simp only [Lens.comp, Lens.assoc, Lens.assocInv, Lens.id, Function.comp]
+  simp only [Lens.comp, Lens.assoc, Lens.assocInv, Lens.id]
   rfl
 
 /-! ## Result 10: Associator naturality -/
@@ -205,7 +207,7 @@ theorem Lens.assoc_natural
     (l₁ : Lens X₁ S₁ Y₁ R₁) (l₂ : Lens X₂ S₂ Y₂ R₂) (l₃ : Lens X₃ S₃ Y₃ R₃) :
     Lens.comp (Lens.par (Lens.par l₁ l₂) l₃) (Lens.assoc Y₁ R₁ Y₂ R₂ Y₃ R₃)
       = Lens.comp (Lens.assoc X₁ S₁ X₂ S₂ X₃ S₃) (Lens.par l₁ (Lens.par l₂ l₃)) := by
-  simp only [Lens.comp, Lens.par, Lens.assoc, Function.comp]
+  simp only [Lens.comp, Lens.par, Lens.assoc]
   rfl
 
 /-! ## Result 13: Triangle identity
@@ -217,7 +219,7 @@ theorem Lens.triangle (X₁ S₁ X₂ S₂ : Type u) :
               (Lens.par (Lens.id X₁ S₁) (Lens.leftUnitor X₂ S₂))
       = Lens.par (Lens.rightUnitor X₁ S₁) (Lens.id X₂ S₂) := by
   simp only [Lens.comp, Lens.assoc, Lens.par, Lens.id, Lens.leftUnitor,
-             Lens.rightUnitor, Function.comp]
+             Lens.rightUnitor]
   rfl
 
 /-! ## Result 14: Pentagon identity

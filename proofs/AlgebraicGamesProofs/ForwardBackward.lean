@@ -48,6 +48,8 @@ captures it.
 - Result 27f ↔ `test/runtests.jl:151–153` (composing two MFG lenses)
 -/
 
+set_option autoImplicit false
+
 namespace AlgebraicGamesProofs
 
 universe u

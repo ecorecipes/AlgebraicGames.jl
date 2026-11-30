@@ -1,37 +1,47 @@
 name = "AlgebraicGames"
 uuid = "8d164a3d-0d5d-46e5-bc2d-75a7d5404b19"
-version = "0.2.0"
+version = "0.3.0"
 authors = ["Simon Frost <sdwfrost@gmail.com>"]
 
 [deps]
 Catlab = "134e5e36-593f-5add-ad60-77f754baafbe"
+EcologicalInterfaces = "8e6d5b20-9a4f-4c72-b61e-3f2d7c8a9104"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 Printf = "de0858da-6303-5e67-8744-51eddeeeb8d7"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
-Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
+
+[sources]
+EcologicalInterfaces = {url = "https://github.com/ecorecipes/EcologicalInterfaces.jl"}
 
 [weakdeps]
 CategoricalDecisionAnalysis = "b9c7fdfb-c0ad-439e-95de-82bcdae34bd2"
+CategoricalEcology = "e7b4c9a2-3d18-4f56-9a0b-5c2d8e4f1a3c"
 CategoricalInfluenceDiagrams = "50ddae4b-1815-42e3-91f0-2e911b0f75ff"
 EcologicalMonitoring = "1696a08e-021a-45e1-98bc-6d19b02d7a40"
 Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
 Lux = "b2108857-7c20-44ae-9111-449ecde12c47"
 Optimisers = "3bd65402-5787-11e9-1adc-39752487f4e2"
+ResilienceCore = "e31f93f6-99b1-4a70-b0c5-c402beffe4e1"
 SocioEcologicalGames = "660d4498-f694-4572-b4d4-333b8d275940"
 WildlifeEpidemiology = "ad171b5c-788d-4677-95a8-45fce9b447bb"
 
 [extensions]
 AlgebraicGamesCDAExt = "CategoricalDecisionAnalysis"
 AlgebraicGamesCIDExt = "CategoricalInfluenceDiagrams"
+AlgebraicGamesCategoricalEcologyExt = "CategoricalEcology"
 AlgebraicGamesEcologicalMonitoringExt = "EcologicalMonitoring"
 AlgebraicGamesFBSDEExt = ["Enzyme", "Lux", "Optimisers"]
+AlgebraicGamesResilienceCoreExt = "ResilienceCore"
 AlgebraicGamesSocioEcologicalGamesExt = "SocioEcologicalGames"
 AlgebraicGamesWildlifeEpidemiologyExt = "WildlifeEpidemiology"
 
 [compat]
+Aqua = "0.8"
 CategoricalDecisionAnalysis = "0.1"
+CategoricalEcology = "0.1"
 CategoricalInfluenceDiagrams = "0.1"
 Catlab = "0.17"
+EcologicalInterfaces = "0.1"
 EcologicalMonitoring = "0.1"
 Enzyme = "0.13"
 LinearAlgebra = "1"
@@ -39,14 +49,15 @@ Lux = "1"
 Optimisers = "0.4"
 Printf = "1"
 Random = "1"
+ResilienceCore = "0.1"
 SocioEcologicalGames = "0.1"
-Statistics = "1"
 Test = "1"
 WildlifeEpidemiology = "0.1"
 julia = "1.13"
 
 [extras]
+Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["Test"]
+test = ["Aqua", "Test"]

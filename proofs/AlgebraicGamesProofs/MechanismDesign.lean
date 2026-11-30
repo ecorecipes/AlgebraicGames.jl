@@ -1,5 +1,6 @@
 import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 import Mathlib.Algebra.Order.BigOperators.Group.Finset
+import Mathlib.Data.Finset.Max
 import Mathlib.Data.Real.Basic
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
@@ -198,6 +199,54 @@ theorem vcg_truthful_dominant {n : ℕ} (F : Finset (Finset (Fin n)))
     linarith
   · -- Loses under both: 0 ≤ 0
     rw [if_neg hwin_dev, if_neg hwin_truth]
+
+/-- **Existence of an efficient allocation**: whenever the feasible collection `F` is
+nonempty, there exists a welfare-maximizing allocation `S* ∈ F`. -/
+theorem exists_efficientAlloc {n : ℕ} {F : Finset (Finset (Fin n))} (hF : F.Nonempty)
+    (b r : Fin n → ℝ) :
+    ∃ Sstar : Finset (Fin n), IsEfficientAlloc F b r Sstar := by
+  obtain ⟨Sstar, hmem, hmax⟩ := Finset.exists_max_image F (vcgWelfare b r) hF
+  exact ⟨Sstar, hmem, hmax⟩
+
+/-- **Tie-breaking-independent DSIC**: even if the without-`i` solver selects different
+maximizers `S_minus_truth` and `S_minus_dev` in `exclFeasible F i` under the truthful
+and deviated bid profiles, truthful bidding still weakly dominates every misreport `ri'`. -/
+theorem vcg_truthful_dominant_general {n : ℕ} (F : Finset (Finset (Fin n)))
+    (b r : Fin n → ℝ) (c_i ri' : ℝ) (i : Fin n)
+    (S_truth S_dev S_minus_truth S_minus_dev : Finset (Fin n))
+    (h_truth_eff : IsEfficientAlloc F b (updateBid r i c_i) S_truth)
+    (h_dev_eff : IsEfficientAlloc F b (updateBid r i ri') S_dev)
+    (h_minus_truth : IsEfficientAlloc (exclFeasible F i) b (updateBid r i c_i) S_minus_truth)
+    (h_minus_dev : IsEfficientAlloc (exclFeasible F i) b (updateBid r i ri') S_minus_dev) :
+    vcgSurplus b (updateBid r i ri') c_i S_dev S_minus_dev i ≤
+      vcgSurplus b (updateBid r i c_i) c_i S_truth S_minus_truth i := by
+  have hnot_dev : i ∉ S_minus_dev := (Finset.mem_filter.mp h_minus_dev.1).2
+  have hnot_truth : i ∉ S_minus_truth := (Finset.mem_filter.mp h_minus_truth.1).2
+  -- On `exclFeasible F i`, bidder `i`'s report does not affect welfare, so both without-`i`
+  -- optima achieve the exact same baseline welfare.
+  have h1 : vcgWelfare b (updateBid r i ri') S_minus_truth ≤
+      vcgWelfare b (updateBid r i ri') S_minus_dev :=
+    h_minus_dev.2 S_minus_truth h_minus_truth.1
+  have h2 : vcgWelfare b (updateBid r i c_i) S_minus_dev ≤
+      vcgWelfare b (updateBid r i c_i) S_minus_truth :=
+    h_minus_truth.2 S_minus_dev h_minus_dev.1
+  rw [vcgWelfare_update_not_mem b r i ri' hnot_truth,
+      vcgWelfare_update_not_mem b r i ri' hnot_dev] at h1
+  rw [vcgWelfare_update_not_mem b r i c_i hnot_dev,
+      vcgWelfare_update_not_mem b r i c_i hnot_truth] at h2
+  have heq_w : vcgWelfare b (updateBid r i ri') S_minus_dev =
+      vcgWelfare b (updateBid r i ri') S_minus_truth := by
+    rw [vcgWelfare_update_not_mem b r i ri' hnot_dev,
+        vcgWelfare_update_not_mem b r i ri' hnot_truth]
+    linarith
+  have hsurp_eq :
+      vcgSurplus b (updateBid r i ri') c_i S_dev S_minus_dev i =
+      vcgSurplus b (updateBid r i ri') c_i S_dev S_minus_truth i := by
+    unfold vcgSurplus vcgPayment
+    rw [heq_w]
+  rw [hsurp_eq]
+  exact vcg_truthful_dominant F b r c_i ri' i S_truth S_dev S_minus_truth
+    h_truth_eff h_dev_eff h_minus_truth
 
 /-- **Non-negative Information Rent**: under truthful bidding, the total payment above
 true conservation costs across all winning landowners is non-negative. -/

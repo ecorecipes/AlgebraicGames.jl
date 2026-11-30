@@ -5,6 +5,7 @@ BayesianNetworkInference = "195c3fd5-7fa7-45ed-aaa0-a92a9a2fe9e5"
 BayesianNetworks = "47d2e50c-3d9a-425e-96fd-023c794d3c65"
 CategoricalBayesianNetworks = "83c8271f-e735-439d-be5f-7ff3e7e4c690"
 CategoricalDecisionAnalysis = "b9c7fdfb-c0ad-439e-95de-82bcdae34bd2"
+CategoricalEcology = "e7b4c9a2-3d18-4f56-9a0b-5c2d8e4f1a3c"
 CategoricalInfluenceDiagrams = "50ddae4b-1815-42e3-91f0-2e911b0f75ff"
 DecisionAnalysis = "6a9d793e-d09c-4461-8cb4-55c12d181024"
 EcologicalInterfaces = "8e6d5b20-9a4f-4c72-b61e-3f2d7c8a9104"
@@ -26,6 +27,7 @@ BayesianNetworkInference = {rev = "main", url = "https://github.com/ecorecipes/B
 BayesianNetworks = {rev = "main", url = "https://github.com/ecorecipes/BayesianNetworks.jl"}
 CategoricalBayesianNetworks = {rev = "main", url = "https://github.com/ecorecipes/CategoricalBayesianNetworks.jl"}
 CategoricalDecisionAnalysis = {rev = "main", url = "https://github.com/ecorecipes/CategoricalDecisionAnalysis.jl"}
+CategoricalEcology = {rev = "main", url = "https://github.com/ecorecipes/CategoricalEcology.jl"}
 CategoricalInfluenceDiagrams = {rev = "main", url = "https://github.com/ecorecipes/CategoricalInfluenceDiagrams.jl"}
 DecisionAnalysis = {rev = "main", url = "https://github.com/ecorecipes/DecisionAnalysis.jl"}
 EcologicalInterfaces = {rev = "main", url = "https://github.com/ecorecipes/EcologicalInterfaces.jl"}

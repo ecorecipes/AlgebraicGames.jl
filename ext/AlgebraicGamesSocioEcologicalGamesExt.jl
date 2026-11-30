@@ -4,10 +4,20 @@ using AlgebraicGames
 using AlgebraicGames: OpenGame, Lens, Context, DiagnosticInfo, Institution,
                       CostGameNet, DynamicGameNet, GameBoundary, OpenGameMorphism,
                       MFGProblem, simultaneous_game, sequential_game,
-                      open_morphism, add_player!, add_transition!, add_decision!,
-                      add_control_link!, add_cost!
+                      open_morphism, add_player!, add_transition!, add_game_decision!,
+                      add_control_link!, add_cost!, is_game_equilibrium
 import AlgebraicGames: to_open_game
 import SocioEcologicalGames as SEG
+
+"""
+    SocioEcologicalGames.is_nash_equilibrium(game::OpenGame, strategies::AbstractDict; kwargs...) -> Bool
+
+Zero-clash dispatch bridging `SocioEcologicalGames.is_nash_equilibrium` to
+[`AlgebraicGames.is_game_equilibrium`](@ref) for `AlgebraicGames.OpenGame` instances.
+"""
+function SEG.is_nash_equilibrium(game::OpenGame, strategies::AbstractDict; kwargs...)
+    return is_game_equilibrium(game, strategies; kwargs...)
+end
 
 """
     to_open_game(g::SocioEcologicalGames.BimatrixGame) -> OpenGame
@@ -44,11 +54,11 @@ function to_open_game(g::SEG.NormalFormGame)
 end
 
 """
-    to_open_game(g::SocioEcologicalGames.StackelbergGame) -> OpenGame
+    to_open_game(g::SocioEcologicalGames.StackelbergGame; subgame_perfect=true) -> OpenGame
 
 Lift a 2-player `StackelbergGame` into a sequential leader–follower `OpenGame`.
 """
-function to_open_game(g::SEG.StackelbergGame)
+function to_open_game(g::SEG.StackelbergGame; subgame_perfect::Bool=true)
     l_idx = Dict(a => i for (i, a) in enumerate(g.leader_actions))
     f_idx = Dict(a => j for (j, a) in enumerate(g.follower_actions))
     L = copy(g.leader_payoff)
@@ -56,16 +66,17 @@ function to_open_game(g::SEG.StackelbergGame)
     return sequential_game(; players=["leader", "follower"],
                            action_spaces=[copy(g.leader_actions), copy(g.follower_actions)],
                            payoffs=(al, af) -> (L[l_idx[al], f_idx[af]],
-                                                F[l_idx[al], f_idx[af]]))
+                                                F[l_idx[al], f_idx[af]]),
+                           subgame_perfect=subgame_perfect)
 end
 
 """
-    to_open_game(ceg::SocioEcologicalGames.ConservationEnforcementGame) -> OpenGame
+    to_open_game(ceg::SocioEcologicalGames.ConservationEnforcementGame; subgame_perfect=true) -> OpenGame
 
 Lift a `ConservationEnforcementGame` into a sequential leader–follower `OpenGame`.
 """
-function to_open_game(ceg::SEG.ConservationEnforcementGame)
-    return to_open_game(SEG.to_stackelberg_game(ceg))
+function to_open_game(ceg::SEG.ConservationEnforcementGame; subgame_perfect::Bool=true)
+    return to_open_game(SEG.to_stackelberg_game(ceg); subgame_perfect=subgame_perfect)
 end
 
 function _to_open_game_morphism_impl(g::SEG.DiscreteMarkovGame;
@@ -79,7 +90,6 @@ function _to_open_game_morphism_impl(g::SEG.DiscreteMarkovGame;
     size(pi1) == (ns, na1) || throw(ArgumentError("policy_1 must have size ($ns, $na1)"))
     size(pi2) == (ns, na2) || throw(ArgumentError("policy_2 must have size ($ns, $na2)"))
 
-    # Policy-induced Markov transition matrix P[s_next, s] and immediate rewards r1[s], r2[s]
     P = zeros(Float64, ns, ns)
     r1 = zeros(Float64, ns)
     r2 = zeros(Float64, ns)
@@ -95,10 +105,10 @@ function _to_open_game_morphism_impl(g::SEG.DiscreteMarkovGame;
     dg = DynamicGameNet(copy(g.states))
     add_player!(dg, g.players[1])
     add_player!(dg, g.players[2])
-    add_decision!(dg, Symbol(g.players[1], :_action), g.players[1];
-                  observes=copy(g.states), actions=copy(g.actions_1))
-    add_decision!(dg, Symbol(g.players[2], :_action), g.players[2];
-                  observes=copy(g.states), actions=copy(g.actions_2))
+    add_game_decision!(dg, Symbol(g.players[1], :_action), g.players[1];
+                       observes=copy(g.states), actions=copy(g.actions_1))
+    add_game_decision!(dg, Symbol(g.players[2], :_action), g.players[2];
+                       observes=copy(g.states), actions=copy(g.actions_2))
     for s in 1:ns, s_next in 1:ns
         if P[s_next, s] > 0.0
             add_transition!(dg, Symbol(:tr_, g.states[s], :_to_, g.states[s_next]),
@@ -107,7 +117,6 @@ function _to_open_game_morphism_impl(g::SEG.DiscreteMarkovGame;
     end
     net = CostGameNet(dg)
     γ = g.discount
-    # Forward lens: state distribution d -> P * d; backward lens: (V1, V2) -> (r1 + γ P' V1, r2 + γ P' V2)
     lens = Lens(d -> begin
                     d_vec = Float64.(collect(d))
                     d_next = P * d_vec
@@ -123,15 +132,20 @@ end
 
 _handles_game_net(model) = model isa SEG.OstromCPRModel
 
-function _to_game_net_impl(m::SEG.OstromCPRModel; name::Symbol=:ostrom_cpr)
+function _to_game_net_impl(m::SEG.OstromCPRModel)
     dg = DynamicGameNet([:resource, :cooperators])
     add_player!(dg, :harvester)
-    add_decision!(dg, :cooperate_effort, :harvester;
-                  observes=[:resource, :cooperators], actions=[:cooperate, :defect])
-    add_transition!(dg, :logistic_growth, m.r, [:resource], [:resource, :resource])
+    add_game_decision!(dg, :cooperate_effort, :harvester;
+                       observes=[:resource, :cooperators], actions=[:cooperate, :defect])
+    # Logistic resource growth: r*R - (r/K)*R^2 and controlled harvest extraction
+    add_transition!(dg, :resource_growth, m.r, [:resource], [:resource, :resource])
+    add_transition!(dg, :carrying_capacity_loss, m.r / m.K, [:resource, :resource],
+                    [:resource])
     add_transition!(dg, :harvest_extraction, m.q * m.n_users * m.e_c, [:resource], Symbol[])
-    add_transition!(dg, :norm_adoption, m.adaptation_rate, [:resource], [:cooperators])
-    add_control_link!(dg, :cooperate_effort, :harvest_extraction; modifier=:linear)
+    # Social norm replication operates on the cooperators stock (does not convert biomass to agents)
+    add_transition!(dg, :norm_adoption, m.adaptation_rate, [:cooperators],
+                    [:cooperators, :cooperators])
+    add_control_link!(dg, :cooperate_effort, :harvest_extraction; modifier=:direct)
     dg.initial[:resource] = m.initial_state[1]
     dg.initial[:cooperators] = m.initial_state[2]
     cg = CostGameNet(dg)
@@ -171,10 +185,12 @@ function _fishery_mfg_impl(model::SEG.GreatFishWarModel;
     α = model.alpha
     N = model.n_players
     β = sum(model.beta) / N
-    eq = SEG.solve_fish_war(model)
-    c_star = eq.nash_harvest_rates[1]
 
-    # Forward dynamics in log-biomass space: y = log(x), so m = [x]
+    # Exact Levhari-Mirman finite-horizon dynamic programming in (x, shadow slope B):
+    # State m = [x], costate J = [V_t(x), B_t] where V_t(x) = const - B_t * log(x).
+    # Backward recursion: B_t = 1 + α * β * B_{t+1}.
+    # Symmetric Nash FOC wrt h_i: 1/h = α * β * B_{t+1} / (1 - N*h) => h* = 1 / (N + α * β * B_{t+1}),
+    # converging to the infinite-horizon Levhari-Mirman Nash rate (1 - αβ) / (N(1 - αβ) + αβ).
     forward_dyn = (m, u, t) -> begin
         x = max(m[1], 1e-12)
         h = clamp(u[1], 1e-6, 0.99 / N)
@@ -185,15 +201,21 @@ function _fishery_mfg_impl(model::SEG.GreatFishWarModel;
     backward_dyn = (m, J_next, u, t) -> begin
         x = max(m[1], 1e-12)
         h = clamp(u[1], 1e-6, 0.99 / N)
-        return [-log(h * x) + β * J_next[1]]
+        V_cur = -log(h * x) + β * J_next[1]
+        B_cur = 1.0 + α * β * J_next[2]
+        return [V_cur, B_cur]
     end
-    opt_ctrl = (m, J_next, t) -> [c_star]
+    opt_ctrl = (m, J_next, t) -> begin
+        B_next = max(J_next[2], 0.0)
+        h_star = 1.0 / (N + α * β * B_next)
+        return [clamp(h_star, 1e-6, 0.99 / N)]
+    end
     run_cost = (m, u, t) -> begin
         x = max(m[1], 1e-12)
         h = clamp(u[1], 1e-6, 0.99 / N)
         return -log(h * x)
     end
-    return MFGProblem(n_steps, 1.0, [x0], [0.0],
+    return MFGProblem(n_steps, 1.0, [x0], [0.0, 0.0],
                       forward_dyn, backward_dyn, opt_ctrl, run_cost,
                       (1e-6, 0.99 / N))
 end

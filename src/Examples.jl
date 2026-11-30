@@ -23,7 +23,7 @@ function prisoners_dilemma(; R=3.0, T=5.0, S=0.0, P=1.0)
             (P, P)
         end
     end
-    simultaneous_game(["player1", "player2"], [[:C, :D], [:C, :D]], payoffs)
+    return simultaneous_game(["player1", "player2"], [[:C, :D], [:C, :D]], payoffs)
 end
 
 """
@@ -43,7 +43,7 @@ function coordination_game(; H=2.0, L=1.0, M=0.0)
             (M, M)
         end
     end
-    simultaneous_game(["player1", "player2"], [[:A, :B], [:A, :B]], payoffs)
+    return simultaneous_game(["player1", "player2"], [[:A, :B], [:A, :B]], payoffs)
 end
 
 """
@@ -65,11 +65,9 @@ function trust_game(; endowment=10.0, multiplier=3.0, granularity=1.0)
         collect(0.0:granularity:(multiplier * x))
     end
     function payoffs(x, y)
-        (endowment - x + y, multiplier * x - y)
+        return (endowment - x + y, multiplier * x - y)
     end
-    sequential_game(
-        players=["investor", "trustee"],
-        action_spaces=[invest_actions, return_actions],
-        payoffs=payoffs
-    )
+    return sequential_game(; players=["investor", "trustee"],
+                           action_spaces=[invest_actions, return_actions],
+                           payoffs=payoffs)
 end

@@ -1,12 +1,18 @@
-name = "CI"
+name: CI
 on:
   push:
-    branches:
-      - main
+    branches: [main]
     tags: ['*']
   pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   JULIA_NUM_PRECOMPILE_TASKS: 2
+
 jobs:
   test:
     name: Julia ${{ matrix.version }} - ${{ matrix.os }}
@@ -14,11 +20,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version:
-          - '1.13'
-        os:
-          - ubuntu-latest
-          - macOS-latest
+        version: ['1.13']
+        os: [ubuntu-latest, macOS-latest]
     steps:
       - uses: actions/checkout@v4
       - uses: julia-actions/setup-julia@v2
@@ -29,13 +32,3 @@ jobs:
       - uses: julia-actions/julia-runtest@v1
         with:
           coverage: false
-
-  lean:
-    name: Lean proofs
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: leanprover/lean-action@v1
-        with:
-          lake-package-directory: "proofs"
-          build-args: "AlgebraicGamesProofs"

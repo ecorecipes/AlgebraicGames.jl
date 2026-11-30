@@ -1,5 +1,7 @@
-import Mathlib
+import Mathlib.Logic.Equiv.Defs
 import AlgebraicGamesProofs.OpenGameCospan
+
+set_option autoImplicit false
 
 /-!
 # Stratification by typed pullback (Item 2)

@@ -28,6 +28,8 @@ A **Lens** `(X, S) → (Y, R)` consists of:
   have "categorical structure" with "identity" and "sequential composition".
 -/
 
+set_option autoImplicit false
+
 namespace AlgebraicGamesProofs
 
 universe u
@@ -91,7 +93,7 @@ theorem Lens.comp_assoc {X S Y R Z Q W P : Type u}
 
 /-- A **pure lens** has a backward function independent of the forward input.
 This is a morphism in the subcategory of "cartesian" lenses. -/
-def Lens.pure (f : X → Y) (g : R → S) : Lens X S Y R where
+def Lens.pure {X S Y R : Type u} (f : X → Y) (g : R → S) : Lens X S Y R where
   view := f
   update := fun _ => g
 
@@ -104,7 +106,7 @@ theorem Lens.pure_comp {X S Y R Z Q : Type u}
     (f₁ : X → Y) (g₁ : R → S) (f₂ : Y → Z) (g₂ : Q → R) :
     Lens.comp (Lens.pure f₁ g₁) (Lens.pure f₂ g₂) =
     Lens.pure (f₂ ∘ f₁) (g₁ ∘ g₂) := by
-  simp only [Lens.comp, Lens.pure, Function.comp]
+  simp only [Lens.comp, Lens.pure]
   rfl
 
 /-! ## Result 8: Identity is pure -/

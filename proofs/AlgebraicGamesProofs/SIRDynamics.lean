@@ -1,5 +1,13 @@
-import Mathlib
+import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
+import Mathlib.Analysis.SpecialFunctions.Exp
+import Mathlib.Data.Real.Basic
+import Mathlib.Tactic.FieldSimp
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Ring
 import AlgebraicGamesProofs.ForwardBackward
+
+set_option autoImplicit false
 
 /-!
 # SIR Dynamics: Conservation Laws, Analytical Solutions, and Externality
@@ -82,7 +90,7 @@ We verify the terminal condition here. The ODE verification requires
 calculus (see roadmap). -/
 theorem JI_terminal (c_I γ T : ℝ) :
     c_I / γ * (1 - Real.exp (-γ * (T - T))) = 0 := by
-  simp [sub_self, mul_zero, neg_zero, Real.exp_zero, sub_self, mul_zero]
+  simp [sub_self, mul_zero, Real.exp_zero]
 
 /-- **J_I is non-negative** when `c_I ≥ 0`, `γ > 0`, and `t ≤ T`.
 This ensures the distancing signal `J_I - J_S` is well-defined. -/
@@ -143,20 +151,17 @@ theorem nash_cost_convex (c_u : ℝ) (hc : 0 < c_u) :
 
 /-! ## Result 26: Externality factor (Nash vs SO FOC) -/
 
-/-- **The social optimum FOC differs from the Nash FOC by a factor of `m_S`.**
+/-- **The social optimum FOC differs from the Nash FOC by the mass factor `m_S` and the costate gap.**
 
 - Nash: `c_u · u_N = β · m_I · (J_I - J_S)`
 - SO:   `c_u · u_SO = β · m_S · m_I · (λ_I - λ_S)`
 
-Under comparable value functions (`J_I - J_S ≈ λ_I - λ_S`), the ratio is:
+Holding value differentials equal (`λ_I - λ_S = J_I - J_S = ΔJ`), the aggregation factor
+alone scales effort by `m_S`: `u_SO = m_S · u_N`. Because `0 ≤ m_S ≤ 1`, any excess social
+distancing (`u_SO > u_N`) must come from the planner's infection externality raising the
+social costate gap `λ_I - λ_S` strictly above `J_I - J_S` (formalised in `Externality.lean`).
 
-`u_SO / u_N = m_S`
-
-Since `0 ≤ m_S ≤ 1`, the SO prescribes (weakly) more distancing.
-The extra `m_S` represents the **externality**: the planner accounts for the
-mass of susceptibles who benefit from each individual's distancing.
-
-This verifies `src/MeanFieldGames.jl` line 260. -/
+This verifies the FOC structure in `src/MeanFieldGames.jl`. -/
 theorem externality_factor (c_u β m_S m_I ΔJ : ℝ)
     (hc : 0 < c_u) (hΔJ : ΔJ ≠ 0) (hI : m_I ≠ 0) :
     let u_nash := β * m_I * ΔJ / c_u
@@ -165,12 +170,10 @@ theorem externality_factor (c_u β m_S m_I ΔJ : ℝ)
   simp only
   field_simp
 
-/-- **The SO prescribes more distancing when `m_S ≥ 1` is impossible;
-in practice `m_S ≤ 1`, and the relationship is `u_SO ≤ u_Nash`
-when the planner can distribute effort more efficiently.**
-
-More precisely, when value functions coincide and `0 ≤ m_S ≤ 1`:
-`u_SO ≤ u_Nash ↔ m_S ≤ 1` (which always holds in a probability simplex). -/
+/-- **Mass-weighting alone (without the costate externality) scales effort down by `m_S ≤ 1`.**
+When value differentials coincide (`λ_I - λ_S = J_I - J_S`) and `0 ≤ m_S ≤ 1`,
+`m_S · u_nash ≤ u_nash`. Excess SO distancing therefore requires the planner costate
+externality proved in `Externality.so_effort_exceeds_nash_of_externality`. -/
 theorem so_more_distancing_condition {m_S u_nash : ℝ}
     (h_bound : m_S ≤ 1) (h_pos : 0 ≤ u_nash) :
     m_S * u_nash ≤ 1 * u_nash := by
@@ -252,7 +255,7 @@ theorem balanced_transition_conservation (rate : ℝ) (n_in n_out : ℕ)
 /-- **Sum of stoichiometric changes is zero** for a balanced transition. -/
 theorem stoichiometric_sum_zero {n : ℕ} (rate : ℝ)
     (input_counts output_counts : Fin n → ℕ)
-    (h_balanced : ∀ dummy : Unit, -- total inputs = total outputs
+    (h_balanced : ∀ _dummy : Unit, -- total inputs = total outputs
       (Finset.univ.sum fun i => input_counts i) =
       (Finset.univ.sum fun i => output_counts i)) :
     Finset.univ.sum (fun i => rate * (↑(output_counts i) - ↑(input_counts i) : ℝ)) = 0 := by
@@ -268,7 +271,7 @@ theorem stoichiometric_sum_zero {n : ℕ} (rate : ℝ)
 
 /-- **SEIRD dynamics also conserve total population.** Five compartments,
 four transitions, all balanced. -/
-theorem seird_conservation (β σ γ δ u S E I R D : ℝ) :
+theorem seird_conservation (β σ γ δ u S E I _R _D : ℝ) :
     let dS := -β * (1 - u) * S * I
     let dE := β * (1 - u) * S * I - σ * E
     let dI := σ * E - γ * I - δ * I
@@ -389,7 +392,7 @@ theorem hamiltonian_foc_so (c_u β S I lamS lamI u : ℝ) :
   · intro h; linarith
 
 /-- **The Pontryagin costate equation for λ_S.** -/
-theorem costate_S_equation (β γ u I lamS lamI : ℝ) :
+theorem costate_S_equation (β _γ u I lamS lamI : ℝ) :
     -- ∂H/∂S = -β(1-u)I·λ_S + β(1-u)I·λ_I = β(1-u)I·(λ_I - λ_S)
     -- dλ_S/dt = -∂H/∂S = β(1-u)I·(λ_S - λ_I)
     let dH_dS := β * (1 - u) * I * (lamI - lamS)

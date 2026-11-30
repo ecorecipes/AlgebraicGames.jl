@@ -1,15 +1,223 @@
 /-
-Axiom audit for the socio-ecological game-theory, cooperative-game, VCG mechanism-design,
-and social-choice proof modules of `AlgebraicGamesProofs`.
+100% Axiom audit across all 20 modules of `AlgebraicGamesProofs`.
 Every theorem must depend only on `propext`, `Classical.choice`, and `Quot.sound`.
 -/
-import AlgebraicGamesProofs.CooperativeGames
-import AlgebraicGamesProofs.MechanismDesign
-import AlgebraicGamesProofs.SocialChoice
+import AlgebraicGamesProofs
 
--- Cooperative games, Shapley axioms, Core geometry, and Shapley 1971 convex-game theorem
+-- 1. LensCategory
+#print axioms AlgebraicGamesProofs.Lens.id_comp
+#print axioms AlgebraicGamesProofs.Lens.comp_id
+#print axioms AlgebraicGamesProofs.Lens.comp_assoc
+#print axioms AlgebraicGamesProofs.Lens.pure_comp
+#print axioms AlgebraicGamesProofs.Lens.id_eq_pure
+#print axioms AlgebraicGamesProofs.Lens.comp_payoff_update
+
+-- 2. MonoidalLens
+#print axioms AlgebraicGamesProofs.Lens.par_unit_view
+#print axioms AlgebraicGamesProofs.Lens.rightUnitor_iso
+#print axioms AlgebraicGamesProofs.Lens.rightUnitorInv_iso
+#print axioms AlgebraicGamesProofs.Lens.leftUnitor_iso
+#print axioms AlgebraicGamesProofs.Lens.leftUnitorInv_iso
+#print axioms AlgebraicGamesProofs.Lens.interchange
+#print axioms AlgebraicGamesProofs.Lens.par_id
+#print axioms AlgebraicGamesProofs.Lens.swap_swap
+#print axioms AlgebraicGamesProofs.Lens.swap_natural
+#print axioms AlgebraicGamesProofs.Lens.assoc_iso
+#print axioms AlgebraicGamesProofs.Lens.assocInv_iso
+#print axioms AlgebraicGamesProofs.Lens.assoc_natural
+#print axioms AlgebraicGamesProofs.Lens.triangle
+#print axioms AlgebraicGamesProofs.Lens.pentagon
+#print axioms AlgebraicGamesProofs.Lens.hexagon
+
+-- 3. NashEquilibrium
+#print axioms AlgebraicGamesProofs.pd_DD_is_NE
+#print axioms AlgebraicGamesProofs.pd_CC_not_NE
+#print axioms AlgebraicGamesProofs.pd_D_dominant
+#print axioms AlgebraicGamesProofs.coord_AA_is_NE
+#print axioms AlgebraicGamesProofs.coord_BB_is_NE
+#print axioms AlgebraicGamesProofs.coord_AB_not_NE
+#print axioms AlgebraicGamesProofs.ne_iff_both_best_respond
+#print axioms AlgebraicGamesProofs.backward_induction_selfish
+#print axioms AlgebraicGamesProofs.dominant_implies_ne
+#print axioms AlgebraicGamesProofs.dominant_dominant_unique_ne
+#print axioms AlgebraicGamesProofs.pd_DD_via_dominant
+
+-- 4. WelfareOrdering
+#print axioms AlgebraicGamesProofs.so_le_stackelberg_game
+#print axioms AlgebraicGamesProofs.stackelberg_le_nash_game
+#print axioms AlgebraicGamesProofs.game_welfare_ordering
+#print axioms AlgebraicGamesProofs.game_poa_ge_one
+#print axioms AlgebraicGamesProofs.game_pos_ge_one
+#print axioms AlgebraicGamesProofs.game_vor_ge_one
+#print axioms AlgebraicGamesProofs.poa_eq_pos_mul_vor
+#print axioms AlgebraicGamesProofs.social_optimum_le_nash
+#print axioms AlgebraicGamesProofs.poa_ge_one
+#print axioms AlgebraicGamesProofs.social_optimum_le_stackelberg
+#print axioms AlgebraicGamesProofs.stackelberg_le_nash
+#print axioms AlgebraicGamesProofs.welfare_ordering
+
+-- 5. SIRDynamics
+#print axioms AlgebraicGamesProofs.sir_conservation
+#print axioms AlgebraicGamesProofs.sir_conservation_lockdown
+#print axioms AlgebraicGamesProofs.JI_terminal
+#print axioms AlgebraicGamesProofs.JI_nonneg
+#print axioms AlgebraicGamesProofs.JR_zero
+#print axioms AlgebraicGamesProofs.nash_foc_optimality
+#print axioms AlgebraicGamesProofs.nash_cost_convex
+#print axioms AlgebraicGamesProofs.externality_factor
+#print axioms AlgebraicGamesProofs.so_more_distancing_condition
+#print axioms AlgebraicGamesProofs.euler_preserves_sum
+#print axioms AlgebraicGamesProofs.sirEulerStep_preserves
+#print axioms AlgebraicGamesProofs.euler_n_step_conservation
+#print axioms AlgebraicGamesProofs.balanced_transition_conservation
+#print axioms AlgebraicGamesProofs.stoichiometric_sum_zero
+#print axioms AlgebraicGamesProofs.seird_conservation
+#print axioms AlgebraicGamesProofs.sir_running_cost_nonneg
+#print axioms AlgebraicGamesProofs.total_cost_nonneg
+#print axioms AlgebraicGamesProofs.clamp_convex_optimum
+#print axioms AlgebraicGamesProofs.hamiltonian_foc_so
+#print axioms AlgebraicGamesProofs.costate_S_equation
+#print axioms AlgebraicGamesProofs.costate_I_equation
+#print axioms AlgebraicGamesProofs.lagrangian_stationarity
+
+-- 6. ForwardBackward
+#print axioms AlgebraicGamesProofs.composeSteps_view
+#print axioms AlgebraicGamesProofs.composeSteps_update
+#print axioms AlgebraicGamesProofs.mfg_lens_decomposition
+#print axioms AlgebraicGamesProofs.forwardTrajectory_length
+#print axioms AlgebraicGamesProofs.composeSteps_append
+#print axioms AlgebraicGamesProofs.forwardSweep_append
+#print axioms AlgebraicGamesProofs.forwardSweep_preserves
+#print axioms AlgebraicGamesProofs.backwardSweep_preserves
+
+-- 7. DiscreteTimeOpenGames
+#print axioms AlgebraicGamesProofs.DeterministicStage.toLens_view
+#print axioms AlgebraicGamesProofs.DeterministicStage.toLens_update
+#print axioms AlgebraicGamesProofs.DeterministicStage.toLens_update_continuation
+#print axioms AlgebraicGamesProofs.DeterministicStage.stepValue_mono_continuation
+#print axioms AlgebraicGamesProofs.DeterministicStage.policyBestResponse_iff
+#print axioms AlgebraicGamesProofs.stageOpenGame_equilibrium_iff
+#print axioms AlgebraicGamesProofs.ClosedStage.toLens_view
+#print axioms AlgebraicGamesProofs.ClosedStage.toLens_update
+#print axioms AlgebraicGamesProofs.composeClosed_view
+#print axioms AlgebraicGamesProofs.composeClosed_update_terminal
+#print axioms AlgebraicGamesProofs.closedGameValue_eq_backward
+#print axioms AlgebraicGamesProofs.composeClosed_append
+#print axioms AlgebraicGamesProofs.rollout_append
+#print axioms AlgebraicGamesProofs.horizonPolicyBestResponse_cons
+#print axioms AlgebraicGamesProofs.firstStage_bestResponse
+#print axioms AlgebraicGamesProofs.tail_bestResponse
+
+-- 8. OpenGameCospan
+#print axioms AlgebraicGamesProofs.Pushout.comm
+#print axioms AlgebraicGamesProofs.Pushout.lift_inl
+#print axioms AlgebraicGamesProofs.Pushout.lift_inr
+#print axioms AlgebraicGamesProofs.Pushout.hom_ext
+#print axioms AlgebraicGamesProofs.conservation_compose
+#print axioms AlgebraicGamesProofs.total_change_zero
+
+-- 9. Stratification
+#print axioms AlgebraicGamesProofs.Pullback.comm
+#print axioms AlgebraicGamesProofs.Pullback.lift_fst
+#print axioms AlgebraicGamesProofs.Pullback.lift_snd
+#print axioms AlgebraicGamesProofs.Pullback.hom_ext
+#print axioms AlgebraicGamesProofs.stratified_conserves
+
+-- 10. Coend
+#print axioms AlgebraicGamesProofs.coend_add_feature
+#print axioms AlgebraicGamesProofs.coend_smul_feature
+#print axioms AlgebraicGamesProofs.coend_add_w
+#print axioms AlgebraicGamesProofs.coend_nonneg
+#print axioms AlgebraicGamesProofs.coend_mono
+#print axioms AlgebraicGamesProofs.midpoint_sum
+#print axioms AlgebraicGamesProofs.midpoint_exact_affine
+
+-- 11. MixedGames
+#print axioms AlgebraicGamesProofs.decorated_semantics_hcomp
+#print axioms AlgebraicGamesProofs.decorated_semantics_idm
+#print axioms AlgebraicGamesProofs.decorated_hcomp_conserves
+#print axioms AlgebraicGamesProofs.decorated_idm_conserves
+#print axioms AlgebraicGamesProofs.decorated_hcomp_id_left_sem
+#print axioms AlgebraicGamesProofs.decorated_hcomp_id_right_sem
+#print axioms AlgebraicGamesProofs.decorated_hcomp_assoc_sem
+#print axioms AlgebraicGamesProofs.decorated_interchange_sem
+#print axioms AlgebraicGamesProofs.semantics_hcomp
+#print axioms AlgebraicGamesProofs.semantics_idm
+#print axioms AlgebraicGamesProofs.hcomp_id_left
+#print axioms AlgebraicGamesProofs.hcomp_id_right
+#print axioms AlgebraicGamesProofs.hcomp_assoc
+#print axioms AlgebraicGamesProofs.interchange
+
+-- 12. FixedPoint
+#print axioms AlgebraicGamesProofs.iter_eq_iterate
+#print axioms AlgebraicGamesProofs.contraction_unique_fixed_point
+#print axioms AlgebraicGamesProofs.iter_step_contract
+#print axioms AlgebraicGamesProofs.contraction_exists_unique_fixed_point
+#print axioms AlgebraicGamesProofs.iter_dist_fixed_point_le
+#print axioms AlgebraicGamesProofs.iter_aposteriori_error_bound
+#print axioms AlgebraicGamesProofs.iter_apriori_error_bound
+
+-- 13. Externality
+#print axioms AlgebraicGamesProofs.externality_costate_gap_eq_sum
+#print axioms AlgebraicGamesProofs.externality_costate_gap_nonneg
+#print axioms AlgebraicGamesProofs.externality_costate_gap_pos
+#print axioms AlgebraicGamesProofs.so_effort_exceeds_nash_of_externality
+#print axioms AlgebraicGamesProofs.externality_poa_lower_bound
+#print axioms AlgebraicGamesProofs.externality_eq
+#print axioms AlgebraicGamesProofs.accumulated_externality_nonneg
+#print axioms AlgebraicGamesProofs.externality_poa_ge_one
+
+-- 14. CoarseGrain
+#print axioms AlgebraicGamesProofs.block_sum_const
+#print axioms AlgebraicGamesProofs.block_avg_const
+#print axioms AlgebraicGamesProofs.coarse_coend_eq_fine_sum
+#print axioms AlgebraicGamesProofs.coend_sub_coarse_eq
+#print axioms AlgebraicGamesProofs.coarse_coend_exact_of_block_constant
+#print axioms AlgebraicGamesProofs.coend_coarsening_row_bound
+#print axioms AlgebraicGamesProofs.coend_coarsening_l1_bound
+
+-- 15. Institutions
+#print axioms AlgebraicGamesProofs.policyInstitution_comp_assoc
+#print axioms AlgebraicGamesProofs.policyInstitution_id_left
+#print axioms AlgebraicGamesProofs.policyInstitution_id_right
+#print axioms AlgebraicGamesProofs.subsidy_compose_multiplicative
+#print axioms AlgebraicGamesProofs.subsidy_commutes_guideline
+#print axioms AlgebraicGamesProofs.subsidy_lowers_switching_threshold
+#print axioms AlgebraicGamesProofs.subsidy_expands_active_region
+#print axioms AlgebraicGamesProofs.institution_comp_assoc
+#print axioms AlgebraicGamesProofs.institution_id_left
+#print axioms AlgebraicGamesProofs.institution_id_right
+#print axioms AlgebraicGamesProofs.subsidy_reduces
+
+-- 16. Rewiring
+#print axioms AlgebraicGamesProofs.Rewiring.relabelTrans_preserves_balanced
+#print axioms AlgebraicGamesProofs.Rewiring.relabelNet_preserves_balanced
+#print axioms AlgebraicGamesProofs.Rewiring.relabelTrans_comp
+#print axioms AlgebraicGamesProofs.Rewiring.sum_count_eq_length
+#print axioms AlgebraicGamesProofs.Rewiring.total_stoich_flow_zero_of_balanced
+#print axioms AlgebraicGamesProofs.Rewiring.net_total_drift_zero
+#print axioms AlgebraicGamesProofs.Rewiring.refine_petri_preserves_balance
+#print axioms AlgebraicGamesProofs.Rewiring.sirNet_balanced
+#print axioms AlgebraicGamesProofs.Rewiring.seirNet_balanced
+#print axioms AlgebraicGamesProofs.Rewiring.refine_preserves_balance
+#print axioms AlgebraicGamesProofs.Rewiring.seir_split_balanced
+
+-- 17. Observation
+#print axioms AlgebraicGamesProofs.reportingChannelLens_comp
+#print axioms AlgebraicGamesProofs.reportingChannelLens_one
+#print axioms AlgebraicGamesProofs.linearObsLens_comp
+#print axioms AlgebraicGamesProofs.beliefUpdate_between
+#print axioms AlgebraicGamesProofs.beliefUpdate_error_shrinks
+#print axioms AlgebraicGamesProofs.channel_compose
+#print axioms AlgebraicGamesProofs.channel_perfect
+#print axioms AlgebraicGamesProofs.belief_between
+
+-- 18. CooperativeGames
+#print axioms AlgebraicGamesProofs.not_mem_predecessors
+#print axioms AlgebraicGamesProofs.restrictedPredecessors_subset
 #print axioms AlgebraicGamesProofs.sum_restricted_marginal
 #print axioms AlgebraicGamesProofs.sum_marginal_perm
+#print axioms AlgebraicGamesProofs.card_perm_pos
 #print axioms AlgebraicGamesProofs.shapley_efficiency
 #print axioms AlgebraicGamesProofs.shapley_null_player
 #print axioms AlgebraicGamesProofs.shapley_add
@@ -20,17 +228,23 @@ import AlgebraicGamesProofs.SocialChoice
 #print axioms AlgebraicGamesProofs.inCore_convex
 #print axioms AlgebraicGamesProofs.grandCoalition_ge_sum_singletons_of_superadditive
 #print axioms AlgebraicGamesProofs.shapley_mem_core_of_convex
+#print axioms AlgebraicGamesProofs.isConvexGame_iff_supermodular
+#print axioms AlgebraicGamesProofs.shapleyValue_eq_subset_sum
 
--- VCG reverse conservation procurement auctions
+-- 19. MechanismDesign
+#print axioms AlgebraicGamesProofs.vcgWelfare_update_not_mem
+#print axioms AlgebraicGamesProofs.vcgWelfare_update_mem
 #print axioms AlgebraicGamesProofs.vcgSurplus_eq_welfare_diff
 #print axioms AlgebraicGamesProofs.vcg_allocatively_efficient
 #print axioms AlgebraicGamesProofs.vcg_payment_ge_bid
 #print axioms AlgebraicGamesProofs.vcg_payment_zero_of_not_mem
 #print axioms AlgebraicGamesProofs.vcg_individually_rational
 #print axioms AlgebraicGamesProofs.vcg_truthful_dominant
+#print axioms AlgebraicGamesProofs.exists_efficientAlloc
+#print axioms AlgebraicGamesProofs.vcg_truthful_dominant_general
 #print axioms AlgebraicGamesProofs.vcg_info_rent_nonneg
 
--- PROMETHEE outranking and Condorcet/Schulze social choice
+-- 20. SocialChoice
 #print axioms AlgebraicGamesProofs.promethee_sum_pos_eq_sum_neg
 #print axioms AlgebraicGamesProofs.promethee_netFlow_sum_zero
 #print axioms AlgebraicGamesProofs.promethee_netFlow_bounds
@@ -40,4 +254,10 @@ import AlgebraicGamesProofs.SocialChoice
 #print axioms AlgebraicGamesProofs.schulze_beats_trans
 #print axioms AlgebraicGamesProofs.schulze_relax_monotone
 #print axioms AlgebraicGamesProofs.schulze_iter_monotone
+#print axioms AlgebraicGamesProofs.le_schulzeRelax
+#print axioms AlgebraicGamesProofs.le_schulzeIter
+#print axioms AlgebraicGamesProofs.schulzeIter_lt_of_incoming_lt
 #print axioms AlgebraicGamesProofs.schulze_condorcet_consistent
+#print axioms AlgebraicGamesProofs.schulze_condorcet_consistent_of_winner
+#print axioms AlgebraicGamesProofs.schulzeIter_ultrametric
+#print axioms AlgebraicGamesProofs.schulze_beats_trans_of_iter

@@ -26,13 +26,13 @@ pass (the "residual"), captured via closure.
 - Sequential composition: `compose_seq(l1, l2)` — `l1` then `l2`
 - Parallel composition: `compose_par(l1, l2)` — `l1` alongside `l2`
 """
-struct Lens
-    run::Function
+struct Lens{F}
+    run::F
 end
 
 """Run a lens forward and get the backward function."""
 function run_lens(l::Lens, x)
-    l.run(x)
+    return l.run(x)
 end
 
 # --- Constructors ---
@@ -62,11 +62,11 @@ Sequential composition: `l1` then `l2`.
     Backward: s ←[l1]← r ←[l2]← q
 """
 function compose_seq(l1::Lens, l2::Lens)
-    Lens(x -> begin
-        y, back1 = l1.run(x)
-        z, back2 = l2.run(y)
-        (z, r -> back1(back2(r)))
-    end)
+    return Lens(x -> begin
+                    y, back1 = l1.run(x)
+                    z, back2 = l2.run(y)
+                    (z, r -> back1(back2(r)))
+                end)
 end
 
 """
@@ -94,11 +94,11 @@ Parallel composition: `l1` alongside `l2`.
     Backward: (r₁, r₂) → (s₁, s₂)
 """
 function compose_par(l1::Lens, l2::Lens)
-    Lens(x -> begin
-        y1, back1 = l1.run(x[1])
-        y2, back2 = l2.run(x[2])
-        ((y1, y2), r -> (back1(r[1]), back2(r[2])))
-    end)
+    return Lens(x -> begin
+                    y1, back1 = l1.run(x[1])
+                    y2, back2 = l2.run(x[2])
+                    ((y1, y2), r -> (back1(r[1]), back2(r[2])))
+                end)
 end
 
 """
@@ -124,7 +124,7 @@ Symmetry morphism for the binary tensor product. It swaps the two forward
 components and swaps the two backward components back.
 """
 function braid_lens()
-    Lens(x -> ((x[2], x[1]), r -> (r[2], r[1])))
+    return Lens(x -> ((x[2], x[1]), r -> (r[2], r[1])))
 end
 
 braid(::Type{Lens}) = braid_lens()
@@ -174,15 +174,19 @@ Right unitor `ρ : A ⊗ I → A`, dropping the trailing unit (`nothing`). Forwa
 """
 right_unitor_lens() = Lens(x -> (x[1], s -> (s, nothing)))
 
-"""Sequential composition of multiple lenses."""
-compose_seq(lenses::AbstractVector{Lens}) = reduce(compose_seq, lenses)
+"""Sequential composition of multiple lenses (empty vector yields [`identity_lens`](@ref))."""
+function compose_seq(lenses::AbstractVector{<:Lens})
+    isempty(lenses) && return identity_lens()
+    return reduce(compose_seq, lenses)
+end
 
 """Parallel composition of multiple lenses."""
-function compose_par(lenses::AbstractVector{Lens})
-    Lens(x -> begin
-        results = [l.run(x[i]) for (i, l) in enumerate(lenses)]
-        ys = Tuple(r[1] for r in results)
-        backs = [r[2] for r in results]
-        (ys, r -> Tuple(backs[i](r[i]) for i in eachindex(backs)))
-    end)
+function compose_par(lenses::AbstractVector{<:Lens})
+    isempty(lenses) && return pure_lens(_ -> (), _ -> ())
+    return Lens(x -> begin
+                    results = [l.run(x[i]) for (i, l) in enumerate(lenses)]
+                    ys = Tuple(r[1] for r in results)
+                    backs = [r[2] for r in results]
+                    (ys, r -> Tuple(backs[i](r[i]) for i in eachindex(backs)))
+                end)
 end

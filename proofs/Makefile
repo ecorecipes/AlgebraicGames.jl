@@ -19,12 +19,26 @@ LEAN_FILES = \
 	AlgebraicGamesProofs/Institutions.lean \
 	AlgebraicGamesProofs/Rewiring.lean \
 	AlgebraicGamesProofs/Observation.lean \
-	AlgebraicGamesProofs/MixedGames.lean
+	AlgebraicGamesProofs/MixedGames.lean \
+	AlgebraicGamesProofs/CooperativeGames.lean \
+	AlgebraicGamesProofs/MechanismDesign.lean \
+	AlgebraicGamesProofs/SocialChoice.lean
 
-.PHONY: build mdgen html pdf all clean
+.PHONY: build audit shadows cache mdgen html pdf all clean
+
+cache:
+	lake exe cache get
 
 build:
-	lake build
+	lake build --wfail
+
+audit: build
+	lake env lean Audit.lean > .lake/audit.log
+	python3 scripts/audit.py .lake/audit.log
+
+shadows: build
+	lake build Shadows --wfail
+	python3 scripts/check_shadows.py
 
 # --- Standalone rendering (no Lake/mdgen dependency) ---
 

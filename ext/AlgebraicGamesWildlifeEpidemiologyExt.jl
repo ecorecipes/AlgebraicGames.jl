@@ -2,7 +2,7 @@ module AlgebraicGamesWildlifeEpidemiologyExt
 
 using AlgebraicGames
 using AlgebraicGames: CostGameNet, DynamicGameNet, MFGProblem, Institution,
-                      add_player!, add_transition!, add_decision!,
+                      add_player!, add_transition!, add_game_decision!,
                       add_control_link!, add_cost!
 import WildlifeEpidemiology as WE
 
@@ -23,9 +23,9 @@ function _to_game_net_impl(m::WE.MultiHostEnvModel;
         sp = m.species_names[idx]
         p = Symbol(sp, :_manager)
         add_player!(dg, p)
-        add_decision!(dg, Symbol(sp, :_vaccinate), p;
-                      observes=[Symbol(sp, :_S), Symbol(sp, :_I)],
-                      actions=[:low, :high])
+        add_game_decision!(dg, Symbol(sp, :_vaccinate), p;
+                           observes=[Symbol(sp, :_S), Symbol(sp, :_I)],
+                           actions=[:low, :high])
     end
 
     for i in 1:ns
@@ -75,7 +75,6 @@ function _to_game_net_impl(m::WE.MultiHostEnvModel;
         add_transition!(dg, :env_decay, m.env_decay, [:EnvPathogen], Symbol[])
     end
 
-    # Populate initial state map from model.initial_state
     stride = length(comp_prefix)
     for i in 1:ns, (k, c) in enumerate(comp_prefix)
         dg.initial[Symbol(m.species_names[i], :_, c)] = m.initial_state[(i - 1) * stride + k]
@@ -105,11 +104,17 @@ function _wildlife_vaccination_mfg_impl(m::WE.MultiHostEnvModel;
     1 <= focal_species <= length(m.species_names) ||
         throw(ArgumentError("focal_species out of range"))
     n_steps = max(1, round(Int, T / Δt))
-    stride = m.compartment_type == :SEIR ? 4 : 3
-    i_offset = m.compartment_type == :SEIR ? 3 : 2
+    ns = length(m.species_names)
+    is_seir = m.compartment_type == :SEIR
+    is_sirs = m.compartment_type == :SIRS
+    stride = is_seir ? 4 : 3
+    e_offset = 2
+    i_offset = is_seir ? 3 : 2
     s_idx = (focal_species - 1) * stride + 1
+    e_idx = is_seir ? (focal_species - 1) * stride + e_offset : 0
     i_idx = (focal_species - 1) * stride + i_offset
     r_idx = (focal_species - 1) * stride + stride
+    inf_idx = is_seir ? e_idx : i_idx
 
     m0 = copy(m.initial_state)
     J_terminal = zeros(Float64, length(m0))
@@ -124,16 +129,49 @@ function _wildlife_vaccination_mfg_impl(m::WE.MultiHostEnvModel;
     backward_dyn = (state, J_next, u, t) -> begin
         v = clamp(u[1], 0.0, v_max)
         J_cur = copy(J_next)
-        # Costate step for focal species S/I/R compartments
-        foi = sum(m.beta[focal_species, j] * max(state[(j - 1) * stride + i_offset], 0.0)
-                  for j in 1:length(m.species_names)) * (1.0 - m.biosecurity_reduction)
+        # Force of infection respecting frequency vs density transmission & environment
+        foi = 0.0
+        for j in 1:ns
+            Ij = max(state[(j - 1) * stride + i_offset], 0.0)
+            denom = if m.transmission_mode == :frequency
+                Nj = sum(max(state[(j - 1) * stride + k], 0.0) for k in 1:stride)
+                max(Nj, 1e-12)
+            else
+                1.0
+            end
+            foi += m.beta[focal_species, j] * (Ij / denom)
+        end
+        if m.has_environment
+            foi += m.env_transmission[focal_species] * max(state[end], 0.0)
+        end
+        foi *= (1.0 - m.biosecurity_reduction)
+
+        mu_f = m.mu[focal_species]
+        cull_f = m.culling_rate[focal_species]
+        v_tot = m.vaccination_rate[focal_species] + v
         J_cur[s_idx] = J_next[s_idx] +
                        Δt * (0.5 * c_vacc * v^2 +
-                             foi * (J_next[i_idx] - J_next[s_idx]) +
-                             v * (J_next[r_idx] - J_next[s_idx]))
+                             foi * (J_next[inf_idx] - J_next[s_idx]) +
+                             v_tot * (J_next[r_idx] - J_next[s_idx]) -
+                             (mu_f + cull_f) * J_next[s_idx])
+        if is_seir
+            J_cur[e_idx] = J_next[e_idx] +
+                           Δt * (m.sigma[focal_species] * (J_next[i_idx] - J_next[e_idx]) -
+                                 (mu_f + cull_f) * J_next[e_idx])
+        end
         J_cur[i_idx] = J_next[i_idx] +
                        Δt * (c_inf +
-                             m.gamma[focal_species] * (J_next[r_idx] - J_next[i_idx]))
+                             (m.gamma[focal_species] + m.treatment_rate[focal_species]) *
+                             (J_next[r_idx] - J_next[i_idx]) -
+                             (mu_f + m.alpha[focal_species] + cull_f +
+                              m.selective_culling_rate[focal_species]) * J_next[i_idx])
+        if is_sirs
+            J_cur[r_idx] = J_next[r_idx] +
+                           Δt * (m.omega[focal_species] * (J_next[s_idx] - J_next[r_idx]) -
+                                 (mu_f + cull_f) * J_next[r_idx])
+        elseif mu_f + cull_f > 0.0
+            J_cur[r_idx] = J_next[r_idx] - Δt * (mu_f + cull_f) * J_next[r_idx]
+        end
         return J_cur
     end
     opt_ctrl = (state, J_next, t) -> begin

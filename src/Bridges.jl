@@ -1,29 +1,15 @@
 #=
-Bridges: zero-overwrite extension dispatch stubs connecting `AlgebraicGames.jl`
-to the `ecorecipes` ecosystem without adding hard dependencies:
+Bridges: zero-overwrite weak-dependency extension dispatch stubs connecting
+`AlgebraicGames.jl` to the `ecorecipes` ecosystem without adding heavy hard dependencies:
 
 - `SocioEcologicalGames` (`AlgebraicGamesSocioEcologicalGamesExt`)
 - `WildlifeEpidemiology` (`AlgebraicGamesWildlifeEpidemiologyExt`)
 - `EcologicalMonitoring` (`AlgebraicGamesEcologicalMonitoringExt`)
 - `CategoricalInfluenceDiagrams` (`AlgebraicGamesCIDExt`)
 - `CategoricalDecisionAnalysis` (`AlgebraicGamesCDAExt`)
+- `ResilienceCore` (`AlgebraicGamesResilienceCoreExt`)
+- `CategoricalEcology` (`AlgebraicGamesCategoricalEcologyExt`)
 =#
-
-"""
-    MissingBridgeExtensionError <: Exception
-
-Thrown when a weak-dependency bridge function in `AlgebraicGames` is called
-before the required companion package has been loaded.
-"""
-struct MissingBridgeExtensionError <: Exception
-    method::Symbol
-    package::Symbol
-end
-
-function Base.showerror(io::IO, e::MissingBridgeExtensionError)
-    return print(io, "MissingBridgeExtensionError: `", e.method,
-                 "` requires loading `using ", e.package, "` first.")
-end
 
 function _require_bridge_ext(ext_name::Symbol, method::Symbol, pkg::Symbol)
     ext = Base.get_extension(AlgebraicGames, ext_name)
@@ -37,7 +23,7 @@ end
     to_open_game_morphism(game; kwargs...) -> OpenGameMorphism
 
 Lift a `SocioEcologicalGames.DiscreteMarkovGame` (or compatible dynamic game)
-into a decorated cospan `OpenGameMorphism` with forward state transitions and
+into a decorated cospan [`OpenGameMorphism`](@ref) with forward state transitions and
 backward discounted Bellman continuation lens. Requires `using SocioEcologicalGames`.
 """
 function to_open_game_morphism(game; kwargs...)
@@ -50,23 +36,32 @@ end
     to_game_net(model; kwargs...) -> CostGameNet
 
 Compile a `SocioEcologicalGames.OstromCPRModel` or `WildlifeEpidemiology.MultiHostEnvModel`
-into a composable `CostGameNet`. Requires loading the corresponding domain package.
+into a composable [`CostGameNet`](@ref). Requires loading the corresponding domain package.
 """
 function to_game_net(model; kwargs...)
-    for (ext_name, pred) in ((:AlgebraicGamesSocioEcologicalGamesExt, :_handles_game_net),
-                             (:AlgebraicGamesWildlifeEpidemiologyExt, :_handles_game_net))
-        ext = Base.get_extension(AlgebraicGames, ext_name)
-        if ext !== nothing && getfield(ext, pred)(model)
-            return ext._to_game_net_impl(model; kwargs...)
-        end
+    seg_ext = Base.get_extension(AlgebraicGames, :AlgebraicGamesSocioEcologicalGamesExt)
+    we_ext = Base.get_extension(AlgebraicGames, :AlgebraicGamesWildlifeEpidemiologyExt)
+    if seg_ext !== nothing && seg_ext._handles_game_net(model)
+        return seg_ext._to_game_net_impl(model; kwargs...)
     end
-    throw(MissingBridgeExtensionError(:to_game_net, :SocioEcologicalGames))
+    if we_ext !== nothing && we_ext._handles_game_net(model)
+        return we_ext._to_game_net_impl(model; kwargs...)
+    end
+    if seg_ext === nothing && we_ext === nothing
+        throw(MissingBridgeExtensionError(:to_game_net, :SocioEcologicalGames))
+    elseif seg_ext === nothing
+        throw(MissingBridgeExtensionError(:to_game_net, :SocioEcologicalGames))
+    elseif we_ext === nothing
+        throw(MissingBridgeExtensionError(:to_game_net, :WildlifeEpidemiology))
+    else
+        throw(InvalidGameNetError("No `to_game_net` compiler registered for model of type $(typeof(model))"))
+    end
 end
 
 """
     ostrom_institution(; sanction_scale=1.0, wage_scale=1.0, effort_cap=1.0) -> Institution
 
-Construct a composable policy `Institution` acting as an endomorphism on
+Construct a composable policy [`Institution`](@ref) acting as an endomorphism on
 `SocioEcologicalGames.OstromCPRModel` (scaling ostracism sanctions, opportunity
 wage, or defector harvest effort). Requires `using SocioEcologicalGames`.
 """
@@ -79,11 +74,11 @@ function ostrom_institution(; sanction_scale::Float64=1.0,
 end
 
 """
-    fishery_mfg(model; T=20, x0=0.5, kwargs...) -> MFGProblem
+    fishery_mfg(model; n_steps=20, x0=0.5) -> MFGProblem
 
-Lift a `SocioEcologicalGames.GreatFishWarModel` into an `MFGProblem` whose
-forward–backward sweep reproduces the symmetric Levhari–Mirman harvesting
-dynamics. Requires `using SocioEcologicalGames`.
+Lift a `SocioEcologicalGames.GreatFishWarModel` into an [`MFGProblem`](@ref) whose
+forward–backward sweep computes the symmetric Levhari–Mirman harvesting equilibrium
+via the exact Bellman first-order condition. Requires `using SocioEcologicalGames`.
 """
 function fishery_mfg(model; kwargs...)
     ext = _require_bridge_ext(:AlgebraicGamesSocioEcologicalGamesExt,
@@ -97,8 +92,8 @@ end
     wildlife_vaccination_mfg(model; kwargs...) -> MFGProblem
 
 Lift a `WildlifeEpidemiology.MultiHostEnvModel` into a behavioral vaccination
-`MFGProblem` coupling multi-host transmission with strategic vaccination effort.
-Requires `using WildlifeEpidemiology`.
+[`MFGProblem`](@ref) coupling multi-host SIR/SEIR/SIRS and environmental transmission
+with strategic vaccination effort. Requires `using WildlifeEpidemiology`.
 """
 function wildlife_vaccination_mfg(model; kwargs...)
     ext = _require_bridge_ext(:AlgebraicGamesWildlifeEpidemiologyExt,
@@ -109,9 +104,8 @@ end
 """
     biosecurity_institution(; biosecurity_boost=0.0, vaccination_boost=0.0, culling_boost=0.0) -> Institution
 
-Construct a composable `Institution` acting as an endomorphism on
-`WildlifeEpidemiology.MultiHostEnvModel` (strengthening biosecurity, vaccination,
-or culling levers). Requires `using WildlifeEpidemiology`.
+Construct a composable [`Institution`](@ref) acting as an endomorphism on
+`WildlifeEpidemiology.MultiHostEnvModel`. Requires `using WildlifeEpidemiology`.
 """
 function biosecurity_institution(; biosecurity_boost::Float64=0.0,
                                  vaccination_boost::Float64=0.0,
@@ -127,10 +121,9 @@ end
 """
     observation_lens(channel) -> Lens
 
-Lift an `EcologicalMonitoring.ObservationChannel` `L[y, θ]` into a `Lens`:
+Lift an `EcologicalMonitoring.ObservationChannel` `L[y, θ]` into a linear [`Lens`](@ref):
 forward maps a state distribution `p ↦ L * p`, backward pulls observation-space
-payoffs back via the transpose `r ↦ L' * r`. Preserves channel composition
-functorially (`observation_lens(compose_channels(c1, c2)) == observation_lens(c1) ⋅ observation_lens(c2)`).
+payoffs back via `r ↦ L' * r`. Preserves channel composition functorially.
 Requires `using EcologicalMonitoring`.
 """
 function observation_lens(channel)
@@ -142,9 +135,9 @@ end
 """
     surveillance_observed_mfg(prob::MFGProblem, channel; kwargs...) -> MFGProblem
 
-Wrap an `MFGProblem` with an `EcologicalMonitoring.ObservationChannel` so agents
-best-respond to imperfect-detection surveillance observations. Requires
-`using EcologicalMonitoring`.
+Wrap an [`MFGProblem`](@ref) with an `EcologicalMonitoring.ObservationChannel` so agents
+best-respond to imperfect-detection surveillance observations.
+Requires `using EcologicalMonitoring`.
 """
 function surveillance_observed_mfg(prob::MFGProblem, channel; kwargs...)
     ext = _require_bridge_ext(:AlgebraicGamesEcologicalMonitoringExt,
@@ -157,10 +150,9 @@ end
 """
     open_game_from_influence_diagram(diagram; kwargs...) -> OpenGame
 
-Lift a single-agent `CategoricalInfluenceDiagrams.OpenInfluenceDiagram` (or
-`InfluenceDiagrams.InfluenceDiagram`) into an `OpenGame` whose equilibrium
-diagnostics verify expected-utility optimality of policies.
-Requires `using CategoricalInfluenceDiagrams`.
+Lift a `CategoricalInfluenceDiagrams.InfluenceDiagramModel` or closed
+`OpenInfluenceDiagram` into an [`OpenGame`](@ref) whose equilibrium diagnostics verify
+expected-utility optimality of policies. Requires `using CategoricalInfluenceDiagrams`.
 """
 function open_game_from_influence_diagram(diagram; kwargs...)
     ext = _require_bridge_ext(:AlgebraicGamesCIDExt,
@@ -172,12 +164,12 @@ end
 # --- CategoricalDecisionAnalysis.jl bridge stubs ---
 
 """
-    game_decision_pipeline(game::OpenGame, prior, actions, states, payoff_fn; kwargs...)
+    game_decision_pipeline(game::OpenGame, prior, leader_actions, eval_payoff; kwargs...)
 
-Bridge an `OpenGame` (e.g. a Stackelberg leader or conservation enforcement
-policy choice against follower best-responses) into a typed
-`CategoricalDecisionAnalysis.DecisionPipeline` with exact payoff evaluation and
-VOI compatibility. Requires `using CategoricalDecisionAnalysis`.
+Bridge an [`OpenGame`](@ref) into a typed `CategoricalDecisionAnalysis.DecisionPipeline`
+compatible with value-of-information and fidelity bounds. Evaluates the leader's
+equilibrium payoffs via [`equilibrium_payoff_table`](@ref).
+Requires `using CategoricalDecisionAnalysis`.
 """
 function game_decision_pipeline(game::OpenGame, args...; kwargs...)
     ext = _require_bridge_ext(:AlgebraicGamesCDAExt,
@@ -187,15 +179,61 @@ function game_decision_pipeline(game::OpenGame, args...; kwargs...)
 end
 
 """
-    equilibrium_payoff_table(game::OpenGame, leader_actions, states, follower_response; kwargs...)
+    equilibrium_payoff_table(game::OpenGame, leader_actions, states, eval_payoff; kwargs...)
 
-Construct a `CategoricalDecisionAnalysis` / `DecisionAnalysis` `PayoffTable`
-recording a decision-maker's equilibrium payoffs across actions and uncertain
-states. Requires `using CategoricalDecisionAnalysis`.
+Construct a `CategoricalDecisionAnalysis.PayoffTable` recording a decision-maker's
+equilibrium payoffs across `leader_actions` and uncertain `states` (validating
+compatibility with `game` when follower strategies or states are supplied).
+Requires `using CategoricalDecisionAnalysis`.
 """
 function equilibrium_payoff_table(game::OpenGame, args...; kwargs...)
     ext = _require_bridge_ext(:AlgebraicGamesCDAExt,
                               :equilibrium_payoff_table,
                               :CategoricalDecisionAnalysis)
     return ext._equilibrium_payoff_table_impl(game, args...; kwargs...)
+end
+
+# --- ResilienceCore.jl bridge stubs ---
+
+"""
+    game_coarsening_bound(P::ProfunctorCoupling, blocks; kwargs...)
+
+Emit a `ResilienceCore.CoarseningBound` certifying the exact measure-weighted block-lumping
+defect [`coarsening_defect`](@ref)`(P, blocks)` for coarse-graining `P` onto `blocks`.
+Requires `using ResilienceCore`.
+"""
+function game_coarsening_bound(P::ProfunctorCoupling, blocks; kwargs...)
+    ext = _require_bridge_ext(:AlgebraicGamesResilienceCoreExt,
+                              :game_coarsening_bound, :ResilienceCore)
+    return ext._game_coarsening_bound_impl(P, blocks; kwargs...)
+end
+
+"""
+    game_derivation_ledger(obj; kwargs...)
+
+Emit a `ResilienceCore.ModelLedger` recording provenance events for an
+[`OpenGameMorphism`](@ref), [`GameCospan`](@ref), or [`ProfunctorCoupling`](@ref).
+Requires `using ResilienceCore`.
+"""
+function game_derivation_ledger(obj; kwargs...)
+    ext = _require_bridge_ext(:AlgebraicGamesResilienceCoreExt,
+                              :game_derivation_ledger, :ResilienceCore)
+    return ext._game_derivation_ledger_impl(obj; kwargs...)
+end
+
+# --- CategoricalEcology.jl bridge stubs ---
+
+"""
+    to_open_ecological_system(cospan::GameCospan; name=:game_cospan)
+    to_open_ecological_system(net::CostGameNet; left=Symbol[], right=Symbol[], name=:game_net)
+
+Lift an [`AlgebraicGames`](@ref) [`GameCospan`](@ref) or [`CostGameNet`](@ref) into a
+`CategoricalEcology.OpenStockFlowCospan <: AbstractOpenEcologicalSystem` supporting the
+unified `ecorecipes` Catlab cospan interface (`dom`, `codom`, `apex`, `compose`, `otimes`,
+`oapply`). Requires `using CategoricalEcology`.
+"""
+function to_open_ecological_system(obj; kwargs...)
+    ext = _require_bridge_ext(:AlgebraicGamesCategoricalEcologyExt,
+                              :to_open_ecological_system, :CategoricalEcology)
+    return ext._to_open_ecological_system_impl(obj; kwargs...)
 end

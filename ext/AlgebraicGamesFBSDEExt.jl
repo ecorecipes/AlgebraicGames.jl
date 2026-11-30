@@ -127,7 +127,7 @@ function _solve_fbsde_stackelberg_impl(eq::FBSDEEquation;
                             (permutedims(X),
                              vcat(permutedims(X), fill(Float32(0), 1, n_samples)),
                              reshape(Float32[0], 1, 1)), ps, st)
-        Y = permutedims(outs.y0)
+        Y = Float64.(permutedims(outs.y0))
         Z = permutedims(outs.z)
         Λ = vec(outs.lambda)
 
@@ -155,20 +155,21 @@ function _solve_fbsde_stackelberg_impl(eq::FBSDEEquation;
             if Ns == 3
                 states_next, Δt, _ = step_X(eq, states, T_sample, P, aS, aI, T)
             else
-                states_next, Δt, _ = step_X_seird(eq, states, T_sample, P, aS, aI, T)
+                states_next, Δt, _ = step_X_seird(eq, states, T_sample, P, aS, aI, T;
+                                                  rng=rng)
             end
 
-            t += Δt
-            if t >= T
+            if t + Δt >= T
                 break
             end
+            t += Δt
 
             X_next = states_to_onehot(states_next, Ns)
             P_next = empirical_dist(states_next, Ns)
             Q = qmatrix(eq, P, aS, aI)
             ΔM = Float64.(X_next - X) - Float64.(X) * Q * Δt
             drv = driver_f(eq, states, Z, P, aI, Λ, n_samples)
-            Y = Float64.(Y) .- reshape(drv, :, 1) .* Δt .+
+            Y = Y .- reshape(drv, :, 1) .* Δt .+
                 reshape(sum(Float64.(Z) .* ΔM; dims=2), :, 1)
             reg_cost += reg_driver_f(eq, Λ, P) * Δt
 
@@ -194,7 +195,8 @@ function _solve_fbsde_stackelberg_impl(eq::FBSDEEquation;
             push!(a_hat_path, aS)
         end
 
-        reg_cost += reg_driver_f(eq, Λ, P) * (T - t) + reg_terminal_g(eq, P) - mean(Y)
+        reg_cost += reg_driver_f(eq, Λ, P) * max(0.0, T - t) + reg_terminal_g(eq, P) -
+                    mean(Y)
         return FBSDESolution(prop_paths, t_path, lambda_path, a_hat_path, Float64[],
                              reg_cost)
     end
@@ -227,7 +229,7 @@ function _solve_fbsde_stackelberg_impl(eq::FBSDEEquation;
                                         T)
         else
             states_next, Δt, _ = step_X_seird(eq, states, T_sample, P, Float64(aS),
-                                              Float64(aI), T)
+                                              Float64(aI), T; rng=local_rng)
         end
         X_next = states_to_onehot(states_next, Ns)
         Δt_f = Float32(Δt)
@@ -264,14 +266,14 @@ function _solve_fbsde_stackelberg_impl(eq::FBSDEEquation;
                                             Float64(aI), T)
             else
                 states_next, Δt, _ = step_X_seird(eq, states, T_sample, P, Float64(aS),
-                                                  Float64(aI), T)
+                                                  Float64(aI), T; rng=local_rng)
             end
 
             Δt_f = Float32(Δt)
-            t += Δt_f
-            if Float64(t) >= T
+            if Float64(t + Δt_f) >= T
                 break
             end
+            t += Δt_f
 
             X_next = states_to_onehot(states_next, Ns)
             P_next = empirical_dist(states_next, Ns)
@@ -288,7 +290,7 @@ function _solve_fbsde_stackelberg_impl(eq::FBSDEEquation;
             P = P_next
         end
 
-        reg_cost += Float32(reg_driver_f(eq, Float64.(Λ), P)) * (Float32(T) - t)
+        reg_cost += Float32(reg_driver_f(eq, Float64.(Λ), P)) * max(0.0f0, Float32(T) - t)
         reg_cost += Float32(reg_terminal_g(eq, P))
         loss = reg_cost - mean(Y)
 

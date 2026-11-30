@@ -22,13 +22,16 @@ and used to generate dynamics (`vectorfield`).
 | K | Cost terms | — (new) |
 =#
 
-using Catlab
-using Catlab.CategoricalAlgebra
-
 # ============================================================================
 # SCHEMA DEFINITION
 # ============================================================================
 
+"""
+    SchGameNet
+
+Catlab `FreeSchema` extending `SchPetriNet` (`S, T, I, O`) with strategic game-net
+tables (`P` players, `D` decisions, `CL` control links, `K` cost terms).
+"""
 @present SchGameNet(FreeSchema) begin
     # --- Petri net core (same structure as AlgebraicPetri) ---
     S::Ob           # States / compartments
@@ -53,6 +56,12 @@ using Catlab.CategoricalAlgebra
     kp::Hom(K, P)       # cost → player (whose objective)
 end
 
+"""
+    SchLabelledGameNet
+
+Attributed extension of [`SchGameNet`](@ref) adding compartment/transition/player/decision
+labels, transition rates, decision bounds, control modifiers, and cost term weights/types.
+"""
 @present SchLabelledGameNet <: SchGameNet begin
     Name::AttrType
     Rate::AttrType
@@ -80,15 +89,19 @@ end
 # ACSET TYPES
 # ============================================================================
 
+"""Abstract supertype for Catlab ACSet game nets based on [`SchLabelledGameNet`](@ref)."""
 @abstract_acset_type AbstractGameNet
-@acset_type GameNetUntyped(SchLabelledGameNet,
-    index=[:it, :is, :ot, :os, :dp, :cld, :clt, :kp]) <: AbstractGameNet
+"""Parametric Catlab ACSet type implementing [`SchLabelledGameNet`](@ref)."""
+@acset_type GameNetUntyped(SchLabelledGameNet;
+                           index=[:it, :is, :ot, :os, :dp, :cld, :clt, :kp]) <:
+            AbstractGameNet
 
 """A labelled game net with standard attribute types."""
-const GameNetACSet = GameNetUntyped{Symbol, Float64, Float64, Float64, Symbol, Symbol, Symbol}
+const GameNetACSet = GameNetUntyped{Symbol,Float64,Float64,Float64,Symbol,Symbol,Symbol}
 
-# Open game nets compose along shared states (structured cospans over S)
 const OpenGameNetObACSet, OpenGameNetACSet = OpenACSetTypes(GameNetUntyped, :S)
+@doc """Structured-cospan object type (feet over states `S`) for [`GameNetUntyped`](@ref).""" OpenGameNetObACSet
+@doc """Structured-cospan morphism type (open game net over states `S`) for [`GameNetUntyped`](@ref).""" OpenGameNetACSet
 
 # ============================================================================
 # QUERY API (following AlgebraicPetri conventions)
@@ -170,7 +183,7 @@ g = GameNet([:S, :I, :R],
 function GameNet(states::Vector{Symbol}, transitions::Pair...)
     g = GameNetACSet()
     # Add states
-    state_map = Dict{Symbol, Int}()
+    state_map = Dict{Symbol,Int}()
     for s in states
         idx = add_part!(g, :S; sname=s)
         state_map[s] = idx
@@ -191,7 +204,7 @@ function GameNet(states::Vector{Symbol}, transitions::Pair...)
             add_part!(g, :O; ot=t, os=state_map[s])
         end
     end
-    g
+    return g
 end
 
 """
@@ -199,18 +212,17 @@ end
 
 Add a player to the game net.
 """
-add_player!(g::AbstractGameNet, name::Symbol) =
-    add_part!(g, :P; pname=name)
+add_player!(g::AbstractGameNet, name::Symbol) = add_part!(g, :P; pname=name)
 
 """
-    add_decision!(g, name, player; lb=0, ub=1) -> decision index
+    add_game_decision!(g::AbstractGameNet, name, player; lb=0.0, ub=1.0) -> decision index
 
-Add a decision variable controlled by `player`.
+Add a decision variable controlled by `player` with bounds `[lb, ub]`.
 """
-function add_decision!(g::AbstractGameNet, name::Symbol, player::Symbol;
-                       lb::Float64=0.0, ub::Float64=1.0)
+function add_game_decision!(g::AbstractGameNet, name::Symbol, player::Symbol;
+                            lb::Real=0.0, ub::Real=1.0)
     p = player_idx(g, player)
-    add_part!(g, :D; dname=name, dp=p, dlb=lb, dub=ub)
+    return add_part!(g, :D; dname=name, dp=p, dlb=Float64(lb), dub=Float64(ub))
 end
 
 """
@@ -218,13 +230,14 @@ end
 
 Link a decision to a transition it modifies. The modifier specifies how:
 - `:complement` → factor `(1 - u)` (distancing, lockdown)
-- `:direct` → factor `u` (vaccination rate)
+- `:direct` / `:scaling` / `:linear` → factor `u` (vaccination rate, effort)
+- `:additive` → additive rate term `+u`
 """
 function add_control_link!(g::AbstractGameNet, decision::Symbol, transition::Symbol;
                            modifier::Symbol=:complement)
     d = decision_idx(g, decision)
     t = transition_idx(g, transition)
-    add_part!(g, :CL; cld=d, clt=t, clmod=modifier)
+    return add_part!(g, :CL; cld=d, clt=t, clmod=modifier)
 end
 
 """
@@ -233,9 +246,10 @@ end
 Add a cost term to a player's objective.
 """
 function add_cost!(g::AbstractGameNet, name::Symbol, player::Symbol,
-                   type::Symbol, target::Symbol, weight::Float64)
+                   type::Symbol, target::Symbol, weight::Real)
     p = player_idx(g, player)
-    add_part!(g, :K; kname=name, kp=p, kweight=weight, ktype=type, ktarget=target)
+    return add_part!(g, :K; kname=name, kp=p, kweight=Float64(weight), ktype=type,
+                     ktarget=target)
 end
 
 # ============================================================================
@@ -254,11 +268,12 @@ function Base.show(io::IO, ::MIME"text/plain", g::AbstractGameNet)
         # Control modifiers
         cls = tcontrols(g, t)
         mods = [begin
-            d = subpart(g, cl, :cld)
-            mod = subpart(g, cl, :clmod)
-            dn = dname(g, d)
-            mod == :complement ? "(1-$dn)" : "($dn)"
-        end for cl in cls]
+                    d = subpart(g, cl, :cld)
+                    mod = subpart(g, cl, :clmod)
+                    dn = dname(g, d)
+                    mod == :complement ? "(1-$dn)" : "($dn)"
+                end
+                for cl in cls]
         mod_str = isempty(mods) ? "" : " × " * join(mods, " × ")
         println(io, "  $(tname(g, t)): $(join(ins, " + ")) → $(join(outs, " + "))",
                 "  [rate=$(trate(g, t))$mod_str]")
@@ -304,7 +319,7 @@ function acset_vectorfield(g::AbstractGameNet)
     n = ns(g)
     decision_order = collect(parts(g, :D))
     decision_index = Dict(d => idx for (idx, d) in enumerate(decision_order))
-    (m, u, t) -> begin
+    return (m, u, t) -> begin
         length(u) == length(decision_order) ||
             throw(DimensionMismatch("Expected $(length(decision_order)) decision values, got $(length(u))"))
         dm = zeros(n)
@@ -346,7 +361,7 @@ function acset_running_cost(g::AbstractGameNet, player::Symbol)
     p = player_idx(g, player)
     decision_order = collect(parts(g, :D))
     decision_index = Dict(d => idx for (idx, d) in enumerate(decision_order))
-    (m, u, t) -> begin
+    return (m, u, t) -> begin
         length(u) == length(decision_order) ||
             throw(DimensionMismatch("Expected $(length(decision_order)) decision values, got $(length(u))"))
         cost = 0.0
@@ -402,12 +417,12 @@ function to_epi_game_net(g::AbstractGameNet)
     # Costs
     for k in parts(g, :K)
         pn = pname(g, subpart(g, k, :kp))
-        push!(eg.costs, CostTerm(
-            subpart(g, k, :kname), pn,
-            subpart(g, k, :ktype), subpart(g, k, :ktarget),
-            subpart(g, k, :kweight)))
+        push!(eg.costs,
+              CostTerm(subpart(g, k, :kname), pn,
+                       subpart(g, k, :ktype), subpart(g, k, :ktarget),
+                       subpart(g, k, :kweight)))
     end
-    eg
+    return eg
 end
 
 """
@@ -416,11 +431,11 @@ end
 Generate an MFGProblem from the game ACSet by converting to EpiGameNet.
 """
 function acset_to_mfg_problem(g::AbstractGameNet, initial::AbstractDict{Symbol,<:Real};
-                               T::Float64, Δt::Float64,
-                               type::Symbol=:nash, player::Union{Symbol,Nothing}=nothing)
+                              T::Float64, Δt::Float64,
+                              type::Symbol=:nash, player::Union{Symbol,Nothing}=nothing)
     eg = to_epi_game_net(g)
     eg.initial = Dict{Symbol,Float64}(k => Float64(v) for (k, v) in initial)
-    to_mfg_problem(eg; T, Δt, type, player)
+    return to_mfg_problem(eg; T, Δt, type, player)
 end
 
 # ============================================================================
@@ -433,9 +448,9 @@ end
 SIR Petri net as a game ACSet (no players yet).
 """
 function SIRGameNet(; β=0.5, γ=0.25)
-    GameNet([:S, :I, :R],
-        (:infection, β) => ((:S, :I) => (:I, :I)),
-        (:recovery, γ)  => (:I => :R))
+    return GameNet([:S, :I, :R],
+                   (:infection, β) => ((:S, :I) => (:I, :I)),
+                   (:recovery, γ) => (:I => :R))
 end
 
 """
@@ -444,13 +459,13 @@ end
 SIR + individual distancing player as a game ACSet.
 """
 function NashNPIGameNet(; β=0.5, γ=0.25, c_I=1.0, c_u=2.0)
-    g = SIRGameNet(β=β, γ=γ)
+    g = SIRGameNet(; β=β, γ=γ)
     add_player!(g, :individual)
     add_decision!(g, :u, :individual; lb=0.0, ub=1.0)
     add_control_link!(g, :u, :infection; modifier=:complement)
     add_cost!(g, :infection_cost, :individual, :linear_state, :I, c_I)
     add_cost!(g, :distancing_cost, :individual, :quadratic_control, :u, c_u)
-    g
+    return g
 end
 
 """
@@ -460,13 +475,13 @@ SIR + individual + regulator as a game ACSet.
 Built by adding a leader to the Nash game — the categorical composition.
 """
 function StackelbergNPIGameNet(; β=0.5, γ=0.25, c_I=1.0, c_u=2.0,
-                                  c_inf=5.0, c_lam=0.5)
-    g = NashNPIGameNet(β=β, γ=γ, c_I=c_I, c_u=c_u)
+                               c_inf=5.0, c_lam=0.5)
+    g = NashNPIGameNet(; β=β, γ=γ, c_I=c_I, c_u=c_u)
     # Compose: add leader
     add_player!(g, :regulator)
     add_decision!(g, :λ, :regulator; lb=0.0, ub=0.5)
     add_control_link!(g, :λ, :infection; modifier=:complement)
     add_cost!(g, :reg_infection, :regulator, :quadratic_state, :I, c_inf)
     add_cost!(g, :lockdown_cost, :regulator, :quadratic_control, :λ, c_lam)
-    g
+    return g
 end

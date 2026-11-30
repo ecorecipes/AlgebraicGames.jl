@@ -1,81 +1,92 @@
 #=
-FixedPoint: a convergence / equilibrium-selection layer for the mean-field
-fixed point. The package's `mean_field_trace` finds `BR(m*) = m*` by damped
-Picard iteration but offers no guarantee. Banach's theorem supplies one: if the
-best-response map is a contraction, the fixed point exists, is **unique**, and
-Picard converges geometrically. This module estimates the contraction modulus and
-exposes a certificate; the Banach facts themselves are proved in
-`proofs/.../FixedPoint.lean`.
+FixedPoint: local contraction diagnostics and Banach–Picard fixed-point iteration for
+mean-field best-response maps.
 =#
 
-_fp_supnorm(x) = x isa AbstractArray ? maximum(abs, x) : abs(x)
+_fp_supnorm(x) = x isa AbstractArray ? (isempty(x) ? 0.0 : maximum(abs, x)) : abs(x)
 
 """
     contraction_modulus(br, m0; ε=1e-4) -> Float64
 
-Estimate the Lipschitz constant (in the sup-norm) of the best-response map `br`
-near `m0` by finite differences: the ∞-operator norm of the Jacobian (the maximum
-absolute row sum). A value `< 1` indicates a local contraction. `m0` may be a
-scalar or an `AbstractVector`.
+Estimate the local ∞-norm Lipschitz constant (maximum absolute row sum of the Jacobian)
+of `br` at `m0` using finite differences with step `ε > 0`. A value `< 1` indicates a
+local contraction around `m0`.
 """
-function contraction_modulus(br, m0; ε::Float64=1e-4)
+function contraction_modulus(br, m0; ε::Real=1e-4)
+    eps_f = Float64(ε)
+    eps_f > 0.0 || throw(ArgumentError("Finite-difference step ε must be > 0, got $ε"))
     if m0 isa Number
-        return abs((br(m0 + ε) - br(m0)) / ε)
+        return abs((br(m0 + eps_f) - br(m0)) / eps_f)
     end
-    m0 = collect(float.(m0))
-    f0 = br(m0)
-    n = length(m0)
-    J = zeros(length(f0), n)
+    mvec = collect(float.(m0))
+    isempty(mvec) && throw(ArgumentError("m0 must be non-empty"))
+    f0 = br(mvec)
+    isempty(f0) && return 0.0
+    n = length(mvec)
+    J = zeros(Float64, length(f0), n)
     for j in 1:n
-        mp = copy(m0); mp[j] += ε
-        J[:, j] = (br(mp) .- f0) ./ ε
+        mp = copy(mvec)
+        mp[j] += eps_f
+        J[:, j] = (br(mp) .- f0) ./ eps_f
     end
-    maximum(sum(abs, @view J[i, :]) for i in 1:size(J, 1))
+    return maximum(sum(abs, @view J[i, :]) for i in 1:size(J, 1))
 end
 
 """
     contraction_certificate(br, m0; ε=1e-4) -> NamedTuple
 
-`(modulus, is_contraction, unique, rate)`. When `is_contraction` (modulus < 1)
-Banach guarantees a unique fixed point and geometric convergence at rate `modulus`.
+Estimate local contraction properties around `m0`:
+`(modulus, is_contraction, unique, rate)`. Note that `modulus` is a local finite-difference
+estimate at `m0`; global Banach uniqueness holds when the Lipschitz bound holds globally
+on a complete invariant domain.
 """
-function contraction_certificate(br, m0; ε::Float64=1e-4)
+function contraction_certificate(br, m0; ε::Real=1e-4)
     q = contraction_modulus(br, m0; ε=ε)
-    (modulus=q, is_contraction=q < 1, unique=q < 1, rate=q)
+    return (modulus=q, is_contraction=q < 1.0, unique=q < 1.0, rate=q)
 end
 
 """
     picard(br, m0; damping=1.0, maxiter=1000, tol=1e-12) -> NamedTuple
 
-Plain (optionally damped) Picard iteration of `br` from `m0`, returning
-`(fixedpoint, history, iterations, converged)`. `history` is the full iterate
-sequence (for diagnosing the empirical rate via [`geometric_rate`](@ref)).
+Damped Picard iteration `m_{k+1} = (1 - damping) m_k + damping * br(m_k)` of `br` from `m0`.
+Convergence is tested against the true fixed-point residual `‖br(m) - m‖_∞ < tol` (not
+the damping-shrunk step size). Returns `(fixedpoint, history, iterations, converged, residual)`.
 """
-function picard(br, m0; damping::Float64=1.0, maxiter::Int=1000, tol::Float64=1e-12)
+function picard(br, m0; damping::Real=1.0, maxiter::Int=1000, tol::Real=1e-12)
+    α = Float64(damping)
+    (0.0 < α <= 1.0) || throw(ArgumentError("damping must lie in (0, 1], got $damping"))
+    maxiter >= 1 || throw(ArgumentError("maxiter must be >= 1, got $maxiter"))
+    tol_f = Float64(tol)
     m = m0
     history = Any[m0]
+    res = Inf
     for it in 1:maxiter
-        mnew = (1 - damping) .* m .+ damping .* br(m)
+        m_br = br(m)
+        res = _fp_supnorm(m_br .- m)
+        mnew = (1.0 - α) .* m .+ α .* m_br
         push!(history, mnew)
-        if _fp_supnorm(mnew .- m) < tol
-            return (fixedpoint=mnew, history=history, iterations=it, converged=true)
+        if res < tol_f
+            return (fixedpoint=mnew, history=history, iterations=it, converged=true,
+                    residual=res)
         end
         m = mnew
     end
-    (fixedpoint=m, history=history, iterations=maxiter, converged=false)
+    return (fixedpoint=m, history=history, iterations=maxiter, converged=false,
+            residual=res)
 end
 
 """
     geometric_rate(history) -> Float64
 
 Empirical geometric convergence rate from a Picard `history`: the geometric mean
-of successive step-size ratios `‖mₙ₊₁ − mₙ‖ / ‖mₙ − mₙ₋₁‖`. Returns `NaN` if too
-few nonzero steps.
+of successive step-size ratios `‖m_{n+1} - m_n‖ / ‖m_n - m_{n-1}‖`. Returns `NaN` if
+fewer than two nonzero steps are present.
 """
 function geometric_rate(history)
-    steps = [_fp_supnorm(history[i+1] .- history[i]) for i in 1:length(history)-1]
-    steps = filter(>(0), steps)
+    steps = Float64[_fp_supnorm(history[i + 1] .- history[i])
+                    for i in 1:(length(history) - 1)]
+    steps = filter(>(0.0), steps)
     length(steps) < 2 && return NaN
-    ratios = [steps[i+1] / steps[i] for i in 1:length(steps)-1]
-    isempty(ratios) ? NaN : exp(sum(log, ratios) / length(ratios))
+    ratios = Float64[steps[i + 1] / steps[i] for i in 1:(length(steps) - 1)]
+    return isempty(ratios) ? NaN : exp(sum(log, ratios) / length(ratios))
 end

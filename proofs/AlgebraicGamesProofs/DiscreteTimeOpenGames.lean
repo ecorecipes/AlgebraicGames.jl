@@ -16,6 +16,8 @@ The finite-horizon theory is just sequential lens composition closed by a
 terminal payoff lens.
 -/
 
+set_option autoImplicit false
+
 namespace AlgebraicGamesProofs
 
 universe u

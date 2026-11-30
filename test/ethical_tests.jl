@@ -35,12 +35,12 @@
         A_2 = attack_rate(2.0)
         @test 0.0 < A_2 < 1.0
         # Known: for Rc=2, A ≈ 0.7968
-        @test A_2 ≈ 0.7968 atol=0.001
+        @test A_2 ≈ 0.7968 atol = 0.001
 
         # Verify implicit equation: A = 1 - exp(-Rc*A)
         for Rc in [1.5, 2.0, 3.0, 5.0]
             A = attack_rate(Rc)
-            @test A ≈ 1.0 - exp(-Rc * A) atol=1e-10
+            @test A ≈ 1.0 - exp(-Rc * A) atol = 1e-10
         end
 
         # Monotonicity
@@ -71,7 +71,7 @@
         for d in [PoissonOffspring(2.0), NegBinomialOffspring(2.0, 0.16)]
             P = epidemic_probability(d)
             q = 1.0 - P
-            @test pgf(d, q) ≈ q atol=1e-10
+            @test pgf(d, q) ≈ q atol = 1e-10
         end
 
         # Monotonicity in Rc
@@ -103,8 +103,8 @@
         @test averted_by_isolation(0.0) == 0.0
 
         # Rc < 1: F = Rc/(1-Rc)
-        @test averted_by_isolation(0.5) ≈ 0.5 / 0.5 atol=1e-10
-        @test averted_by_isolation(0.8) ≈ 0.8 / 0.2 atol=1e-10
+        @test averted_by_isolation(0.5) ≈ 0.5 / 0.5 atol = 1e-10
+        @test averted_by_isolation(0.8) ≈ 0.8 / 0.2 atol = 1e-10
 
         # Rc = 1: divergent
         @test averted_by_isolation(1.0) == Inf
@@ -118,7 +118,7 @@
         for Rc in [1.5, 2.0, 3.0]
             R_inf = final_reproduction_number(Rc)
             expected = R_inf / (1.0 - R_inf)
-            @test averted_by_isolation(Rc) ≈ expected atol=1e-10
+            @test averted_by_isolation(Rc) ≈ expected atol = 1e-10
         end
 
         # F(Rc) is independent of offspring distribution (paper's key result)
@@ -143,9 +143,9 @@
         # Rc > 1: total ≥ 1 (key paper result)
         r2 = averted_by_vaccination(2.0)
         @test r2.total >= 1.0
-        @test r2.direct ≈ attack_rate(2.0) atol=1e-10
-        @test r2.indirect ≈ attack_rate(2.0) * averted_by_isolation(2.0) atol=1e-10
-        @test r2.total ≈ r2.direct + r2.indirect atol=1e-10
+        @test r2.direct ≈ attack_rate(2.0) atol = 1e-10
+        @test r2.indirect ≈ attack_rate(2.0) * averted_by_isolation(2.0) atol = 1e-10
+        @test r2.total ≈ r2.direct + r2.indirect atol = 1e-10
 
         # For Rc → 1+: total → 2 (paper's limit result)
         r_near = averted_by_vaccination(1.01)
@@ -168,12 +168,12 @@
         # All quarantine: no epidemic
         b = quarantine_benefit(d, 5, 5)
         @test b.with_quarantine == 0.0
-        @test b.reduction ≈ b.baseline atol=1e-10
+        @test b.reduction ≈ b.baseline atol = 1e-10
 
         # None quarantine: baseline
         b0 = quarantine_benefit(d, 5, 0)
         @test b0.reduction == 0.0
-        @test b0.with_quarantine ≈ b0.baseline atol=1e-10
+        @test b0.with_quarantine ≈ b0.baseline atol = 1e-10
 
         # One quarantines out of a few: measurable benefit
         b1 = quarantine_benefit(d, 5, 1)
@@ -201,7 +201,7 @@
         # c = 0: no benefit
         b0 = isolation_benefit(Rc, 0.0)
         @test b0.total_averted_fraction == 0.0
-        @test b0.attack_rate_with_isolation ≈ attack_rate(Rc) atol=1e-10
+        @test b0.attack_rate_with_isolation ≈ attack_rate(Rc) atol = 1e-10
 
         # c > 0: attack rate decreases
         b1 = isolation_benefit(Rc, 0.3)
@@ -216,7 +216,7 @@
         # At threshold c = 1 - 1/Rc: Rc_eff = 1, marginal → Inf
         c_thresh = 1.0 - 1.0 / Rc
         b_thresh = isolation_benefit(Rc, c_thresh)
-        @test b_thresh.effective_Rc ≈ 1.0 atol=1e-10
+        @test b_thresh.effective_Rc ≈ 1.0 atol = 1e-10
 
         # Beyond threshold: no epidemic
         b_beyond = isolation_benefit(Rc, c_thresh + 0.05)
@@ -237,7 +237,7 @@
         # v = 0: no benefit
         b0 = vaccination_benefit(Rc, 0.0)
         @test b0.total_averted_fraction == 0.0
-        @test b0.total_infected_fraction ≈ attack_rate(Rc) atol=1e-10
+        @test b0.total_infected_fraction ≈ attack_rate(Rc) atol = 1e-10
 
         # v > 0: infections decrease
         b1 = vaccination_benefit(Rc, 0.3)
@@ -251,7 +251,7 @@
         # At herd immunity threshold: v = 1 - 1/Rc, no more epidemic
         v_thresh = 1.0 - 1.0 / Rc
         b_thresh = vaccination_benefit(Rc, v_thresh)
-        @test b_thresh.effective_Rc ≈ 1.0 atol=1e-10
+        @test b_thresh.effective_Rc ≈ 1.0 atol = 1e-10
 
         # Beyond threshold
         b_beyond = vaccination_benefit(Rc, v_thresh + 0.05)
@@ -270,7 +270,7 @@
         # Rc ≤ 1 with psuc=1: unconditional total progeny minus 1
         # For Rc=0.5 Poisson: P(0 averted) = P(offspring=0) = exp(-0.5) ≈ 0.607
         dist_sub = averted_distribution(PoissonOffspring(0.5); maxsize=20, M=512)
-        @test dist_sub[1] ≈ exp(-0.5) atol=0.02  # P(0 averted)
+        @test dist_sub[1] ≈ exp(-0.5) atol = 0.02  # P(0 averted)
         @test sum(dist_sub) > 0.95  # most mass captured
 
         # Rc > 1: non-trivial distribution
@@ -345,8 +345,7 @@
         # Vaccination benefit decomposition: total = direct + indirect
         for Rc in [1.5, 2.5, 4.0]
             r = averted_by_vaccination(Rc)
-            @test r.total ≈ r.direct + r.indirect atol=1e-10
+            @test r.total ≈ r.direct + r.indirect atol = 1e-10
         end
     end
-
 end

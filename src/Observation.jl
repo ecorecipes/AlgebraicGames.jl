@@ -1,54 +1,67 @@
 #=
-Observation: partially-observed / Bayesian epidemic MFGs (Bridge 6). Epidemic
-agents and regulators do not see the true state — they act on REPORTED prevalence
-(noisy, under-ascertained, delayed) and on BELIEFS formed from it. This module
-makes the true-state → reported-state → belief pipeline first-class as composable
-lenses, so that "policy changes transmission" vs "policy changes information" are
-distinct, wireable interventions.
+Observation: partially-observed / Bayesian epidemic & ecological MFGs.
 =#
 
 """
-    reporting_channel(; ascertainment=0.5) -> Lens
+    reporting_channel(; ascertainment=0.5, compartment=2) -> Lens
 
-A surveillance/reporting channel as a `Lens`: forward it under-ascertains the
-infected compartment (reported prevalence `= ascertainment · I`), leaving `S, R`
-untouched; backward is the trivial adjoint. Channels compose with `⋅`
-(`compose_seq`), multiplying ascertainments.
+A surveillance/reporting channel as a [`Lens`](@ref): forward scales compartment index
+`compartment` (default `2`, infected prevalence in SIR) by `ascertainment ∈ [0, 1]`,
+leaving other compartments untouched; backward is the adjoint scaling on the same
+compartment. Channels compose sequentially via `⋅`, multiplying ascertainments.
 """
-function reporting_channel(; ascertainment::Float64=0.5)
-    report(m) = (r = collect(float.(m)); r[2] *= ascertainment; r)
-    pure_lens(report, identity)
+function reporting_channel(; ascertainment::Real=0.5, compartment::Int=2)
+    a = Float64(ascertainment)
+    (0.0 <= a <= 1.0) ||
+        throw(ArgumentError("ascertainment must lie in [0, 1], got $ascertainment"))
+    compartment >= 1 ||
+        throw(ArgumentError("compartment index must be >= 1, got $compartment"))
+    function _scale_comp(m)
+        r = collect(float.(m))
+        compartment <= length(r) ||
+            throw(BoundsError(r, compartment))
+        r[compartment] *= a
+        return r
+    end
+    return pure_lens(_scale_comp, identity)
 end
 
 """
-    report(channel::Lens, m) -> Vector
+    report_observation(channel::Lens, m) -> Vector
 
-Run a reporting channel forward: the reported state for the true distribution `m`.
+Run a reporting channel forward: returns the reported state for true distribution `m`.
 """
-report(channel::Lens, m) = channel.run(m)[1]
+report_observation(channel::Lens, m) = channel.run(m)[1]
+
+# Unexported compatibility alias (avoids export clash with BayesianNetworks/CID `report`)
+const report = report_observation
 
 """
-    belief_update(prior, obs; gain=0.5) -> typeof(prior)
+    update_game_belief(prior, obs; gain=0.5) -> typeof(prior)
 
-A precision-weighted (Kalman-style) belief update: `post = (1 − gain)·prior +
-gain·obs`, with `gain ∈ [0,1]` the weight placed on the new observation. The
-posterior lies between the prior and the observation.
+A precision-weighted convex belief update: `post = (1 - gain) * prior + gain * obs`,
+with `gain ∈ [0, 1]`. The posterior lies elementwise between `prior` and `obs`.
 """
-belief_update(prior, obs; gain::Float64=0.5) = (1 - gain) .* prior .+ gain .* obs
+function update_game_belief(prior, obs; gain::Real=0.5)
+    g = Float64(gain)
+    (0.0 <= g <= 1.0) || throw(ArgumentError("gain must lie in [0, 1], got $gain"))
+    return (1.0 - g) .* prior .+ g .* obs
+end
+
+# Unexported compatibility alias (avoids export clash with AdaptiveManagement.belief_update)
+const belief_update = update_game_belief
 
 """
     observed_mfg(prob::MFGProblem, channel::Lens) -> MFGProblem
 
-Wrap an `MFGProblem` so the representative agent best-responds to the REPORTED
-prevalence: the optimal-control map is precomposed with the reporting channel,
-while the true forward/backward dynamics are unchanged. Solvable with
-`solve_nash_mfg`. With perfect ascertainment the wrapped problem coincides with
-the original.
+Wrap an [`MFGProblem`](@ref) so agents best-respond to the reported state produced by
+`channel` while true forward/backward dynamics evolve on the underlying state.
+With perfect ascertainment (`ascertainment=1.0`), coincides identically with `prob`.
 """
 function observed_mfg(prob::MFGProblem, channel::Lens)
-    rep(m) = report(channel, m)
-    MFGProblem(prob.n_steps, prob.Δt, prob.m0, prob.J_terminal,
-               prob.forward_dynamics, prob.backward_dynamics,
-               (m, J_next, t) -> prob.optimal_control(rep(m), J_next, t),
-               prob.running_cost, prob.control_bounds)
+    rep(m) = report_observation(channel, m)
+    return MFGProblem(prob.n_steps, prob.Δt, prob.m0, prob.J_terminal,
+                      prob.forward_dynamics, prob.backward_dynamics,
+                      (m, J_next, t) -> prob.optimal_control(rep(m), J_next, t),
+                      prob.running_cost, prob.control_bounds)
 end
