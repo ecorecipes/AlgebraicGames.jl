@@ -1050,21 +1050,12 @@ function mfg_as_lens(prob::MFGProblem, u_traj)
 end
 
 # ============================================================================
-# Source-faithful stochastic FBSDE solver using Lux.jl neural networks.
+# Source-faithful stochastic FBSDE solver types and helpers.
 #
-# This is an exact port of the TensorFlow particle FBSDE solver from
-# StackelbergMFG_epidemics. The source algorithm:
-# 1. Represents each particle as a one-hot state vector
-# 2. Steps forward via event-driven jumps (exponential holding times)
-# 3. Learns Y₀(X), Z(X,t), and Λ(t) via neural networks
-# 4. Trains by minimising the regulator loss through the FBSDE forward pass
+# Neural-network training (`make_fbsde_model` and `solve_fbsde_stackelberg`)
+# lives in `ext/AlgebraicGamesFBSDEExt.jl` and activates automatically when
+# `Lux`, `Optimisers`, and `Enzyme` are loaded.
 # ============================================================================
-
-using Lux
-using Optimisers
-using Statistics: mean
-using Random
-using Enzyme
 
 """
     FBSDEEquation
@@ -1254,76 +1245,19 @@ function step_X_seird(eq::SEIRDContactEquation, states, T_sample, P, aS, aI, T_h
     return states_next, holding[i_star], i_star
 end
 
-# --- Neural network model ---
+# --- Neural network model (provided by AlgebraicGamesFBSDEExt) ---
+
+function _require_fbsde_ext(fn::Symbol)
+    ext = Base.get_extension(AlgebraicGames, :AlgebraicGamesFBSDEExt)
+    ext === nothing && throw(ArgumentError(
+        "$fn requires the `AlgebraicGamesFBSDEExt` weak-dependency extension. " *
+        "Load `using Lux, Optimisers, Enzyme` before calling `$fn`."))
+    return ext
+end
 
 function make_fbsde_model(Nstates::Int, n_lambda::Int; n_hidden=100, extra_y0=true)
-    # Source uses RandomNormal(0, 0.5) for hidden layers, default (glorot_uniform) for output
-    init_h = (rng, dims...) -> randn(rng, Float32, dims...) .* 0.5f0
-    init_out = Lux.glorot_uniform
-    init_b = Lux.zeros32
-
-    # SIR: 6 layers (extra_y0=true), SEIRD: 5 layers (extra_y0=false)
-    y0_layers = if extra_y0
-        Lux.Chain(
-            Lux.Dense(Nstates => 4, sigmoid; init_weight=init_h, init_bias=init_b),
-            Lux.Dense(4 => n_hidden, sigmoid; init_weight=init_h, init_bias=init_b),
-            Lux.Dense(n_hidden => n_hidden, sigmoid; init_weight=init_h, init_bias=init_b),
-            Lux.Dense(n_hidden => n_hidden, sigmoid; init_weight=init_h, init_bias=init_b),
-            Lux.Dense(n_hidden => n_hidden, sigmoid; init_weight=init_h, init_bias=init_b),
-            Lux.Dense(n_hidden => 1, relu; init_weight=init_out, init_bias=init_b),
-        )
-    else
-        Lux.Chain(
-            Lux.Dense(Nstates => 4, sigmoid; init_weight=init_h, init_bias=init_b),
-            Lux.Dense(4 => n_hidden, sigmoid; init_weight=init_h, init_bias=init_b),
-            Lux.Dense(n_hidden => n_hidden, sigmoid; init_weight=init_h, init_bias=init_b),
-            Lux.Dense(n_hidden => n_hidden, sigmoid; init_weight=init_h, init_bias=init_b),
-            Lux.Dense(n_hidden => 1, relu; init_weight=init_out, init_bias=init_b),
-        )
-    end
-
-    z_net = if extra_y0
-        Lux.Chain(
-            Lux.Dense(Nstates + 1 => 4, sigmoid; init_weight=init_h, init_bias=init_b),
-            Lux.Dense(4 => n_hidden, sigmoid; init_weight=init_h, init_bias=init_b),
-            Lux.Dense(n_hidden => n_hidden, sigmoid; init_weight=init_h, init_bias=init_b),
-            Lux.Dense(n_hidden => n_hidden, sigmoid; init_weight=init_h, init_bias=init_b),
-            Lux.Dense(n_hidden => n_hidden, sigmoid; init_weight=init_h, init_bias=init_b),
-            Lux.Dense(n_hidden => Nstates; init_weight=init_out, init_bias=init_b),
-        )
-    else
-        Lux.Chain(
-            Lux.Dense(Nstates + 1 => 4, sigmoid; init_weight=init_h, init_bias=init_b),
-            Lux.Dense(4 => n_hidden, sigmoid; init_weight=init_h, init_bias=init_b),
-            Lux.Dense(n_hidden => n_hidden, sigmoid; init_weight=init_h, init_bias=init_b),
-            Lux.Dense(n_hidden => n_hidden, sigmoid; init_weight=init_h, init_bias=init_b),
-            Lux.Dense(n_hidden => Nstates; init_weight=init_out, init_bias=init_b),
-        )
-    end
-
-    lambda_layers = if extra_y0
-        Lux.Chain(
-            Lux.Dense(1 => 4, sigmoid; init_weight=init_h, init_bias=init_b),
-            Lux.Dense(4 => n_hidden, sigmoid; init_weight=init_h, init_bias=init_b),
-            Lux.Dense(n_hidden => n_hidden, sigmoid; init_weight=init_h, init_bias=init_b),
-            Lux.Dense(n_hidden => n_hidden, sigmoid; init_weight=init_h, init_bias=init_b),
-            Lux.Dense(n_hidden => n_hidden, sigmoid; init_weight=init_h, init_bias=init_b),
-            Lux.Dense(n_hidden => n_lambda, sigmoid; init_weight=init_out, init_bias=init_b),
-        )
-    else
-        Lux.Chain(
-            Lux.Dense(1 => 4, sigmoid; init_weight=init_h, init_bias=init_b),
-            Lux.Dense(4 => n_hidden, sigmoid; init_weight=init_h, init_bias=init_b),
-            Lux.Dense(n_hidden => n_hidden, sigmoid; init_weight=init_h, init_bias=init_b),
-            Lux.Dense(n_hidden => n_hidden, sigmoid; init_weight=init_h, init_bias=init_b),
-            Lux.Dense(n_hidden => n_lambda, sigmoid; init_weight=init_out, init_bias=init_b),
-        )
-    end
-
-    @compact(y0_net = y0_layers, z_net = z_net, lambda_net = lambda_layers) do inputs
-        x0, xz, xl = inputs
-        @return (y0 = .-y0_net(x0), z = z_net(xz), lambda = lambda_net(xl))
-    end
+    ext = _require_fbsde_ext(:make_fbsde_model)
+    return ext._make_fbsde_model_impl(Nstates, n_lambda; n_hidden=n_hidden, extra_y0=extra_y0)
 end
 
 # --- Particle state helpers ---
@@ -1375,7 +1309,7 @@ end
                              n_maxstep, seed, verbose, n_hidden) -> FBSDESolution
 
 Source-faithful stochastic particle FBSDE solver for Stackelberg epidemic MFGs.
-Uses Lux.jl neural networks with Enzyme-based autodiff training, reproducing
+Uses `Lux`, `Optimisers`, and `Enzyme` via `AlgebraicGamesFBSDEExt`, reproducing
 the TensorFlow implementation from StackelbergMFG_epidemics.
 """
 function solve_fbsde_stackelberg(eq::FBSDEEquation;
@@ -1389,243 +1323,9 @@ function solve_fbsde_stackelberg(eq::FBSDEEquation;
         n_hidden::Int=100,
         lr_boundaries::Vector{Int}=[100, 200],
         lr_values::Vector{Float64}=[1e-4, 1e-6, 1e-6])
-
-    Ns = nstates_eq(eq)
-    Nl = nlambda(eq)
-    rng = Random.MersenneTwister(seed)
-
-    model = make_fbsde_model(Ns, Nl; n_hidden=n_hidden,
-                              extra_y0=(Ns == 3))
-    ps, st = Lux.setup(rng, model)
-
-    function get_lr(step)
-        for i in length(lr_boundaries):-1:1
-            if step >= lr_boundaries[i]
-                return lr_values[i + 1]
-            end
-        end
-        return lr_values[1]
-    end
-
-    opt = Optimisers.Adam(lr_values[1])
-    opt_state = Optimisers.setup(opt, ps)
-
-    Nmax_iter = 100_000
-
-    # --- Forward pass (non-differentiable version for validation) ---
-    function forward_pass_eval(ps, st, n_samples)
-        states = Ns == 3 ? sample_x0_sir(n_samples, m0) : sample_x0_seird(n_samples, m0)
-        X = states_to_onehot(states, Ns)
-        P = empirical_dist(states, Ns)
-
-        # Initial NN outputs
-        outs, _ = Lux.apply(model,
-            (permutedims(X), vcat(permutedims(X), fill(Float32(0), 1, n_samples)),
-             reshape(Float32[0], 1, 1)), ps, st)
-        Y = permutedims(outs.y0)
-        Z = permutedims(outs.z)
-        Λ = vec(outs.lambda)
-
-        aI = Ns == 3 ? Λ[2] : Λ[end]
-        aS = get_a_hat_S(eq, P, Z, aI, X, Λ, states)
-
-        # Storage
-        prop_paths = Dict{String, Vector{Float64}}()
-        for i in 1:Ns
-            prop_paths["state_$i"] = Float64[P[i]]
-        end
-        t_path = Float64[0.0]
-        lambda_path = [Float64.(Λ)]
-        a_hat_path = Float64[aS]
-
-        t = 0.0
-        reg_cost = 0.0
-
-        for it in 1:Nmax_iter
-            # Early stop: infected proportion < 1e-6
-            infected_idx = Ns == 3 ? 2 : 3
-            if P[infected_idx] < 1e-6
-                break
-            end
-
-            # Step X
-            T_sample = -log.(rand(rng, n_samples))
-            if Ns == 3
-                states_next, Δt, _ = step_X(eq, states, T_sample, P, aS, aI, T)
-            else
-                states_next, Δt, _ = step_X_seird(eq, states, T_sample, P, aS, aI, T)
-            end
-
-            t += Δt
-            if t >= T
-                break
-            end
-
-            X_next = states_to_onehot(states_next, Ns)
-            P_next = empirical_dist(states_next, Ns)
-            Q = qmatrix(eq, P, aS, aI)
-            ΔM = Float64.(X_next - X) - Float64.(X) * Q * Δt
-            drv = driver_f(eq, states, Z, P, aI, Λ, n_samples)
-            Y = Float64.(Y) .- reshape(drv, :, 1) .* Δt .+
-                reshape(sum(Float64.(Z) .* ΔM, dims=2), :, 1)
-            reg_cost += reg_driver_f(eq, Λ, P) * Δt
-
-            states = states_next
-            X = X_next
-            P = P_next
-
-            # Update NN evaluations
-            t_f32 = Float32(t)
-            outs2, _ = Lux.apply(model,
-                (permutedims(X), vcat(permutedims(X), fill(t_f32, 1, n_samples)),
-                 reshape(Float32[t_f32], 1, 1)), ps, st)
-            Z = permutedims(outs2.z)
-            Λ = vec(outs2.lambda)
-            aI = Ns == 3 ? Λ[2] : Λ[end]
-            aS = get_a_hat_S(eq, P, Z, aI, X, Λ, states)
-
-            for i in 1:Ns
-                push!(prop_paths["state_$i"], P[i])
-            end
-            push!(t_path, t)
-            push!(lambda_path, Float64.(Λ))
-            push!(a_hat_path, aS)
-        end
-
-        # Terminal loss
-        reg_cost += reg_driver_f(eq, Λ, P) * (T - t) + reg_terminal_g(eq, P) - mean(Y)
-        return FBSDESolution(prop_paths, t_path, lambda_path, a_hat_path, Float64[], reg_cost)
-    end
-
-    # --- Objective function for Lux.Training ---
-    function obj_fn(model_inner, ps_inner, st_inner, data)
-        local_rng = data
-        n = batch_size
-
-        states = Ns == 3 ? sample_x0_sir(n, m0) : sample_x0_seird(n, m0)
-        X = states_to_onehot(states, Ns)
-        P = empirical_dist(states, Ns)
-
-        outs, st_out = Lux.apply(model_inner,
-            (permutedims(X), vcat(permutedims(X), fill(Float32(0), 1, n)),
-             reshape(Float32[0], 1, 1)), ps_inner, st_inner)
-        Y = permutedims(outs.y0)
-        Z = permutedims(outs.z)
-        Λ = vec(outs.lambda)
-
-        aI = Ns == 3 ? Λ[2] : Λ[end]
-        aS = get_a_hat_S(eq, P, Float64.(Z), Float64(aI), X, Float64.(Λ), states)
-
-        t = Float32(0)
-        reg_cost = Float32(0)
-
-        # First time step
-        T_sample = -log.(rand(local_rng, n))
-        if Ns == 3
-            states_next, Δt, _ = step_X(eq, states, T_sample, P, Float64(aS), Float64(aI), T)
-        else
-            states_next, Δt, _ = step_X_seird(eq, states, T_sample, P, Float64(aS), Float64(aI), T)
-        end
-        X_next = states_to_onehot(states_next, Ns)
-        Δt_f = Float32(Δt)
-        Q = Float32.(qmatrix(eq, P, Float64(aS), Float64(aI)))
-        ΔM = (X_next - X) - X * Q * Δt_f
-        drv = Float32.(driver_f(eq, states, Float64.(Z), P, Float64(aI), Float64.(Λ), n))
-        Y = Y .- reshape(drv, :, 1) .* Δt_f .+
-            reshape(sum(Z .* Float32.(ΔM), dims=2), :, 1)
-        reg_cost += Float32(reg_driver_f(eq, Float64.(Λ), P)) * Δt_f
-        t += Δt_f
-
-        states = states_next
-        X = X_next
-        P = empirical_dist(states, Ns)
-
-        # Remaining time steps
-        for it in 1:Nmax_iter
-            infected_idx = Ns == 3 ? 2 : 3
-            if P[infected_idx] < 1e-6
-                break
-            end
-
-            t_stack = fill(Float32(t), 1, n)
-            outs2, _ = Lux.apply(model_inner,
-                (permutedims(X), vcat(permutedims(X), t_stack),
-                 reshape(Float32[Float32(t)], 1, 1)), ps_inner, st_inner)
-            Z = permutedims(outs2.z)
-            Λ = vec(outs2.lambda)
-            aI = Ns == 3 ? Λ[2] : Λ[end]
-            aS = get_a_hat_S(eq, P, Float64.(Z), Float64(aI), X, Float64.(Λ), states)
-
-            T_sample = -log.(rand(local_rng, n))
-            if Ns == 3
-                states_next, Δt, _ = step_X(eq, states, T_sample, P, Float64(aS), Float64(aI), T)
-            else
-                states_next, Δt, _ = step_X_seird(eq, states, T_sample, P, Float64(aS), Float64(aI), T)
-            end
-
-            Δt_f = Float32(Δt)
-            t += Δt_f
-            if Float64(t) >= T
-                break
-            end
-
-            X_next = states_to_onehot(states_next, Ns)
-            P_next = empirical_dist(states_next, Ns)
-            Q = Float32.(qmatrix(eq, P, Float64(aS), Float64(aI)))
-            ΔM = (X_next - X) - X * Q * Δt_f
-            drv = Float32.(driver_f(eq, states, Float64.(Z), P, Float64(aI), Float64.(Λ), n))
-            Y = Y .- reshape(drv, :, 1) .* Δt_f .+
-                reshape(sum(Z .* Float32.(ΔM), dims=2), :, 1)
-            reg_cost += Float32(reg_driver_f(eq, Float64.(Λ), P)) * Δt_f
-
-            states = states_next
-            X = X_next
-            P = P_next
-        end
-
-        # Terminal
-        reg_cost += Float32(reg_driver_f(eq, Float64.(Λ), P)) * (Float32(T) - t)
-        reg_cost += Float32(reg_terminal_g(eq, P))
-        loss = reg_cost - mean(Y)
-
-        return loss, st_out, (;)
-    end
-
-    # --- Training loop ---
-    loss_history = Float64[]
-    ts = Lux.Training.TrainState(model, ps, st, opt)
-
-    # Initial validation
-    val_sol = forward_pass_eval(ps, st, valid_size)
-    push!(loss_history, val_sol.final_loss)
-    if verbose
-        @printf("step: %5d, loss: %.4e\n", 0, val_sol.final_loss)
-    end
-
-    for step in 1:n_maxstep
-        # Adjust learning rate
-        new_lr = get_lr(step)
-        Optimisers.adjust!(ts.optimizer_state, new_lr)
-
-        # Training step
-        data_rng = Random.MersenneTwister(seed + step)
-        grads, train_loss, _, ts = Lux.Training.compute_gradients(
-            AutoEnzyme(), obj_fn, data_rng, ts)
-        ts = Lux.Training.apply_gradients!(ts, grads)
-
-        if step == 1 || step % 5 == 0
-            val_sol = forward_pass_eval(ts.parameters, ts.states, valid_size)
-            push!(loss_history, val_sol.final_loss)
-            if verbose
-                @printf("step: %5d, loss: %.4e\n", step, val_sol.final_loss)
-            end
-        end
-    end
-
-    # Final evaluation
-    final_sol = forward_pass_eval(ts.parameters, ts.states, valid_size)
-    FBSDESolution(final_sol.prop_paths, final_sol.t_path, final_sol.lambda_path,
-                  final_sol.a_hat_S_path, loss_history, final_sol.final_loss)
+    ext = _require_fbsde_ext(:solve_fbsde_stackelberg)
+    return ext._solve_fbsde_stackelberg_impl(eq; T, m0, batch_size, valid_size,
+        n_maxstep, seed, verbose, n_hidden, lr_boundaries, lr_values)
 end
 
 """

@@ -19,6 +19,8 @@ module AlgebraicGames
 
 using LinearAlgebra
 using Printf
+using Random
+using Statistics: mean
 using Catlab
 using Catlab.CategoricalAlgebra
 import Catlab: ⊗, ⋅, braid
@@ -44,6 +46,7 @@ include("ProfunctorCoupling.jl")
 include("CoarseGrain.jl")
 include("Examples.jl")
 include("EthicalEpidemics.jl")
+include("Bridges.jl")
 
 # Lenses
 export Lens, identity_lens, pure_lens, stateful_lens, payoff_lens
@@ -150,5 +153,13 @@ export Intervention, Quarantine, Isolation, Vaccination
 export quarantine_benefit, isolation_benefit, vaccination_benefit
 export averted_distribution
 export ComplianceGame, nash_compliance, social_compliance, compliance_welfare
+
+# Ecosystem bridge stubs (weak-dependency extensions)
+export MissingBridgeExtensionError
+export to_open_game_morphism, to_game_net, ostrom_institution, fishery_mfg
+export wildlife_vaccination_mfg, biosecurity_institution
+export observation_lens, surveillance_observed_mfg
+export open_game_from_influence_diagram
+export game_decision_pipeline, equilibrium_payoff_table
 
 end

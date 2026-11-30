@@ -99,6 +99,5 @@ theorem midpoint_exact_affine (a b : ℝ) {n : ℕ} (hn : 0 < n) :
   rw [Finset.sum_add_distrib, ← Finset.mul_sum, midpoint_sum n hn]
   simp only [Finset.sum_const, Finset.card_range, nsmul_eq_mul]
   field_simp
-  ring
 
 end AlgebraicGamesProofs

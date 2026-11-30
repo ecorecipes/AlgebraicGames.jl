@@ -29,10 +29,10 @@ struct Institution
     f::Function
 end
 
-(inst::Institution)(m::StrategicVaccinationMFG) = inst.f(m)
+(inst::Institution)(m) = inst.f(m)
 
 """Apply an institution to a model."""
-apply(inst::Institution, m::StrategicVaccinationMFG) = inst.f(m)
+apply(inst::Institution, m) = inst.f(m)
 
 """The identity institution (unit for `⊕`)."""
 const identity_institution = Institution(identity)

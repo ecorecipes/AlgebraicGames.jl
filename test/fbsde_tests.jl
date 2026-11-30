@@ -255,11 +255,14 @@ end
 end
 
 # ============================================================================
-# Neural network model
+# Neural network model (requires AlgebraicGamesFBSDEExt)
 # ============================================================================
 
+if get(ENV, "AG_TEST_FBSDE", "false") == "true"
+
+using Lux, Optimisers, Enzyme, Random
+
 @testset "make_fbsde_model SIR" begin
-    using Lux, Random
     rng = Random.MersenneTwister(42)
 
     model = make_fbsde_model(3, 2; n_hidden=16, extra_y0=true)
@@ -281,7 +284,6 @@ end
 end
 
 @testset "make_fbsde_model SEIRD" begin
-    using Lux, Random
     rng = Random.MersenneTwister(42)
 
     model = make_fbsde_model(5, 3; n_hidden=16, extra_y0=false)
@@ -365,4 +367,12 @@ end
 
 else
     @info "Skipping FBSDE integration tests (ALGEBRAICGAMES_SKIP_FBSDE=1)"
+end
+
+else
+    @testset "FBSDE extension stub guard" begin
+        eq = SIRContactEquation(0.25, 0.1, 0.0, 0.5, 10.0, 1.0, [0.2, 1.0], [1.0, 0.7])
+        @test_throws ArgumentError make_fbsde_model(3, 2)
+        @test_throws ArgumentError solve_fbsde_stackelberg(eq; n_maxstep=1, verbose=false)
+    end
 end

@@ -15,6 +15,9 @@ import AlgebraicGamesProofs.CoarseGrain
 import AlgebraicGamesProofs.Institutions
 import AlgebraicGamesProofs.Rewiring
 import AlgebraicGamesProofs.Observation
+import AlgebraicGamesProofs.CooperativeGames
+import AlgebraicGamesProofs.MechanismDesign
+import AlgebraicGamesProofs.SocialChoice
 
 /-!
 # AlgebraicGamesProofs

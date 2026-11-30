@@ -1,0 +1,42 @@
+[deps]
+AlgebraicGames = "8d164a3d-0d5d-46e5-bc2d-75a7d5404b19"
+BayesianNetworkFormats = "590d4596-919e-4d5f-b4a5-097a6400eab8"
+BayesianNetworkInference = "195c3fd5-7fa7-45ed-aaa0-a92a9a2fe9e5"
+BayesianNetworks = "47d2e50c-3d9a-425e-96fd-023c794d3c65"
+CategoricalBayesianNetworks = "83c8271f-e735-439d-be5f-7ff3e7e4c690"
+CategoricalDecisionAnalysis = "b9c7fdfb-c0ad-439e-95de-82bcdae34bd2"
+CategoricalInfluenceDiagrams = "50ddae4b-1815-42e3-91f0-2e911b0f75ff"
+DecisionAnalysis = "6a9d793e-d09c-4461-8cb4-55c12d181024"
+EcologicalInterfaces = "8e6d5b20-9a4f-4c72-b61e-3f2d7c8a9104"
+EcologicalMonitoring = "1696a08e-021a-45e1-98bc-6d19b02d7a40"
+FiniteKernels = "2ee73795-50db-4096-9573-22982ed4949b"
+HiGHS = "87dc4568-4c63-4d18-b0c0-bb2238e4078b"
+InfluenceDiagrams = "cd3dbe2d-275d-4a8e-841a-d44f7f7abf07"
+MarkovCategories = "89535b7d-47b5-4a7c-ab85-485cba9d75b9"
+ResilienceCore = "e31f93f6-99b1-4a70-b0c5-c402beffe4e1"
+SocioEcologicalGames = "660d4498-f694-4572-b4d4-333b8d275940"
+StructuredPopulationCore = "33358fd2-7d60-4541-bded-caea801370e0"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+WildlifeEpidemiology = "ad171b5c-788d-4677-95a8-45fce9b447bb"
+
+[sources]
+AlgebraicGames = {path = "../.."}
+BayesianNetworkFormats = {rev = "main", url = "https://github.com/ecorecipes/BayesianNetworkFormats.jl"}
+BayesianNetworkInference = {rev = "main", url = "https://github.com/ecorecipes/BayesianNetworkInference.jl"}
+BayesianNetworks = {rev = "main", url = "https://github.com/ecorecipes/BayesianNetworks.jl"}
+CategoricalBayesianNetworks = {rev = "main", url = "https://github.com/ecorecipes/CategoricalBayesianNetworks.jl"}
+CategoricalDecisionAnalysis = {rev = "main", url = "https://github.com/ecorecipes/CategoricalDecisionAnalysis.jl"}
+CategoricalInfluenceDiagrams = {rev = "main", url = "https://github.com/ecorecipes/CategoricalInfluenceDiagrams.jl"}
+DecisionAnalysis = {rev = "main", url = "https://github.com/ecorecipes/DecisionAnalysis.jl"}
+EcologicalInterfaces = {rev = "main", url = "https://github.com/ecorecipes/EcologicalInterfaces.jl"}
+EcologicalMonitoring = {rev = "main", url = "https://github.com/ecorecipes/EcologicalMonitoring.jl"}
+FiniteKernels = {rev = "main", url = "https://github.com/ecorecipes/FiniteKernels.jl"}
+InfluenceDiagrams = {rev = "main", url = "https://github.com/ecorecipes/InfluenceDiagrams.jl"}
+MarkovCategories = {rev = "main", url = "https://github.com/ecorecipes/MarkovCategories.jl"}
+ResilienceCore = {rev = "main", url = "https://github.com/ecorecipes/ResilienceCore.jl"}
+SocioEcologicalGames = {rev = "main", url = "https://github.com/ecorecipes/SocioEcologicalGames.jl"}
+StructuredPopulationCore = {rev = "main", url = "https://github.com/ecorecipes/ProjectionModels.jl"}
+WildlifeEpidemiology = {rev = "main", url = "https://github.com/ecorecipes/WildlifeEpidemiology.jl"}
+
+[compat]
+julia = "1.13"

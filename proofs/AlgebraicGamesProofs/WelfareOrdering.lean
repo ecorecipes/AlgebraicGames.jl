@@ -105,7 +105,6 @@ theorem poa_eq_pos_mul_vor {C_so C_stack C_nash : ℝ}
     (h_so_pos : C_so ≠ 0) (h_stack_pos : C_stack ≠ 0) :
     C_nash / C_so = (C_stack / C_so) * (C_nash / C_stack) := by
   field_simp
-  ring
 
 /-! ## Result 21: Full welfare ordering -/
 

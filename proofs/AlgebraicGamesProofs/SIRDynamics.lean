@@ -124,6 +124,7 @@ theorem nash_foc_optimality (c_u β m_I ΔJ u : ℝ) (hc : c_u ≠ 0) :
   · intro h
     rw [h]
     field_simp [hc]
+    ring
 
 /-- **The Nash individual cost is convex in `u`** (the second derivative is `c_u > 0`),
 confirming that the FOC gives a minimum. -/
@@ -163,7 +164,6 @@ theorem externality_factor (c_u β m_S m_I ΔJ : ℝ)
     u_so = m_S * u_nash := by
   simp only
   field_simp
-  ring
 
 /-- **The SO prescribes more distancing when `m_S ≥ 1` is impossible;
 in practice `m_S ≤ 1`, and the relationship is `u_SO ≤ u_Nash`
