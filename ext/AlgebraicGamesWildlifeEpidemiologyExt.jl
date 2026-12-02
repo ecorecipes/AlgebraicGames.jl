@@ -2,14 +2,16 @@ module AlgebraicGamesWildlifeEpidemiologyExt
 
 using AlgebraicGames
 using AlgebraicGames: CostGameNet, DynamicGameNet, MFGProblem, Institution,
-                      add_player!, add_transition!, add_game_decision!,
-                      add_control_link!, add_cost!
+    add_player!, add_transition!, add_game_decision!,
+    add_control_link!, add_cost!
 import WildlifeEpidemiology as WE
 
 _handles_game_net(model) = model isa WE.MultiHostEnvModel
 
-function _to_game_net_impl(m::WE.MultiHostEnvModel;
-                           strategic_species::AbstractVector{Int}=collect(1:length(m.species_names)))
+function _to_game_net_impl(
+        m::WE.MultiHostEnvModel;
+        strategic_species::AbstractVector{Int} = collect(1:length(m.species_names))
+    )
     ns = length(m.species_names)
     comp_prefix = m.compartment_type == :SEIR ? (:S, :E, :I, :R) : (:S, :I, :R)
     states = Symbol[]
@@ -23,9 +25,11 @@ function _to_game_net_impl(m::WE.MultiHostEnvModel;
         sp = m.species_names[idx]
         p = Symbol(sp, :_manager)
         add_player!(dg, p)
-        add_game_decision!(dg, Symbol(sp, :_vaccinate), p;
-                           observes=[Symbol(sp, :_S), Symbol(sp, :_I)],
-                           actions=[:low, :high])
+        add_game_decision!(
+            dg, Symbol(sp, :_vaccinate), p;
+            observes = [Symbol(sp, :_S), Symbol(sp, :_I)],
+            actions = [:low, :high]
+        )
     end
 
     for i in 1:ns
@@ -40,13 +44,17 @@ function _to_game_net_impl(m::WE.MultiHostEnvModel;
                 sp_j = m.species_names[j]
                 I_j = Symbol(sp_j, :_I)
                 tname = Symbol(:inf_, sp_i, :_from_, sp_j)
-                add_transition!(dg, tname, m.beta[i, j] * (1.0 - m.biosecurity_reduction),
-                                [S_i, I_j], [inf_target, I_j])
+                add_transition!(
+                    dg, tname, m.beta[i, j] * (1.0 - m.biosecurity_reduction),
+                    [S_i, I_j], [inf_target, I_j]
+                )
             end
         end
         if m.compartment_type == :SEIR && m.sigma[i] > 0.0
-            add_transition!(dg, Symbol(:prog_, sp_i), m.sigma[i],
-                            [Symbol(sp_i, :_E)], [I_i])
+            add_transition!(
+                dg, Symbol(:prog_, sp_i), m.sigma[i],
+                [Symbol(sp_i, :_E)], [I_i]
+            )
         end
         if m.gamma[i] > 0.0
             add_transition!(dg, Symbol(:rec_, sp_i), m.gamma[i], [I_i], [R_i])
@@ -57,17 +65,21 @@ function _to_game_net_impl(m::WE.MultiHostEnvModel;
         vname = Symbol(:vacc_, sp_i)
         add_transition!(dg, vname, max(m.vaccination_rate[i], 0.0), [S_i], [R_i])
         if i in strategic_species
-            add_control_link!(dg, Symbol(sp_i, :_vaccinate), vname; modifier=:additive)
+            add_control_link!(dg, Symbol(sp_i, :_vaccinate), vname; modifier = :additive)
         end
         if m.has_environment
             if m.shedding[i] > 0.0
-                add_transition!(dg, Symbol(:shed_, sp_i), m.shedding[i],
-                                [I_i], [I_i, :EnvPathogen])
+                add_transition!(
+                    dg, Symbol(:shed_, sp_i), m.shedding[i],
+                    [I_i], [I_i, :EnvPathogen]
+                )
             end
             if m.env_transmission[i] > 0.0
-                add_transition!(dg, Symbol(:env_inf_, sp_i),
-                                m.env_transmission[i] * (1.0 - m.biosecurity_reduction),
-                                [S_i, :EnvPathogen], [inf_target, :EnvPathogen])
+                add_transition!(
+                    dg, Symbol(:env_inf_, sp_i),
+                    m.env_transmission[i] * (1.0 - m.biosecurity_reduction),
+                    [S_i, :EnvPathogen], [inf_target, :EnvPathogen]
+                )
             end
         end
     end
@@ -88,19 +100,23 @@ function _to_game_net_impl(m::WE.MultiHostEnvModel;
         sp = m.species_names[idx]
         p = Symbol(sp, :_manager)
         add_cost!(cg, Symbol(sp, :_inf_cost), p, :linear_state, Symbol(sp, :_I), 1.0)
-        add_cost!(cg, Symbol(sp, :_vacc_cost), p, :quadratic_control,
-                  Symbol(sp, :_vaccinate), 1.0)
+        add_cost!(
+            cg, Symbol(sp, :_vacc_cost), p, :quadratic_control,
+            Symbol(sp, :_vaccinate), 1.0
+        )
     end
     return cg
 end
 
-function _wildlife_vaccination_mfg_impl(m::WE.MultiHostEnvModel;
-                                        focal_species::Int=1,
-                                        c_vacc::Float64=1.0,
-                                        c_inf::Float64=10.0,
-                                        v_max::Float64=0.1,
-                                        T::Float64=40.0,
-                                        Δt::Float64=0.5)
+function _wildlife_vaccination_mfg_impl(
+        m::WE.MultiHostEnvModel;
+        focal_species::Int = 1,
+        c_vacc::Float64 = 1.0,
+        c_inf::Float64 = 10.0,
+        v_max::Float64 = 0.1,
+        T::Float64 = 40.0,
+        Δt::Float64 = 0.5
+    )
     1 <= focal_species <= length(m.species_names) ||
         throw(ArgumentError("focal_species out of range"))
     n_steps = max(1, round(Int, T / Δt))
@@ -135,7 +151,7 @@ function _wildlife_vaccination_mfg_impl(m::WE.MultiHostEnvModel;
             Ij = max(state[(j - 1) * stride + i_offset], 0.0)
             denom = if m.transmission_mode == :frequency
                 Nj = sum(max(state[(j - 1) * stride + k], 0.0) for k in 1:stride)
-                max(Nj, 1e-12)
+                max(Nj, 1.0e-12)
             else
                 1.0
             end
@@ -150,65 +166,85 @@ function _wildlife_vaccination_mfg_impl(m::WE.MultiHostEnvModel;
         cull_f = m.culling_rate[focal_species]
         v_tot = m.vaccination_rate[focal_species] + v
         J_cur[s_idx] = J_next[s_idx] +
-                       Δt * (0.5 * c_vacc * v^2 +
-                             foi * (J_next[inf_idx] - J_next[s_idx]) +
-                             v_tot * (J_next[r_idx] - J_next[s_idx]) -
-                             (mu_f + cull_f) * J_next[s_idx])
+            Δt * (
+            0.5 * c_vacc * v^2 +
+                foi * (J_next[inf_idx] - J_next[s_idx]) +
+                v_tot * (J_next[r_idx] - J_next[s_idx]) -
+                (mu_f + cull_f) * J_next[s_idx]
+        )
         if is_seir
             J_cur[e_idx] = J_next[e_idx] +
-                           Δt * (m.sigma[focal_species] * (J_next[i_idx] - J_next[e_idx]) -
-                                 (mu_f + cull_f) * J_next[e_idx])
+                Δt * (
+                m.sigma[focal_species] * (J_next[i_idx] - J_next[e_idx]) -
+                    (mu_f + cull_f) * J_next[e_idx]
+            )
         end
         J_cur[i_idx] = J_next[i_idx] +
-                       Δt * (c_inf +
-                             (m.gamma[focal_species] + m.treatment_rate[focal_species]) *
-                             (J_next[r_idx] - J_next[i_idx]) -
-                             (mu_f + m.alpha[focal_species] + cull_f +
-                              m.selective_culling_rate[focal_species]) * J_next[i_idx])
+            Δt * (
+            c_inf +
+                (m.gamma[focal_species] + m.treatment_rate[focal_species]) *
+                (J_next[r_idx] - J_next[i_idx]) -
+                (
+                mu_f + m.alpha[focal_species] + cull_f +
+                    m.selective_culling_rate[focal_species]
+            ) * J_next[i_idx]
+        )
         if is_sirs
             J_cur[r_idx] = J_next[r_idx] +
-                           Δt * (m.omega[focal_species] * (J_next[s_idx] - J_next[r_idx]) -
-                                 (mu_f + cull_f) * J_next[r_idx])
+                Δt * (
+                m.omega[focal_species] * (J_next[s_idx] - J_next[r_idx]) -
+                    (mu_f + cull_f) * J_next[r_idx]
+            )
         elseif mu_f + cull_f > 0.0
             J_cur[r_idx] = J_next[r_idx] - Δt * (mu_f + cull_f) * J_next[r_idx]
         end
         return J_cur
     end
     opt_ctrl = (state, J_next, t) -> begin
-        v_raw = (J_next[s_idx] - J_next[r_idx]) / max(c_vacc, 1e-12)
+        v_raw = (J_next[s_idx] - J_next[r_idx]) / max(c_vacc, 1.0e-12)
         return [clamp(v_raw, 0.0, v_max)]
     end
     run_cost = (state, u, t) -> begin
         v = clamp(u[1], 0.0, v_max)
         return c_inf * max(state[i_idx], 0.0) + 0.5 * c_vacc * v^2 * max(state[s_idx], 0.0)
     end
-    return MFGProblem(n_steps, Δt, m0, J_terminal,
-                      forward_dyn, backward_dyn, opt_ctrl, run_cost, (0.0, v_max))
+    return MFGProblem(
+        n_steps, Δt, m0, J_terminal,
+        forward_dyn, backward_dyn, opt_ctrl, run_cost, (0.0, v_max)
+    )
 end
 
-function _biosecurity_institution_impl(; biosecurity_boost::Float64=0.0,
-                                       vaccination_boost::Float64=0.0,
-                                       culling_boost::Float64=0.0)
-    return Institution(m -> begin
-                           m isa WE.MultiHostEnvModel ||
-                               throw(ArgumentError("biosecurity_institution applies to WildlifeEpidemiology.MultiHostEnvModel"))
-                           new_bio = clamp(m.biosecurity_reduction + biosecurity_boost, 0.0,
-                                           1.0)
-                           new_vacc = max.(0.0, m.vaccination_rate .+ vaccination_boost)
-                           new_cull = max.(0.0, m.culling_rate .+ culling_boost)
-                           WE.MultiHostEnvModel(copy(m.species_names), m.compartment_type,
-                                                m.transmission_mode,
-                                                copy(m.beta), copy(m.sigma), copy(m.gamma),
-                                                copy(m.omega),
-                                                copy(m.recruitment), copy(m.mu),
-                                                copy(m.alpha),
-                                                new_vacc, new_cull,
-                                                copy(m.selective_culling_rate),
-                                                copy(m.treatment_rate), m.has_environment,
-                                                copy(m.shedding), copy(m.env_transmission),
-                                                m.env_decay,
-                                                new_bio, copy(m.initial_state))
-                       end)
+function _biosecurity_institution_impl(;
+        biosecurity_boost::Float64 = 0.0,
+        vaccination_boost::Float64 = 0.0,
+        culling_boost::Float64 = 0.0
+    )
+    return Institution(
+        m -> begin
+            m isa WE.MultiHostEnvModel ||
+                throw(ArgumentError("biosecurity_institution applies to WildlifeEpidemiology.MultiHostEnvModel"))
+            new_bio = clamp(
+                m.biosecurity_reduction + biosecurity_boost, 0.0,
+                1.0
+            )
+            new_vacc = max.(0.0, m.vaccination_rate .+ vaccination_boost)
+            new_cull = max.(0.0, m.culling_rate .+ culling_boost)
+            WE.MultiHostEnvModel(
+                copy(m.species_names), m.compartment_type,
+                m.transmission_mode,
+                copy(m.beta), copy(m.sigma), copy(m.gamma),
+                copy(m.omega),
+                copy(m.recruitment), copy(m.mu),
+                copy(m.alpha),
+                new_vacc, new_cull,
+                copy(m.selective_culling_rate),
+                copy(m.treatment_rate), m.has_environment,
+                copy(m.shedding), copy(m.env_transmission),
+                m.env_decay,
+                new_bio, copy(m.initial_state)
+            )
+        end
+    )
 end
 
 end # module AlgebraicGamesWildlifeEpidemiologyExt

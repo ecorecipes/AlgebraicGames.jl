@@ -3,11 +3,15 @@ Institutions: composable policy levers acting as endomorphisms on game/epidemic 
 and subtyping `EcologicalInterfaces.AbstractEcologicalAction`.
 =#
 
-function _remodel(m::StrategicVaccinationMFG; c_ν=m.c_ν, c_I=m.c_I, c_λ=m.c_λ,
-                  λS=m.λS, λI=m.λI, λR=m.λR, ξI=m.ξI, κ=m.κ, β=m.β, γ=m.γ,
-                  η=m.η, vacc_cost=m.vacc_cost, V=m.V)
-    return StrategicVaccinationMFG(m.K, m.m, β, κ, γ, c_ν, c_I, c_λ, λS, λI, λR,
-                                   m.w, m.π0, η, m.follower, ξI, vacc_cost, V)
+function _remodel(
+        m::StrategicVaccinationMFG; c_ν = m.c_ν, c_I = m.c_I, c_λ = m.c_λ,
+        λS = m.λS, λI = m.λI, λR = m.λR, ξI = m.ξI, κ = m.κ, β = m.β, γ = m.γ,
+        η = m.η, vacc_cost = m.vacc_cost, V = m.V
+    )
+    return StrategicVaccinationMFG(
+        m.K, m.m, β, κ, γ, c_ν, c_I, c_λ, λS, λI, λR,
+        m.w, m.π0, η, m.follower, ξI, vacc_cost, V
+    )
 end
 
 _groups(m, groups) = groups === nothing ? (1:(m.K)) : groups
@@ -59,16 +63,18 @@ compose_institutions(i1::Institution, i2::Institution) = Institution(m -> i2.f(i
 Subsidise vaccination: multiply vaccination cost `c_ν` by `1 - rate` (`rate ∈ [0, 1]`)
 for the selected groups (`nothing` targets all groups).
 """
-function vaccination_subsidy(; rate::Real=0.5, groups=nothing)
+function vaccination_subsidy(; rate::Real = 0.5, groups = nothing)
     r = Float64(rate)
     (0.0 <= r <= 1.0) || throw(ArgumentError("subsidy rate must lie in [0, 1], got $rate"))
-    return Institution(m -> begin
-                           c_ν = copy(m.c_ν)
-                           for k in _groups(m, groups)
-                               c_ν[k] *= (1.0 - r)
-                           end
-                           _remodel(m; c_ν=c_ν)
-                       end)
+    return Institution(
+        m -> begin
+            c_ν = copy(m.c_ν)
+            for k in _groups(m, groups)
+                c_ν[k] *= (1.0 - r)
+            end
+            _remodel(m; c_ν = c_ν)
+        end
+    )
 end
 
 """
@@ -77,17 +83,19 @@ end
 Issue a social-distancing guideline setting susceptible socialization target `λS` to
 `level ∈ [0, 1]` for the selected groups.
 """
-function distancing_guideline(; level::Real=0.7, groups=nothing)
+function distancing_guideline(; level::Real = 0.7, groups = nothing)
     lv = Float64(level)
     (0.0 <= lv <= 1.0) ||
         throw(ArgumentError("distancing guideline level must lie in [0, 1], got $level"))
-    return Institution(m -> begin
-                           λS = copy(m.λS)
-                           for k in _groups(m, groups)
-                               λS[k] = lv
-                           end
-                           _remodel(m; λS=λS)
-                       end)
+    return Institution(
+        m -> begin
+            λS = copy(m.λS)
+            for k in _groups(m, groups)
+                λS[k] = lv
+            end
+            _remodel(m; λS = λS)
+        end
+    )
 end
 
 """
@@ -96,15 +104,17 @@ end
 Raise or scale risk perception by multiplying infection cost `c_I` by `factor >= 0`
 for the selected groups.
 """
-function information_campaign(; factor::Real=1.25, groups=nothing)
+function information_campaign(; factor::Real = 1.25, groups = nothing)
     fac = Float64(factor)
     fac >= 0.0 ||
         throw(ArgumentError("information campaign factor must be >= 0, got $factor"))
-    return Institution(m -> begin
-                           c_I = copy(m.c_I)
-                           for k in _groups(m, groups)
-                               c_I[k] *= fac
-                           end
-                           _remodel(m; c_I=c_I)
-                       end)
+    return Institution(
+        m -> begin
+            c_I = copy(m.c_I)
+            for k in _groups(m, groups)
+                c_I[k] *= fac
+            end
+            _remodel(m; c_I = c_I)
+        end
+    )
 end

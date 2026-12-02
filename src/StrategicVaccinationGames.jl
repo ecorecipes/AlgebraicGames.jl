@@ -59,15 +59,17 @@ model. Compartments `S, I, R`; transitions `infection` (S+I→I+I, base rate
 `:vaccination` (scaling the vaccination rate); the representable `infection` cost
 `c_I` on `I`.
 """
-function strategic_vaccination_game_net(; β::Float64=0.4, λI::Float64=0.9,
-                                        κ::Float64=0.003, γ::Float64=1 / 7,
-                                        c_I::Float64=1.0, η::Float64=0.0,
-                                        w::Float64=1.0, m::Float64=1.0, S0::Float64=0.99,
-                                        I0::Float64=0.01)
+function strategic_vaccination_game_net(;
+        β::Float64 = 0.4, λI::Float64 = 0.9,
+        κ::Float64 = 0.003, γ::Float64 = 1 / 7,
+        c_I::Float64 = 1.0, η::Float64 = 0.0,
+        w::Float64 = 1.0, m::Float64 = 1.0, S0::Float64 = 0.99,
+        I0::Float64 = 0.01
+    )
     dg = DynamicGameNet([:S, :I, :R])
     add_player!(dg, :individual)
-    add_decision!(dg, :socialization, :individual; observes=[:I], actions=[:α])
-    add_decision!(dg, :vaccination, :individual; observes=[:S], actions=[:ν])
+    add_decision!(dg, :socialization, :individual; observes = [:I], actions = [:α])
+    add_decision!(dg, :vaccination, :individual; observes = [:S], actions = [:ν])
 
     # Infection pressure constant β·w·λI·m folded into the base rate; the
     # susceptible's socialization α(S) scales it (mass action supplies p(S)·p(I)).
@@ -76,8 +78,8 @@ function strategic_vaccination_game_net(; β::Float64=0.4, λI::Float64=0.9,
     add_transition!(dg, :recovery, γ, [:I], [:R])
     η > 0 && add_transition!(dg, :waning, η, [:R], [:S])   # waning immunity (companion model)
 
-    add_control_link!(dg, :socialization, :infection; modifier=:scaling)
-    add_control_link!(dg, :vaccination, :vaccinate; modifier=:direct)
+    add_control_link!(dg, :socialization, :infection; modifier = :scaling)
+    add_control_link!(dg, :vaccination, :vaccinate; modifier = :direct)
 
     set_initial!(dg, :S, S0)
     set_initial!(dg, :I, I0)
@@ -94,13 +96,15 @@ end
 Build the categorical game-net presentation of `group` of `model`. The infection
 pressure constant uses `w(group,group)`, `λ^{group,I}` and `m^{group}`.
 """
-function strategic_vaccination_game(model::StrategicVaccinationMFG; group::Int=1)
+function strategic_vaccination_game(model::StrategicVaccinationMFG; group::Int = 1)
     k = group
-    net = strategic_vaccination_game_net(; β=model.β[k], λI=_alphabar_I(model, k),
-                                         κ=model.κ[k], γ=model.γ[k],
-                                         c_I=model.c_I[k], η=model.η[k], w=model.w[k, k],
-                                         m=model.m[k],
-                                         S0=model.π0[k, 1], I0=model.π0[k, 2])
+    net = strategic_vaccination_game_net(;
+        β = model.β[k], λI = _alphabar_I(model, k),
+        κ = model.κ[k], γ = model.γ[k],
+        c_I = model.c_I[k], η = model.η[k], w = model.w[k, k],
+        m = model.m[k],
+        S0 = model.π0[k, 1], I0 = model.π0[k, 2]
+    )
     return StrategicVaccinationGame(net, model, k)
 end
 
@@ -136,8 +140,12 @@ to a clean K-way product with explicit per-group labels (no `pop1_pop1_…` nest
 """
 function tensor_game_nets(nets::Vector{CostGameNet}, labels::Vector{Symbol})
     length(nets) == length(labels) ||
-        throw(GameInterfaceMismatchError("tensor_game_nets",
-                                         "nets ($(length(nets))) and labels ($(length(labels))) must have equal length"))
+        throw(
+        GameInterfaceMismatchError(
+            "tensor_game_nets",
+            "nets ($(length(nets))) and labels ($(length(labels))) must have equal length"
+        )
+    )
     pre(lab, x) = Symbol(lab, :_, x)
 
     states = Symbol[]
@@ -151,18 +159,24 @@ function tensor_game_nets(nets::Vector{CostGameNet}, labels::Vector{Symbol})
             add_player!(dg, pre(lab, p))
         end
         for tr in d.transitions
-            add_transition!(dg, pre(lab, tr.name), tr.rate,
-                            [pre(lab, s) for s in tr.inputs],
-                            [pre(lab, s) for s in tr.outputs])
+            add_transition!(
+                dg, pre(lab, tr.name), tr.rate,
+                [pre(lab, s) for s in tr.inputs],
+                [pre(lab, s) for s in tr.outputs]
+            )
         end
         for dec in d.form.decisions
-            add_decision!(dg, pre(lab, dec.name), pre(lab, dec.player);
-                          observes=[pre(lab, o) for o in dec.observes],
-                          actions=[pre(lab, a) for a in dec.actions])
+            add_decision!(
+                dg, pre(lab, dec.name), pre(lab, dec.player);
+                observes = [pre(lab, o) for o in dec.observes],
+                actions = [pre(lab, a) for a in dec.actions]
+            )
         end
         for cl in d.control_links
-            add_control_link!(dg, pre(lab, cl.decision), pre(lab, cl.transition);
-                              modifier=cl.modifier)
+            add_control_link!(
+                dg, pre(lab, cl.decision), pre(lab, cl.transition);
+                modifier = cl.modifier
+            )
         end
         for (s, v) in d.initial
             dg.initial[pre(lab, s)] = v
@@ -171,8 +185,10 @@ function tensor_game_nets(nets::Vector{CostGameNet}, labels::Vector{Symbol})
     cg = CostGameNet(dg)
     for (lab, net) in zip(labels, nets)
         for ct in net.costs
-            add_cost!(cg, pre(lab, ct.name), pre(lab, ct.player), ct.type,
-                      pre(lab, ct.target), ct.weight)
+            add_cost!(
+                cg, pre(lab, ct.name), pre(lab, ct.player), ct.type,
+                pre(lab, ct.target), ct.weight
+            )
         end
     end
     return cg
@@ -215,14 +231,20 @@ end
 Build the graphon presentation of `model`: one `strategic_vaccination_game` per
 group, their K-fold `⊗`-product, and the graphon coupling `(w, m, ᾱ(I))`.
 """
-function strategic_vaccination_graphon(model::StrategicVaccinationMFG;
-                                       labels::Vector{Symbol}=[Symbol(:g, k)
-                                                               for k in 1:(model.K)])
-    groups = [strategic_vaccination_game(model; group=k) for k in 1:(model.K)]
+function strategic_vaccination_graphon(
+        model::StrategicVaccinationMFG;
+        labels::Vector{Symbol} = [
+            Symbol(:g, k)
+                for k in 1:(model.K)
+        ]
+    )
+    groups = [strategic_vaccination_game(model; group = k) for k in 1:(model.K)]
     product = tensor_game_nets([g.net for g in groups], labels)
     αbarI = [_alphabar_I(model, k) for k in 1:(model.K)]
-    return StrategicVaccinationGraphon(groups, product, labels, model.w, model.m, αbarI,
-                                       model)
+    return StrategicVaccinationGraphon(
+        groups, product, labels, model.w, model.m, αbarI,
+        model
+    )
 end
 
 """
@@ -268,9 +290,11 @@ function graphon_forward(gg::StrategicVaccinationGraphon)
         for k in 1:K
             pSk = Pflat[3 * (k - 1) + 1]
             αk = uflat[2 * (k - 1) + 1]
-            offdiag = sum(l == k ? 0.0 :
-                          gg.w[k, l] * gg.αbarI[l] * Pflat[3 * (l - 1) + 2] * gg.m[l]
-                          for l in 1:K)
+            offdiag = sum(
+                l == k ? 0.0 :
+                    gg.w[k, l] * gg.αbarI[l] * Pflat[3 * (l - 1) + 2] * gg.m[l]
+                    for l in 1:K
+            )
             extra = model.β[k] * αk * offdiag * pSk
             dP[3 * (k - 1) + 1] -= extra   # dS^k
             dP[3 * (k - 1) + 2] += extra   # dI^k

@@ -62,11 +62,13 @@ Sequential composition: `l1` then `l2`.
     Backward: s ←[l1]← r ←[l2]← q
 """
 function compose_seq(l1::Lens, l2::Lens)
-    return Lens(x -> begin
-                    y, back1 = l1.run(x)
-                    z, back2 = l2.run(y)
-                    (z, r -> back1(back2(r)))
-                end)
+    return Lens(
+        x -> begin
+            y, back1 = l1.run(x)
+            z, back2 = l2.run(y)
+            (z, r -> back1(back2(r)))
+        end
+    )
 end
 
 """
@@ -94,11 +96,13 @@ Parallel composition: `l1` alongside `l2`.
     Backward: (r₁, r₂) → (s₁, s₂)
 """
 function compose_par(l1::Lens, l2::Lens)
-    return Lens(x -> begin
-                    y1, back1 = l1.run(x[1])
-                    y2, back2 = l2.run(x[2])
-                    ((y1, y2), r -> (back1(r[1]), back2(r[2])))
-                end)
+    return Lens(
+        x -> begin
+            y1, back1 = l1.run(x[1])
+            y2, back2 = l2.run(x[2])
+            ((y1, y2), r -> (back1(r[1]), back2(r[2])))
+        end
+    )
 end
 
 """
@@ -147,16 +151,24 @@ Associator `α : (A ⊗ B) ⊗ C → A ⊗ (B ⊗ C)`. Reassociates a nested pai
 `((a, b), c)` to `(a, (b, c))` forward, and `(s₁, (s₂, s₃))` to `((s₁, s₂), s₃)`
 backward. Invertible via [`assoc_inv_lens`](@ref).
 """
-assoc_lens() = Lens(x -> ((x[1][1], (x[1][2], x[2])),
-                          r -> ((r[1], r[2][1]), r[2][2])))
+assoc_lens() = Lens(
+    x -> (
+        (x[1][1], (x[1][2], x[2])),
+        r -> ((r[1], r[2][1]), r[2][2]),
+    )
+)
 
 """
     assoc_inv_lens() -> Lens
 
 Inverse associator `α⁻¹ : A ⊗ (B ⊗ C) → (A ⊗ B) ⊗ C`.
 """
-assoc_inv_lens() = Lens(x -> (((x[1], x[2][1]), x[2][2]),
-                              r -> (r[1][1], (r[1][2], r[2]))))
+assoc_inv_lens() = Lens(
+    x -> (
+        ((x[1], x[2][1]), x[2][2]),
+        r -> (r[1][1], (r[1][2], r[2])),
+    )
+)
 
 """
     left_unitor_lens() -> Lens
@@ -183,10 +195,12 @@ end
 """Parallel composition of multiple lenses."""
 function compose_par(lenses::AbstractVector{<:Lens})
     isempty(lenses) && return pure_lens(_ -> (), _ -> ())
-    return Lens(x -> begin
-                    results = [l.run(x[i]) for (i, l) in enumerate(lenses)]
-                    ys = Tuple(r[1] for r in results)
-                    backs = [r[2] for r in results]
-                    (ys, r -> Tuple(backs[i](r[i]) for i in eachindex(backs)))
-                end)
+    return Lens(
+        x -> begin
+            results = [l.run(x[i]) for (i, l) in enumerate(lenses)]
+            ys = Tuple(r[1] for r in results)
+            backs = [r[2] for r in results]
+            (ys, r -> Tuple(backs[i](r[i]) for i in eachindex(backs)))
+        end
+    )
 end

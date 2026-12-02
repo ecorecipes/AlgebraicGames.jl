@@ -68,19 +68,23 @@ mutable struct EpiGameNet
     players::Vector{Symbol}
     controls::Vector{Control}
     costs::Vector{CostTerm}
-    initial::Dict{Symbol,Float64}
+    initial::Dict{Symbol, Float64}
 end
 
 """Construct an empty game with given compartments."""
-EpiGameNet(compartments::Vector{Symbol}) = EpiGameNet(compartments, Transition[], Symbol[],
-                                                      Control[], CostTerm[],
-                                                      Dict{Symbol,Float64}())
+EpiGameNet(compartments::Vector{Symbol}) = EpiGameNet(
+    compartments, Transition[], Symbol[],
+    Control[], CostTerm[],
+    Dict{Symbol, Float64}()
+)
 
 # --- Mutation API ---
 
 """Add a transition (Petri net reaction)."""
-function add_transition!(g::EpiGameNet, name::Symbol, rate::Real,
-                         inputs::Vector{Symbol}, outputs::Vector{Symbol})
+function add_transition!(
+        g::EpiGameNet, name::Symbol, rate::Real,
+        inputs::Vector{Symbol}, outputs::Vector{Symbol}
+    )
     push!(g.transitions, Transition(name, Float64(rate), inputs, outputs))
     return g
 end
@@ -92,8 +96,10 @@ function add_player!(g::EpiGameNet, name::Symbol)
 end
 
 """Add a control variable."""
-function add_control!(g::EpiGameNet, name::Symbol, player::Symbol,
-                      transition::Symbol; lb=0.0, ub=1.0, modifier::Symbol=:complement)
+function add_control!(
+        g::EpiGameNet, name::Symbol, player::Symbol,
+        transition::Symbol; lb = 0.0, ub = 1.0, modifier::Symbol = :complement
+    )
     lb_f = Float64(lb)
     ub_f = Float64(ub)
     for ctrl in g.controls
@@ -111,8 +117,10 @@ function add_control!(g::EpiGameNet, name::Symbol, player::Symbol,
 end
 
 """Add a cost term."""
-function add_cost!(g::EpiGameNet, name::Symbol, player::Symbol,
-                   type::Symbol, target::Symbol, weight::Real)
+function add_cost!(
+        g::EpiGameNet, name::Symbol, player::Symbol,
+        type::Symbol, target::Symbol, weight::Real
+    )
     push!(g.costs, CostTerm(name, player, type, target, Float64(weight)))
     return g
 end
@@ -152,30 +160,46 @@ function Base.show(io::IO, g::EpiGameNet)
     for tr in g.transitions
         ctrls = transition_controls(g, tr.name)
         ctrl_str = isempty(ctrls) ? "" :
-                   " × " * join([_modifier_label(c) for c in ctrls], " × ")
-        println(io,
-                "    $(tr.name): $(join(tr.inputs, " + ")) → $(join(tr.outputs, " + "))  [rate=$(tr.rate)$ctrl_str]")
+            " × " * join([_modifier_label(c) for c in ctrls], " × ")
+        println(
+            io,
+            "    $(tr.name): $(join(tr.inputs, " + ")) → $(join(tr.outputs, " + "))  [rate=$(tr.rate)$ctrl_str]"
+        )
     end
     println(io, "  Players ($(nplayers(g))): ", join(g.players, ", "))
     for p in g.players
         ctrls = player_controls(g, p)
         costs_p = player_costs(g, p)
         if !isempty(ctrls)
-            println(io, "    $(p) controls: ",
-                    join(["$(c.name) ∈ [$(c.lb), $(c.ub)] on " *
-                          join(["$(link.transition) $(link.modifier == :complement ? "(1-u)" : "(u)")"
-                                for link in filter(link -> link.name == c.name, g.controls)],
-                               ", ")
-                          for c in ctrls], "; "))
+            println(
+                io, "    $(p) controls: ",
+                join(
+                    [
+                        "$(c.name) ∈ [$(c.lb), $(c.ub)] on " *
+                            join(
+                            [
+                                "$(link.transition) $(link.modifier == :complement ? "(1-u)" : "(u)")"
+                                    for link in filter(link -> link.name == c.name, g.controls)
+                            ],
+                            ", "
+                        )
+                            for c in ctrls
+                    ], "; "
+                )
+            )
         end
         if !isempty(costs_p)
-            println(io, "    $(p) costs: ",
-                    join(["$(c.weight)·$(c.type)($(c.target))" for c in costs_p], " + "))
+            println(
+                io, "    $(p) costs: ",
+                join(["$(c.weight)·$(c.type)($(c.target))" for c in costs_p], " + ")
+            )
         end
     end
-    if !isempty(g.initial)
-        println(io, "  Initial: ",
-                join(["$k=$v" for (k, v) in sort(collect(g.initial); by=first)], ", "))
+    return if !isempty(g.initial)
+        println(
+            io, "  Initial: ",
+            join(["$k=$v" for (k, v) in sort(collect(g.initial); by = first)], ", ")
+        )
     end
 end
 
@@ -208,7 +232,7 @@ function _cidx(g::EpiGameNet, c::Symbol)
 end
 
 function _modifier_label(ctrl::Control)
-    if ctrl.modifier == :complement
+    return if ctrl.modifier == :complement
         "(1-$(ctrl.name))"
     elseif ctrl.modifier == :direct || ctrl.modifier == :scaling || ctrl.modifier == :linear
         "($(ctrl.name))"
@@ -220,7 +244,7 @@ function _modifier_label(ctrl::Control)
 end
 
 function _control_multiplier(modifier::Symbol, value::Real)
-    if modifier == :complement
+    return if modifier == :complement
         1 - value
     elseif modifier == :direct || modifier == :scaling || modifier == :linear
         value
@@ -230,7 +254,7 @@ function _control_multiplier(modifier::Symbol, value::Real)
 end
 
 function _control_response_sign(modifier::Symbol)
-    if modifier == :complement
+    return if modifier == :complement
         1.0
     elseif modifier == :direct || modifier == :scaling || modifier == :linear
         -1.0
@@ -249,8 +273,8 @@ function _transition_by_name(g::EpiGameNet, name::Symbol)
 end
 
 function _transition_source_target(tr::Transition)
-    input_counts = Dict{Symbol,Int}()
-    output_counts = Dict{Symbol,Int}()
+    input_counts = Dict{Symbol, Int}()
+    output_counts = Dict{Symbol, Int}()
     for s in tr.inputs
         input_counts[s] = get(input_counts, s, 0) + 1
     end
@@ -276,14 +300,18 @@ function _transition_source_target(tr::Transition)
     throw(InvalidGameNetError("Transition $(tr.name) must have exactly one source and one target compartment; got $(sources) -> $(targets)"))
 end
 
-function _transition_rate(g::EpiGameNet, tr::Transition, m, get_control_value::Function;
-                          skip_control::Union{Symbol,Nothing}=nothing,
-                          skip_input::Union{Symbol,Nothing}=nothing)
+function _transition_rate(
+        g::EpiGameNet, tr::Transition, m, get_control_value::Function;
+        skip_control::Union{Symbol, Nothing} = nothing,
+        skip_input::Union{Symbol, Nothing} = nothing
+    )
     rate = tr.rate
     for ctrl in transition_controls(g, tr.name)
         ctrl.name == skip_control && continue
-        rate *= _control_multiplier(ctrl.modifier,
-                                    get_control_value(ctrl.name, ctrl.player))
+        rate *= _control_multiplier(
+            ctrl.modifier,
+            get_control_value(ctrl.name, ctrl.player)
+        )
     end
     for s in tr.inputs
         s == skip_input && continue
@@ -292,7 +320,7 @@ function _transition_rate(g::EpiGameNet, tr::Transition, m, get_control_value::F
     return rate
 end
 
-function _generate_cost(g::EpiGameNet, player::Symbol, control_index::Dict{Symbol,Int})
+function _generate_cost(g::EpiGameNet, player::Symbol, control_index::Dict{Symbol, Int})
     return (m, u, t) -> begin
         length(u) == length(control_index) ||
             throw(DimensionMismatch("Expected $(length(control_index)) control values, got $(length(u))"))
@@ -358,13 +386,13 @@ Compartments with a single linear exit and constant cost get analytical solution
 function generate_nash_backward(g::EpiGameNet, player::Symbol, T::Float64, Δt::Float64)
     nc = ncompartments(g)
     n_steps = round(Int, T / Δt)
-    ts = range(0.0, T; length=n_steps + 1)
+    ts = range(0.0, T; length = n_steps + 1)
     controls = _unique_controls(g)
     control_index = Dict(ctrl.name => idx for (idx, ctrl) in enumerate(controls))
     player_ctrls = player_controls(g, player)
 
     # Running cost per compartment for this player
-    state_costs = Dict{Symbol,Float64}()
+    state_costs = Dict{Symbol, Float64}()
     for ct in player_costs(g, player)
         if ct.type == :linear_state
             state_costs[ct.target] = get(state_costs, ct.target, 0.0) + ct.weight
@@ -372,7 +400,7 @@ function generate_nash_backward(g::EpiGameNet, player::Symbol, T::Float64, Δt::
     end
 
     # Quadratic control costs for this player
-    ctrl_costs = Dict{Symbol,Float64}()
+    ctrl_costs = Dict{Symbol, Float64}()
     for ct in player_costs(g, player)
         if ct.type == :quadratic_control
             ctrl_costs[ct.target] = ct.weight
@@ -385,7 +413,7 @@ function generate_nash_backward(g::EpiGameNet, player::Symbol, T::Float64, Δt::
     #    closed-form J(t) = cost / exit_rate * (1 - exp(-exit_rate * (T - t))).
     # (Compartments exiting into non-absorbing states, e.g. E -> I in SEIR, must integrate numerically.)
     absorbing_zero = Set{Symbol}()
-    analytical = Dict{Int,Vector{Float64}}()
+    analytical = Dict{Int, Vector{Float64}}()
     for (j, comp) in enumerate(g.compartments)
         out_tr = outgoing_transitions(g, comp)
         if isempty(out_tr) && !haskey(state_costs, comp)
@@ -400,12 +428,14 @@ function generate_nash_backward(g::EpiGameNet, player::Symbol, T::Float64, Δt::
             tr = out_tr[1]
             ctrls = transition_controls(g, tr.name)
             if length(tr.inputs) == 1 && tr.inputs[1] == comp && isempty(ctrls) &&
-               length(tr.outputs) == 1 && (tr.outputs[1] in absorbing_zero)
+                    length(tr.outputs) == 1 && (tr.outputs[1] in absorbing_zero)
                 exit_rate = tr.rate
                 cost = get(state_costs, comp, 0.0)
                 if exit_rate > 0
-                    J_pre = [cost / exit_rate * (1 - exp(-exit_rate * (T - ts[t])))
-                             for t in 1:(n_steps + 1)]
+                    J_pre = [
+                        cost / exit_rate * (1 - exp(-exit_rate * (T - ts[t])))
+                            for t in 1:(n_steps + 1)
+                    ]
                     analytical[j] = J_pre
                 end
             end
@@ -413,14 +443,18 @@ function generate_nash_backward(g::EpiGameNet, player::Symbol, T::Float64, Δt::
     end
 
     # Map each compartment to player controls that act on its outgoing transitions
-    comp_ctrls = Dict{Symbol,Vector{Control}}()
+    comp_ctrls = Dict{Symbol, Vector{Control}}()
     for comp in g.compartments
         out_names = Set(tr.name for tr in outgoing_transitions(g, comp))
-        matched = [ctrl
-                   for ctrl in player_ctrls
-                   if any(c.name == ctrl.name && c.player == player &&
-                          (c.transition in out_names)
-                          for c in g.controls)]
+        matched = [
+            ctrl
+                for ctrl in player_ctrls
+                if any(
+                    c.name == ctrl.name && c.player == player &&
+                    (c.transition in out_names)
+                    for c in g.controls
+                )
+        ]
         comp_ctrls[comp] = matched
     end
 
@@ -449,7 +483,7 @@ function generate_nash_backward(g::EpiGameNet, player::Symbol, T::Float64, Δt::
             for tr in outgoing_transitions(g, comp)
                 source_comp, target_comp = _transition_source_target(tr)
                 source_comp == comp || continue
-                rate = _transition_rate(g, tr, m, get_control_value; skip_input=source_comp)
+                rate = _transition_rate(g, tr, m, get_control_value; skip_input = source_comp)
                 J_target = J_next[_sidx(g, target_comp)]
                 J_source = J_next[j]
                 driver += rate * (J_target - J_source)
@@ -472,7 +506,7 @@ function generate_so_backward(g::EpiGameNet, T::Float64, Δt::Float64)
     controls = _unique_controls(g)
     control_index = Dict(ctrl.name => idx for (idx, ctrl) in enumerate(controls))
     # State costs (linear)
-    state_costs = Dict{Symbol,Float64}()
+    state_costs = Dict{Symbol, Float64}()
     for ct in g.costs
         if ct.type == :linear_state
             state_costs[ct.target] = get(state_costs, ct.target, 0.0) + ct.weight
@@ -492,7 +526,7 @@ function generate_so_backward(g::EpiGameNet, T::Float64, Δt::Float64)
             for tr in g.transitions
                 # Mass action partial derivative w.r.t. m_j
                 if comp ∈ tr.inputs
-                    partial = _transition_rate(g, tr, m, get_control_value; skip_input=comp)
+                    partial = _transition_rate(g, tr, m, get_control_value; skip_input = comp)
                     # Costate: driver = -dλ/dt = -(∂f/∂m)ᵀ λ + ∂cost/∂m
                     # Stoichiometric contribution: partial × (Σ_output λ - Σ_input λ)
                     for s_in in tr.inputs
@@ -519,7 +553,7 @@ For each quadratic-control-cost control, the FOC is:
   `weight·u = transition_rate_without_control × value_gap`
 """
 function generate_nash_foc(g::EpiGameNet, player::Symbol, T::Float64, Δt::Float64)
-    ctrl_costs = Dict{Symbol,Float64}()
+    ctrl_costs = Dict{Symbol, Float64}()
     for ct in player_costs(g, player)
         if ct.type == :quadratic_control
             ctrl_costs[ct.target] = ct.weight
@@ -532,7 +566,7 @@ function generate_nash_foc(g::EpiGameNet, player::Symbol, T::Float64, Δt::Float
     control_index = Dict(ctrl.name => idx for (idx, ctrl) in enumerate(controls))
     player_ctrls = player_controls(g, player)
 
-    (m, J_next, t) -> begin
+    return (m, J_next, t) -> begin
         u_opt = [clamp(0.0, ctrl.lb, ctrl.ub) for ctrl in controls]
         for _ in 1:100
             u_cur = u_opt
@@ -547,28 +581,32 @@ function generate_nash_foc(g::EpiGameNet, player::Symbol, T::Float64, Δt::Float
                 end
 
                 response = 0.0
-                for link in filter(candidate -> candidate.name == ctrl.name &&
-                                                    candidate.player == player, g.controls)
+                for link in filter(
+                        candidate -> candidate.name == ctrl.name &&
+                            candidate.player == player, g.controls
+                    )
                     tr = _transition_by_name(g, link.transition)
                     source_comp, target_comp = _transition_source_target(tr)
                     source_mass = m[_sidx(g, source_comp)]
-                    rate = source_mass > 1e-12 ?
-                           _transition_rate(g, tr, m, get_control_value;
-                                            skip_control=ctrl.name,
-                                            skip_input=source_comp) :
-                           0.0
+                    rate = source_mass > 1.0e-12 ?
+                        _transition_rate(
+                            g, tr, m, get_control_value;
+                            skip_control = ctrl.name,
+                            skip_input = source_comp
+                        ) :
+                        0.0
                     J_source = J_next[_sidx(g, source_comp)]
                     target_idx = _sidx(g, target_comp)
                     J_target = haskey(analytical, target_idx) ?
-                               analytical[target_idx][t + 1] : J_next[target_idx]
+                        analytical[target_idx][t + 1] : J_next[target_idx]
                     response += _control_response_sign(link.modifier) * rate *
-                                (J_target - J_source)
+                        (J_target - J_source)
                 end
 
                 u_new[control_index[ctrl.name]] = clamp(response / cw, ctrl.lb, ctrl.ub)
             end
 
-            maximum(abs.(u_new .- u_opt)) < 1e-10 && return u_new
+            maximum(abs.(u_new .- u_opt)) < 1.0e-10 && return u_new
             u_opt = u_new
         end
         u_opt
@@ -582,7 +620,7 @@ Generate the Social Optimum FOC. Differs from Nash by using the full social rate
 (includes the m_S factor — the externality).
 """
 function generate_so_foc(g::EpiGameNet, T::Float64, Δt::Float64)
-    ctrl_costs = Dict{Symbol,Float64}()
+    ctrl_costs = Dict{Symbol, Float64}()
     for ct in g.costs
         if ct.type == :quadratic_control
             ctrl_costs[ct.target] = ct.weight
@@ -591,7 +629,7 @@ function generate_so_foc(g::EpiGameNet, T::Float64, Δt::Float64)
     controls = _unique_controls(g)
     control_index = Dict(ctrl.name => idx for (idx, ctrl) in enumerate(controls))
 
-    (m, λ_next, t) -> begin
+    return (m, λ_next, t) -> begin
         u_opt = [clamp(0.0, ctrl.lb, ctrl.ub) for ctrl in controls]
         for _ in 1:100
             u_cur = u_opt
@@ -609,18 +647,20 @@ function generate_so_foc(g::EpiGameNet, T::Float64, Δt::Float64)
                 for link in filter(candidate -> candidate.name == ctrl.name, g.controls)
                     tr = _transition_by_name(g, link.transition)
                     source_comp, target_comp = _transition_source_target(tr)
-                    rate = _transition_rate(g, tr, m, get_control_value;
-                                            skip_control=ctrl.name)
+                    rate = _transition_rate(
+                        g, tr, m, get_control_value;
+                        skip_control = ctrl.name
+                    )
                     λ_source = λ_next[_sidx(g, source_comp)]
                     λ_target = λ_next[_sidx(g, target_comp)]
                     response += _control_response_sign(link.modifier) * rate *
-                                (λ_target - λ_source)
+                        (λ_target - λ_source)
                 end
 
                 u_new[control_index[ctrl.name]] = clamp(response / cw, ctrl.lb, ctrl.ub)
             end
 
-            maximum(abs.(u_new .- u_opt)) < 1e-10 && return u_new
+            maximum(abs.(u_new .- u_opt)) < 1.0e-10 && return u_new
             u_opt = u_new
         end
         u_opt
@@ -659,15 +699,15 @@ end
 # Helper: precompute analytical J for simple compartments
 function _precompute_analytical(g::EpiGameNet, player::Symbol, T::Float64, Δt::Float64)
     n_steps = round(Int, T / Δt)
-    ts = range(0.0, T; length=n_steps + 1)
-    state_costs = Dict{Symbol,Float64}()
+    ts = range(0.0, T; length = n_steps + 1)
+    state_costs = Dict{Symbol, Float64}()
     for ct in player_costs(g, player)
         if ct.type == :linear_state
             state_costs[ct.target] = get(state_costs, ct.target, 0.0) + ct.weight
         end
     end
     absorbing_zero = Set{Symbol}()
-    analytical = Dict{Int,Vector{Float64}}()
+    analytical = Dict{Int, Vector{Float64}}()
     for (j, comp) in enumerate(g.compartments)
         out_tr = outgoing_transitions(g, comp)
         if isempty(out_tr) && !haskey(state_costs, comp)
@@ -682,12 +722,14 @@ function _precompute_analytical(g::EpiGameNet, player::Symbol, T::Float64, Δt::
             tr = out_tr[1]
             ctrls = transition_controls(g, tr.name)
             if length(tr.inputs) == 1 && tr.inputs[1] == comp && isempty(ctrls) &&
-               length(tr.outputs) == 1 && (tr.outputs[1] in absorbing_zero)
+                    length(tr.outputs) == 1 && (tr.outputs[1] in absorbing_zero)
                 exit_rate = tr.rate
                 cost = get(state_costs, comp, 0.0)
                 if exit_rate > 0
-                    analytical[j] = [cost / exit_rate * (1 - exp(-exit_rate * (T - ts[t])))
-                                     for t in 1:(n_steps + 1)]
+                    analytical[j] = [
+                        cost / exit_rate * (1 - exp(-exit_rate * (T - ts[t])))
+                            for t in 1:(n_steps + 1)
+                    ]
                 end
             end
         end
@@ -697,7 +739,7 @@ end
 
 function _initial_state(g::EpiGameNet)
     m0 = [get(g.initial, s, 0.0) for s in g.compartments]
-    if sum(m0) < 1.0 - 1e-10
+    if sum(m0) < 1.0 - 1.0e-10
         for (j, s) in enumerate(g.compartments)
             if !haskey(g.initial, s)
                 m0[j] = 1.0 - sum(m0) + m0[j]
@@ -717,8 +759,10 @@ Generate an `MFGProblem` from the game schema.
 - `type=:nash`: individual Nash MFG (requires `player`)
 - `type=:social_optimum`: social planner's problem
 """
-function to_mfg_problem(g::EpiGameNet; T::Float64, Δt::Float64,
-                        type::Symbol=:nash, player::Union{Symbol,Nothing}=nothing)
+function to_mfg_problem(
+        g::EpiGameNet; T::Float64, Δt::Float64,
+        type::Symbol = :nash, player::Union{Symbol, Nothing} = nothing
+    )
     if type == :nash
         player = player === nothing ? g.players[1] : player
         forward = generate_forward(g)
@@ -752,10 +796,12 @@ Generate a `StackelbergMFG` from a game with multiple players.
 The `leader` player's controls become the outer optimization variables;
 the remaining player(s) play Nash MFG as followers.
 """
-function to_stackelberg(g::EpiGameNet; leader::Symbol, T::Float64, Δt::Float64,
-                        follower_player::Union{Symbol,Nothing}=nothing)
+function to_stackelberg(
+        g::EpiGameNet; leader::Symbol, T::Float64, Δt::Float64,
+        follower_player::Union{Symbol, Nothing} = nothing
+    )
     follower = follower_player === nothing ?
-               first(p for p in g.players if p != leader) : follower_player
+        first(p for p in g.players if p != leader) : follower_player
 
     leader_ctrls = player_controls(g, leader)
     follower_ctrls = player_controls(g, follower)
@@ -770,7 +816,7 @@ function to_stackelberg(g::EpiGameNet; leader::Symbol, T::Float64, Δt::Float64,
                 throw(DimensionMismatch("Expected $(length(follower_ctrls)) follower controls, got $(length(u))"))
             function get_control_value(name, owner)
                 return owner == leader ? λ_traj[t][leader_index[name]] :
-                       u[follower_index[name]]
+                    u[follower_index[name]]
             end
             dm = zeros(ncompartments(g))
             for tr in g.transitions
@@ -796,8 +842,10 @@ function to_stackelberg(g::EpiGameNet; leader::Symbol, T::Float64, Δt::Float64,
         fb = minimum(c.lb for c in follower_ctrls)
         fu = maximum(c.ub for c in follower_ctrls)
 
-        MFGProblem(n_steps, Δt, m0, zeros(ncompartments(g)),
-                   forward, backward, foc, cost, (fb, fu))
+        MFGProblem(
+            n_steps, Δt, m0, zeros(ncompartments(g)),
+            forward, backward, foc, cost, (fb, fu)
+        )
     end
 
     # Leader cost
@@ -821,8 +869,10 @@ function to_stackelberg(g::EpiGameNet; leader::Symbol, T::Float64, Δt::Float64,
     λ_lb = minimum(c.lb for c in leader_ctrls)
     λ_ub = maximum(c.ub for c in leader_ctrls)
 
-    return StackelbergMFG(make_follower_fn, leader_cost_fn,
-                          length(leader_ctrls), (λ_lb, λ_ub), n_steps, T / n_steps)
+    return StackelbergMFG(
+        make_follower_fn, leader_cost_fn,
+        length(leader_ctrls), (λ_lb, λ_ub), n_steps, T / n_steps
+    )
 end
 
 # Helpers for Stackelberg: backward/FOC with leader's controls baked in
@@ -834,8 +884,8 @@ function generate_nash_backward_with_leader(g, follower, leader, λ_traj, T, Δt
     leader_index = Dict(ctrl.name => idx for (idx, ctrl) in enumerate(leader_ctrls))
     follower_index = Dict(ctrl.name => idx for (idx, ctrl) in enumerate(follower_ctrls))
     analytical = _precompute_analytical(g, follower, T, Δt)
-    state_costs = Dict{Symbol,Float64}()
-    ctrl_costs = Dict{Symbol,Float64}()
+    state_costs = Dict{Symbol, Float64}()
+    ctrl_costs = Dict{Symbol, Float64}()
     for ct in player_costs(g, follower)
         if ct.type == :linear_state
             state_costs[ct.target] = get(state_costs, ct.target, 0.0) + ct.weight
@@ -866,7 +916,7 @@ function generate_nash_backward_with_leader(g, follower, leader, λ_traj, T, Δt
             for tr in outgoing_transitions(g, comp)
                 source_comp, target_comp = _transition_source_target(tr)
                 source_comp == comp || continue
-                rate = _transition_rate(g, tr, m, get_control_value; skip_input=source_comp)
+                rate = _transition_rate(g, tr, m, get_control_value; skip_input = source_comp)
                 J_target = J_next[_sidx(g, target_comp)]
                 driver += rate * (J_target - J_next[j])
             end
@@ -881,7 +931,7 @@ function generate_nash_foc_with_leader(g, follower, leader, λ_traj, T, Δt)
     follower_ctrls = player_controls(g, follower)
     leader_index = Dict(ctrl.name => idx for (idx, ctrl) in enumerate(leader_ctrls))
     follower_index = Dict(ctrl.name => idx for (idx, ctrl) in enumerate(follower_ctrls))
-    ctrl_costs = Dict{Symbol,Float64}()
+    ctrl_costs = Dict{Symbol, Float64}()
     for ct in player_costs(g, follower)
         if ct.type == :quadratic_control
             ctrl_costs[ct.target] = ct.weight
@@ -889,42 +939,46 @@ function generate_nash_foc_with_leader(g, follower, leader, λ_traj, T, Δt)
     end
     analytical = _precompute_analytical(g, follower, T, Δt)
 
-    (m, J_next, t) -> begin
+    return (m, J_next, t) -> begin
         u_opt = [clamp(0.0, ctrl.lb, ctrl.ub) for ctrl in follower_ctrls]
         for _ in 1:100
             u_cur = u_opt
             u_new = copy(u_cur)
             get_control_value = let u_ref = u_cur
                 (name, owner) -> owner == leader ? λ_traj[t][leader_index[name]] :
-                                 u_ref[follower_index[name]]
+                    u_ref[follower_index[name]]
             end
             for ctrl in follower_ctrls
                 cw = get(ctrl_costs, ctrl.name, 0.0)
                 cw <= 0 && continue
 
                 response = 0.0
-                for link in filter(candidate -> candidate.name == ctrl.name &&
-                                                    candidate.player == follower, g.controls)
+                for link in filter(
+                        candidate -> candidate.name == ctrl.name &&
+                            candidate.player == follower, g.controls
+                    )
                     tr = _transition_by_name(g, link.transition)
                     source_comp, target_comp = _transition_source_target(tr)
                     source_mass = m[_sidx(g, source_comp)]
-                    rate = source_mass > 1e-12 ?
-                           _transition_rate(g, tr, m, get_control_value;
-                                            skip_control=ctrl.name,
-                                            skip_input=source_comp) :
-                           0.0
+                    rate = source_mass > 1.0e-12 ?
+                        _transition_rate(
+                            g, tr, m, get_control_value;
+                            skip_control = ctrl.name,
+                            skip_input = source_comp
+                        ) :
+                        0.0
                     J_source = J_next[_sidx(g, source_comp)]
                     target_idx = _sidx(g, target_comp)
                     J_target = haskey(analytical, target_idx) ?
-                               analytical[target_idx][t + 1] : J_next[target_idx]
+                        analytical[target_idx][t + 1] : J_next[target_idx]
                     response += _control_response_sign(link.modifier) * rate *
-                                (J_target - J_source)
+                        (J_target - J_source)
                 end
 
                 u_new[follower_index[ctrl.name]] = clamp(response / cw, ctrl.lb, ctrl.ub)
             end
 
-            maximum(abs.(u_new .- u_opt)) < 1e-10 && return u_new
+            maximum(abs.(u_new .- u_opt)) < 1.0e-10 && return u_new
             u_opt = u_new
         end
         u_opt
@@ -943,14 +997,18 @@ This transforms a Nash game into a Stackelberg game by composition:
 The leader's controls modify existing transitions (e.g., lockdown modifies
 infection), and the leader's costs reflect the regulator's objective.
 """
-function add_leader!(g::EpiGameNet, player::Symbol;
-                     controls::Vector{<:NamedTuple}=NamedTuple[],
-                     costs::Vector{<:NamedTuple}=NamedTuple[])
+function add_leader!(
+        g::EpiGameNet, player::Symbol;
+        controls::Vector{<:NamedTuple} = NamedTuple[],
+        costs::Vector{<:NamedTuple} = NamedTuple[]
+    )
     add_player!(g, player)
     for c in controls
-        add_control!(g, c.name, player, c.transition;
-                     lb=get(c, :lb, 0.0), ub=get(c, :ub, 1.0),
-                     modifier=get(c, :modifier, :complement))
+        add_control!(
+            g, c.name, player, c.transition;
+            lb = get(c, :lb, 0.0), ub = get(c, :ub, 1.0),
+            modifier = get(c, :modifier, :complement)
+        )
     end
     for c in costs
         add_cost!(g, c.name, player, c.type, c.target, c.weight)

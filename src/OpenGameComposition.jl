@@ -26,8 +26,10 @@ cospan_states(g::GameCospan) = g.apex.dynamics.states
 Present a [`CostGameNet`](@ref) as an open game net with the given boundary feet. Each
 foot entry must be a compartment of `net`.
 """
-function open_game_net(net::CostGameNet; left::Vector{Symbol}=Symbol[],
-                       right::Vector{Symbol}=Symbol[])
+function open_game_net(
+        net::CostGameNet; left::Vector{Symbol} = Symbol[],
+        right::Vector{Symbol} = Symbol[]
+    )
     state_set = Set(net.dynamics.states)
     for s in left
         s in state_set ||
@@ -54,8 +56,10 @@ end
 # Absorb `src` into `dg` and `costs`, transporting state names via `smap` and
 # suffixing colliding transition/decision/player/cost names. Existing initial conditions
 # on glued states are preserved rather than silently overwritten.
-function _absorb!(dg::DynamicGameNet, costs::Vector{GameCostTerm},
-                  src::CostGameNet, smap::AbstractDict{Symbol,Symbol}, taken)
+function _absorb!(
+        dg::DynamicGameNet, costs::Vector{GameCostTerm},
+        src::CostGameNet, smap::AbstractDict{Symbol, Symbol}, taken
+    )
     rn(s) = get(smap, s, s)
     for s in src.dynamics.states
         rs = rn(s)
@@ -71,29 +75,35 @@ function _absorb!(dg::DynamicGameNet, costs::Vector{GameCostTerm},
         push!(taken, (nm, kind))
         nm
     end
-    pmap = Dict{Symbol,Symbol}()
+    pmap = Dict{Symbol, Symbol}()
     for p in game_players(src)
         np = fresh(p, :player)
         pmap[p] = np
         add_player!(dg, np)
     end
-    dmap = Dict{Symbol,Symbol}()
+    dmap = Dict{Symbol, Symbol}()
     for d in src.dynamics.form.decisions
         nd = fresh(d.name, :decision)
         dmap[d.name] = nd
-        add_game_decision!(dg, nd, get(pmap, d.player, d.player);
-                           observes=[rn(o) for o in d.observes], actions=copy(d.actions))
+        add_game_decision!(
+            dg, nd, get(pmap, d.player, d.player);
+            observes = [rn(o) for o in d.observes], actions = copy(d.actions)
+        )
     end
-    tmap = Dict{Symbol,Symbol}()
+    tmap = Dict{Symbol, Symbol}()
     for tr in src.dynamics.transitions
         nt = fresh(tr.name, :transition)
         tmap[tr.name] = nt
-        add_transition!(dg, nt, tr.rate, [rn(s) for s in tr.inputs],
-                        [rn(s) for s in tr.outputs])
+        add_transition!(
+            dg, nt, tr.rate, [rn(s) for s in tr.inputs],
+            [rn(s) for s in tr.outputs]
+        )
     end
     for cl in src.dynamics.control_links
-        add_control_link!(dg, get(dmap, cl.decision, cl.decision),
-                          get(tmap, cl.transition, cl.transition); modifier=cl.modifier)
+        add_control_link!(
+            dg, get(dmap, cl.decision, cl.decision),
+            get(tmap, cl.transition, cl.transition); modifier = cl.modifier
+        )
     end
     for (s, v) in src.dynamics.initial
         rs = rn(s)
@@ -101,11 +111,16 @@ function _absorb!(dg::DynamicGameNet, costs::Vector{GameCostTerm},
     end
     for ct in src.costs
         target = ct.type == :quadratic_control ? get(dmap, ct.target, ct.target) :
-                 rn(ct.target)
-        push!(costs,
-              GameCostTerm(fresh(ct.name, :cost), get(pmap, ct.player, ct.player),
-                           ct.type, target, ct.weight))
+            rn(ct.target)
+        push!(
+            costs,
+            GameCostTerm(
+                fresh(ct.name, :cost), get(pmap, ct.player, ct.player),
+                ct.type, target, ct.weight
+            )
+        )
     end
+    return
 end
 
 # Union-find helper over integer node IDs 1..N
@@ -142,8 +157,12 @@ even if they share a symbol name across `g` and `h`.
 """
 function compose_cospan(g::GameCospan, h::GameCospan)
     length(g.right) == length(h.left) ||
-        throw(GameInterfaceMismatchError("compose_cospan",
-                                         "|right(g)|=$(length(g.right)) != |left(h)|=$(length(h.left))"))
+        throw(
+        GameInterfaceMismatchError(
+            "compose_cospan",
+            "|right(g)|=$(length(g.right)) != |left(h)|=$(length(h.left))"
+        )
+    )
     g_states = g.apex.dynamics.states
     h_states = h.apex.dynamics.states
     ng = length(g_states)
@@ -158,7 +177,7 @@ function compose_cospan(g::GameCospan, h::GameCospan)
 
     # Assign canonical names to equivalence classes (preferring g's names, then unique fresh names)
     used_names = Set{Symbol}()
-    root_name = Dict{Int,Symbol}()
+    root_name = Dict{Int, Symbol}()
     for (i, s) in enumerate(g_states)
         r = _uf_find!(parent, i)
         if !haskey(root_name, r)
@@ -180,13 +199,17 @@ function compose_cospan(g::GameCospan, h::GameCospan)
         end
     end
 
-    smap_g = Dict{Symbol,Symbol}(s => root_name[_uf_find!(parent, i)]
-                                 for (i, s) in enumerate(g_states))
-    smap_h = Dict{Symbol,Symbol}(s => root_name[_uf_find!(parent, ng + i)]
-                                 for (i, s) in enumerate(h_states))
+    smap_g = Dict{Symbol, Symbol}(
+        s => root_name[_uf_find!(parent, i)]
+            for (i, s) in enumerate(g_states)
+    )
+    smap_h = Dict{Symbol, Symbol}(
+        s => root_name[_uf_find!(parent, ng + i)]
+            for (i, s) in enumerate(h_states)
+    )
 
     dg = DynamicGameNet(Symbol[])
-    taken = Set{Tuple{Symbol,Symbol}}()
+    taken = Set{Tuple{Symbol, Symbol}}()
     costs = GameCostTerm[]
     _absorb!(dg, costs, g.apex, smap_g, taken)
     _absorb!(dg, costs, h.apex, smap_h, taken)
@@ -214,7 +237,7 @@ state names in `h` so `g ⊠ g` doubles the state space cleanly) with feet conca
 """
 function tensor_cospan(g::GameCospan, h::GameCospan)
     used_names = Set(g.apex.dynamics.states)
-    smap_h = Dict{Symbol,Symbol}()
+    smap_h = Dict{Symbol, Symbol}()
     for s in h.apex.dynamics.states
         nm = s
         k = 1
@@ -226,9 +249,9 @@ function tensor_cospan(g::GameCospan, h::GameCospan)
         push!(used_names, nm)
     end
     dg = DynamicGameNet(Symbol[])
-    taken = Set{Tuple{Symbol,Symbol}}()
+    taken = Set{Tuple{Symbol, Symbol}}()
     costs = GameCostTerm[]
-    _absorb!(dg, costs, g.apex, Dict{Symbol,Symbol}(), taken)
+    _absorb!(dg, costs, g.apex, Dict{Symbol, Symbol}(), taken)
     _absorb!(dg, costs, h.apex, smap_h, taken)
     cg = CostGameNet(dg)
     append!(cg.costs, costs)
@@ -264,37 +287,67 @@ use [`cospan_isomorphic`](@ref).
 """
 function cospan_signature(g::GameCospan)
     states = sort(g.apex.dynamics.states)
-    trans = sort([(tr.rate, sort(tr.inputs), sort(tr.outputs))
-                  for tr in g.apex.dynamics.transitions])
+    trans = sort(
+        [
+            (tr.rate, sort(tr.inputs), sort(tr.outputs))
+                for tr in g.apex.dynamics.transitions
+        ]
+    )
     mods = sort([cl.modifier for cl in g.apex.dynamics.control_links])
     cost_summary = sort([(ct.type, ct.weight) for ct in g.apex.costs])
-    return (nstates=length(states), states=states, transitions=trans,
-            nplayers=length(game_players(g.apex)),
-            ndecisions=length(g.apex.dynamics.form.decisions),
-            control_modifiers=mods, costs=cost_summary,
-            left=copy(g.left), right=copy(g.right))
+    return (
+        nstates = length(states), states = states, transitions = trans,
+        nplayers = length(game_players(g.apex)),
+        ndecisions = length(g.apex.dynamics.form.decisions),
+        control_modifiers = mods, costs = cost_summary,
+        left = copy(g.left), right = copy(g.right),
+    )
 end
 
 function _state_degree_sig(cg::CostGameNet, s::Symbol)
     in_rates = sort([tr.rate for tr in cg.dynamics.transitions if s in tr.inputs])
     out_rates = sort([tr.rate for tr in cg.dynamics.transitions if s in tr.outputs])
-    cost_w = sort([(ct.type, ct.weight)
-                   for ct in cg.costs if ct.type != :quadratic_control && ct.target == s])
+    cost_w = sort(
+        [
+            (ct.type, ct.weight)
+                for ct in cg.costs if ct.type != :quadratic_control && ct.target == s
+        ]
+    )
     return (in_rates, out_rates, cost_w)
 end
 
-function _transitions_match(g::GameCospan, h::GameCospan, bij::Dict{Symbol,Symbol})
-    tg = sort([(tr.rate, sort([bij[s] for s in tr.inputs]),
-                sort([bij[s] for s in tr.outputs]))
-               for tr in g.apex.dynamics.transitions])
-    th = sort([(tr.rate, sort(tr.inputs), sort(tr.outputs))
-               for tr in h.apex.dynamics.transitions])
+function _transitions_match(g::GameCospan, h::GameCospan, bij::Dict{Symbol, Symbol})
+    tg = sort(
+        [
+            (
+                tr.rate, sort([bij[s] for s in tr.inputs]),
+                sort([bij[s] for s in tr.outputs]),
+            )
+                for tr in g.apex.dynamics.transitions
+        ]
+    )
+    th = sort(
+        [
+            (tr.rate, sort(tr.inputs), sort(tr.outputs))
+                for tr in h.apex.dynamics.transitions
+        ]
+    )
     tg == th || return false
-    cg = sort([(ct.type, ct.type == :quadratic_control ? :_ctrl : bij[ct.target],
-                ct.weight)
-               for ct in g.apex.costs])
-    ch = sort([(ct.type, ct.type == :quadratic_control ? :_ctrl : ct.target, ct.weight)
-               for ct in h.apex.costs])
+    cg = sort(
+        [
+            (
+                ct.type, ct.type == :quadratic_control ? :_ctrl : bij[ct.target],
+                ct.weight,
+            )
+                for ct in g.apex.costs
+        ]
+    )
+    ch = sort(
+        [
+            (ct.type, ct.type == :quadratic_control ? :_ctrl : ct.target, ct.weight)
+                for ct in h.apex.costs
+        ]
+    )
     return cg == ch
 end
 
@@ -318,12 +371,12 @@ function cospan_isomorphic(g::GameCospan, h::GameCospan)
     length(g.apex.dynamics.form.decisions) == length(h.apex.dynamics.form.decisions) ||
         return false
     sort([cl.modifier for cl in g.apex.dynamics.control_links]) ==
-    sort([cl.modifier for cl in h.apex.dynamics.control_links]) || return false
+        sort([cl.modifier for cl in h.apex.dynamics.control_links]) || return false
     length(g.apex.costs) == length(h.apex.costs) || return false
 
     # Anchor bijection on feet
-    bij = Dict{Symbol,Symbol}()
-    rev = Dict{Symbol,Symbol}()
+    bij = Dict{Symbol, Symbol}()
+    rev = Dict{Symbol, Symbol}()
     for (a, b) in Iterators.flatten((zip(g.left, h.left), zip(g.right, h.right)))
         if haskey(bij, a)
             bij[a] == b || return false

@@ -12,7 +12,7 @@ Estimate the local ∞-norm Lipschitz constant (maximum absolute row sum of the 
 of `br` at `m0` using finite differences with step `ε > 0`. A value `< 1` indicates a
 local contraction around `m0`.
 """
-function contraction_modulus(br, m0; ε::Real=1e-4)
+function contraction_modulus(br, m0; ε::Real = 1.0e-4)
     eps_f = Float64(ε)
     eps_f > 0.0 || throw(ArgumentError("Finite-difference step ε must be > 0, got $ε"))
     if m0 isa Number
@@ -40,9 +40,9 @@ Estimate local contraction properties around `m0`:
 estimate at `m0`; global Banach uniqueness holds when the Lipschitz bound holds globally
 on a complete invariant domain.
 """
-function contraction_certificate(br, m0; ε::Real=1e-4)
-    q = contraction_modulus(br, m0; ε=ε)
-    return (modulus=q, is_contraction=q < 1.0, unique=q < 1.0, rate=q)
+function contraction_certificate(br, m0; ε::Real = 1.0e-4)
+    q = contraction_modulus(br, m0; ε = ε)
+    return (modulus = q, is_contraction = q < 1.0, unique = q < 1.0, rate = q)
 end
 
 """
@@ -52,7 +52,7 @@ Damped Picard iteration `m_{k+1} = (1 - damping) m_k + damping * br(m_k)` of `br
 Convergence is tested against the true fixed-point residual `‖br(m) - m‖_∞ < tol` (not
 the damping-shrunk step size). Returns `(fixedpoint, history, iterations, converged, residual)`.
 """
-function picard(br, m0; damping::Real=1.0, maxiter::Int=1000, tol::Real=1e-12)
+function picard(br, m0; damping::Real = 1.0, maxiter::Int = 1000, tol::Real = 1.0e-12)
     α = Float64(damping)
     (0.0 < α <= 1.0) || throw(ArgumentError("damping must lie in (0, 1], got $damping"))
     maxiter >= 1 || throw(ArgumentError("maxiter must be >= 1, got $maxiter"))
@@ -66,13 +66,17 @@ function picard(br, m0; damping::Real=1.0, maxiter::Int=1000, tol::Real=1e-12)
         mnew = (1.0 - α) .* m .+ α .* m_br
         push!(history, mnew)
         if res < tol_f
-            return (fixedpoint=mnew, history=history, iterations=it, converged=true,
-                    residual=res)
+            return (
+                fixedpoint = mnew, history = history, iterations = it, converged = true,
+                residual = res,
+            )
         end
         m = mnew
     end
-    return (fixedpoint=m, history=history, iterations=maxiter, converged=false,
-            residual=res)
+    return (
+        fixedpoint = m, history = history, iterations = maxiter, converged = false,
+        residual = res,
+    )
 end
 
 """
@@ -83,8 +87,10 @@ of successive step-size ratios `‖m_{n+1} - m_n‖ / ‖m_n - m_{n-1}‖`. Retu
 fewer than two nonzero steps are present.
 """
 function geometric_rate(history)
-    steps = Float64[_fp_supnorm(history[i + 1] .- history[i])
-                    for i in 1:(length(history) - 1)]
+    steps = Float64[
+        _fp_supnorm(history[i + 1] .- history[i])
+            for i in 1:(length(history) - 1)
+    ]
     steps = filter(>(0.0), steps)
     length(steps) < 2 && return NaN
     ratios = Float64[steps[i + 1] / steps[i] for i in 1:(length(steps) - 1)]

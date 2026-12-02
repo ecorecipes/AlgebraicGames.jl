@@ -99,8 +99,10 @@ end
 """The unit arena (no ports)."""
 unit_arena() = Arena()
 
-Base.show(io::IO, a::Arena) = print(io,
-                                    "($(join(a.fwd, ","))  →  $(join(a.bwd, ",")))")
+Base.show(io::IO, a::Arena) = print(
+    io,
+    "($(join(a.fwd, ","))  →  $(join(a.bwd, ",")))"
+)
 
 # ============================================================================
 # LEVEL 1: GAME FORM — the minimal game structure
@@ -129,20 +131,32 @@ struct GameForm
     players::Vector{Symbol}
 
     # Decision nodes: (name, player, domain_arena, codomain_arena)
-    decisions::Vector{@NamedTuple{name::Symbol,player::Symbol,
-                                  observes::Vector{Symbol},
-                                  actions::Vector{Symbol}}}
+    decisions::Vector{
+        @NamedTuple{
+            name::Symbol, player::Symbol,
+            observes::Vector{Symbol},
+            actions::Vector{Symbol},
+        }
+    }
 
     # Outcome/payoff structure: (name, depends_on, affects_player)
-    payoffs::Vector{@NamedTuple{name::Symbol,player::Symbol,
-                                depends_on::Vector{Symbol}}}
+    payoffs::Vector{
+        @NamedTuple{
+            name::Symbol, player::Symbol,
+            depends_on::Vector{Symbol},
+        }
+    }
 end
 
 function GameForm()
-    return GameForm(Symbol[],
-                    @NamedTuple{name::Symbol,player::Symbol,observes::Vector{Symbol},
-                                actions::Vector{Symbol}}[],
-                    @NamedTuple{name::Symbol,player::Symbol,depends_on::Vector{Symbol}}[])
+    return GameForm(
+        Symbol[],
+        @NamedTuple{
+            name::Symbol, player::Symbol, observes::Vector{Symbol},
+            actions::Vector{Symbol},
+        }[],
+        @NamedTuple{name::Symbol, player::Symbol, depends_on::Vector{Symbol}}[]
+    )
 end
 
 function add_player!(gf::GameForm, name::Symbol)
@@ -155,10 +169,12 @@ end
 
 Add a decision node owned by `player` observing `observes` with available `actions`.
 """
-function add_game_decision!(gf::GameForm, name::Symbol, player::Symbol;
-                            observes::Vector{Symbol}=Symbol[],
-                            actions::Vector{Symbol}=Symbol[])
-    push!(gf.decisions, (name=name, player=player, observes=observes, actions=actions))
+function add_game_decision!(
+        gf::GameForm, name::Symbol, player::Symbol;
+        observes::Vector{Symbol} = Symbol[],
+        actions::Vector{Symbol} = Symbol[]
+    )
+    push!(gf.decisions, (name = name, player = player, observes = observes, actions = actions))
     return gf
 end
 
@@ -170,9 +186,11 @@ const add_decision! = add_game_decision!
 
 Add an outcome/payoff node for `player` depending on `depends_on`.
 """
-function add_payoff!(gf::GameForm, name::Symbol, player::Symbol;
-                     depends_on::Vector{Symbol}=Symbol[])
-    push!(gf.payoffs, (name=name, player=player, depends_on=depends_on))
+function add_payoff!(
+        gf::GameForm, name::Symbol, player::Symbol;
+        depends_on::Vector{Symbol} = Symbol[]
+    )
+    push!(gf.payoffs, (name = name, player = player, depends_on = depends_on))
     return gf
 end
 
@@ -203,8 +221,10 @@ function player_actions(gf::GameForm, p::Symbol)
 end
 
 function Base.show(io::IO, gf::GameForm)
-    println(io,
-            "GameForm with $(length(gf.players)) players, $(length(gf.decisions)) decisions")
+    println(
+        io,
+        "GameForm with $(length(gf.players)) players, $(length(gf.decisions)) decisions"
+    )
     for p in gf.players
         decs = player_decisions(gf, p)
         pays = filter(py -> py.player == p, gf.payoffs)
@@ -219,6 +239,7 @@ function Base.show(io::IO, gf::GameForm)
             println(io, "    Payoff :$(py.name): depends on ($deps)")
         end
     end
+    return
 end
 
 # ============================================================================
@@ -325,39 +346,49 @@ struct DynamicGameNet
     control_links::Vector{ControlLink}
 
     # Initial conditions
-    initial::Dict{Symbol,Float64}
+    initial::Dict{Symbol, Float64}
 end
 
 function DynamicGameNet(states::Vector{Symbol})
-    return DynamicGameNet(GameForm(), states, DynamicTransition[], ControlLink[],
-                          Dict{Symbol,Float64}())
+    return DynamicGameNet(
+        GameForm(), states, DynamicTransition[], ControlLink[],
+        Dict{Symbol, Float64}()
+    )
 end
 
 # --- Mutation API ---
 
 add_player!(dg::DynamicGameNet, name::Symbol) = (add_player!(dg.form, name); dg)
 
-function add_game_decision!(dg::DynamicGameNet, name::Symbol, player::Symbol;
-                            observes::Vector{Symbol}=Symbol[],
-                            actions::Vector{Symbol}=Symbol[])
+function add_game_decision!(
+        dg::DynamicGameNet, name::Symbol, player::Symbol;
+        observes::Vector{Symbol} = Symbol[],
+        actions::Vector{Symbol} = Symbol[]
+    )
     add_game_decision!(dg.form, name, player; observes, actions)
     return dg
 end
 
-function add_transition!(dg::DynamicGameNet, name::Symbol, rate::Real,
-                         inputs::Vector{Symbol}, outputs::Vector{Symbol})
+function add_transition!(
+        dg::DynamicGameNet, name::Symbol, rate::Real,
+        inputs::Vector{Symbol}, outputs::Vector{Symbol}
+    )
     push!(dg.transitions, DynamicTransition(name, Float64(rate), inputs, outputs))
     return dg
 end
 
-function add_control_link!(dg::DynamicGameNet, decision::Symbol,
-                           transition::Symbol; modifier::Symbol=:complement)
+function add_control_link!(
+        dg::DynamicGameNet, decision::Symbol,
+        transition::Symbol; modifier::Symbol = :complement
+    )
     push!(dg.control_links, ControlLink(decision, transition, modifier))
     return dg
 end
 
-function add_payoff!(dg::DynamicGameNet, name::Symbol, player::Symbol;
-                     depends_on::Vector{Symbol}=Symbol[])
+function add_payoff!(
+        dg::DynamicGameNet, name::Symbol, player::Symbol;
+        depends_on::Vector{Symbol} = Symbol[]
+    )
     add_payoff!(dg.form, name, player; depends_on)
     return dg
 end
@@ -397,8 +428,10 @@ end
 all_decisions(dg::DynamicGameNet) = [d.name for d in dg.form.decisions]
 
 """Decision index (for mapping to control vector)."""
-decision_index(dg::DynamicGameNet, d::Symbol) = findfirst(x -> x.name == d,
-                                                          dg.form.decisions)
+decision_index(dg::DynamicGameNet, d::Symbol) = findfirst(
+    x -> x.name == d,
+    dg.form.decisions
+)
 
 function Base.show(io::IO, dg::DynamicGameNet)
     println(io, "DynamicGameNet")
@@ -406,18 +439,30 @@ function Base.show(io::IO, dg::DynamicGameNet)
     println(io, "  Transitions ($(length(dg.transitions))):")
     for tr in dg.transitions
         ctrls = transition_controls(dg, tr.name)
-        ctrl_str = join(["($(cl.modifier == :complement ? "1-" : "")$(cl.decision))"
-                         for cl in ctrls], " × ")
+        ctrl_str = join(
+            [
+                "($(cl.modifier == :complement ? "1-" : "")$(cl.decision))"
+                    for cl in ctrls
+            ], " × "
+        )
         mod_str = isempty(ctrl_str) ? "" : " × $ctrl_str"
-        println(io,
-                "    $(tr.name): $(join(tr.inputs, " + ")) → $(join(tr.outputs, " + "))",
-                "  [rate=$(tr.rate)$mod_str]")
+        println(
+            io,
+            "    $(tr.name): $(join(tr.inputs, " + ")) → $(join(tr.outputs, " + "))",
+            "  [rate=$(tr.rate)$mod_str]"
+        )
     end
     show(io, dg.form)
-    if !isempty(dg.initial)
-        println(io, "  Initial: ",
-                join(["$k=$(round(v,digits=4))"
-                      for (k, v) in sort(collect(dg.initial); by=first)], ", "))
+    return if !isempty(dg.initial)
+        println(
+            io, "  Initial: ",
+            join(
+                [
+                    "$k=$(round(v, digits = 4))"
+                        for (k, v) in sort(collect(dg.initial); by = first)
+                ], ", "
+            )
+        )
     end
 end
 
@@ -460,8 +505,10 @@ end
 
 CostGameNet(dg::DynamicGameNet) = CostGameNet(dg, GameCostTerm[])
 
-function add_cost!(cg::CostGameNet, name::Symbol, player::Symbol,
-                   type::Symbol, target::Symbol, weight::Real)
+function add_cost!(
+        cg::CostGameNet, name::Symbol, player::Symbol,
+        type::Symbol, target::Symbol, weight::Real
+    )
     push!(cg.costs, GameCostTerm(name, player, type, target, Float64(weight)))
     return cg
 end
@@ -485,9 +532,12 @@ function Base.show(io::IO, cg::CostGameNet)
     for p in game_players(cg)
         pcs = player_costs(cg, p)
         isempty(pcs) && continue
-        println(io, "    :$p objective: ",
-                join(["$(c.weight)·$(c.type)($(c.target))" for c in pcs], " + "))
+        println(
+            io, "    :$p objective: ",
+            join(["$(c.weight)·$(c.type)($(c.target))" for c in pcs], " + ")
+        )
     end
+    return
 end
 
 # ============================================================================
@@ -507,9 +557,11 @@ function _fresh_sym(base::Symbol, used::Set{Symbol})
     return nm
 end
 
-function _rename_target(target::Symbol, state_map::Dict{Symbol,Symbol},
-                        decision_map::Dict{Symbol,Symbol})
-    if haskey(decision_map, target)
+function _rename_target(
+        target::Symbol, state_map::Dict{Symbol, Symbol},
+        decision_map::Dict{Symbol, Symbol}
+    )
+    return if haskey(decision_map, target)
         decision_map[target]
     else
         get(state_map, target, target)
@@ -534,9 +586,9 @@ function compose_games_sequential(g1::CostGameNet, g2::CostGameNet)
     transition_names = Set(t.name for t in g1.dynamics.transitions)
     decision_names = Set(all_decisions(g1))
     cost_names = Set(c.name for c in g1.costs)
-    state_map_2 = Dict{Symbol,Symbol}()
-    transition_map_2 = Dict{Symbol,Symbol}()
-    decision_map_2 = Dict{Symbol,Symbol}()
+    state_map_2 = Dict{Symbol, Symbol}()
+    transition_map_2 = Dict{Symbol, Symbol}()
+    decision_map_2 = Dict{Symbol, Symbol}()
 
     for tr in g1.dynamics.transitions
         add_transition!(dg, tr.name, tr.rate, tr.inputs, tr.outputs)
@@ -548,20 +600,22 @@ function compose_games_sequential(g1::CostGameNet, g2::CostGameNet)
     end
 
     for d in g1.dynamics.form.decisions
-        add_game_decision!(dg, d.name, d.player; observes=d.observes, actions=d.actions)
+        add_game_decision!(dg, d.name, d.player; observes = d.observes, actions = d.actions)
     end
     for d in g2.dynamics.form.decisions
         name = _fresh_sym(d.name, decision_names)
         decision_map_2[d.name] = name
-        add_game_decision!(dg, name, d.player; observes=d.observes, actions=d.actions)
+        add_game_decision!(dg, name, d.player; observes = d.observes, actions = d.actions)
     end
 
     append!(dg.control_links, g1.dynamics.control_links)
     for cl in g2.dynamics.control_links
-        add_control_link!(dg,
-                          get(decision_map_2, cl.decision, cl.decision),
-                          get(transition_map_2, cl.transition, cl.transition);
-                          modifier=cl.modifier)
+        add_control_link!(
+            dg,
+            get(decision_map_2, cl.decision, cl.decision),
+            get(transition_map_2, cl.transition, cl.transition);
+            modifier = cl.modifier
+        )
     end
 
     merge!(dg.initial, g1.dynamics.initial)
@@ -571,8 +625,10 @@ function compose_games_sequential(g1::CostGameNet, g2::CostGameNet)
     append!(cg.costs, g1.costs)
     for ct in g2.costs
         cost_name = _fresh_sym(ct.name, cost_names)
-        add_cost!(cg, cost_name, ct.player, ct.type,
-                  _rename_target(ct.target, state_map_2, decision_map_2), ct.weight)
+        add_cost!(
+            cg, cost_name, ct.player, ct.type,
+            _rename_target(ct.target, state_map_2, decision_map_2), ct.weight
+        )
     end
 
     return cg
@@ -600,9 +656,11 @@ Base.:∘(g2::CostGameNet, g1::CostGameNet) = compose_games_sequential(g1, g2)
 Parallel composition: `g1` and `g2` run simultaneously with prefixed state spaces
 (`prefix1`, `prefix2`) except for states listed in `shared_states`.
 """
-function compose_games_parallel(g1::CostGameNet, g2::CostGameNet;
-                                prefix1::Symbol=:pop1, prefix2::Symbol=:pop2,
-                                shared_states::Vector{Symbol}=Symbol[])
+function compose_games_parallel(
+        g1::CostGameNet, g2::CostGameNet;
+        prefix1::Symbol = :pop1, prefix2::Symbol = :pop2,
+        shared_states::Vector{Symbol} = Symbol[]
+    )
     # Prefix states to distinguish populations
     s1 = [s ∈ shared_states ? s : Symbol(prefix1, :_, s) for s in g1.dynamics.states]
     s2 = [s ∈ shared_states ? s : Symbol(prefix2, :_, s) for s in g2.dynamics.states]
@@ -623,44 +681,64 @@ function compose_games_parallel(g1::CostGameNet, g2::CostGameNet;
     # Merge transitions with renamed states
     rename1 = Dict(g1.dynamics.states[i] => s1[i] for i in eachindex(s1))
     rename2 = Dict(g2.dynamics.states[i] => s2[i] for i in eachindex(s2))
-    transition_map_1 = Dict(tr.name => _prefixed(prefix1, tr.name)
-                            for tr in g1.dynamics.transitions)
-    transition_map_2 = Dict(tr.name => _prefixed(prefix2, tr.name)
-                            for tr in g2.dynamics.transitions)
-    decision_map_1 = Dict(d.name => _prefixed(prefix1, d.name)
-                          for d in g1.dynamics.form.decisions)
-    decision_map_2 = Dict(d.name => _prefixed(prefix2, d.name)
-                          for d in g2.dynamics.form.decisions)
+    transition_map_1 = Dict(
+        tr.name => _prefixed(prefix1, tr.name)
+            for tr in g1.dynamics.transitions
+    )
+    transition_map_2 = Dict(
+        tr.name => _prefixed(prefix2, tr.name)
+            for tr in g2.dynamics.transitions
+    )
+    decision_map_1 = Dict(
+        d.name => _prefixed(prefix1, d.name)
+            for d in g1.dynamics.form.decisions
+    )
+    decision_map_2 = Dict(
+        d.name => _prefixed(prefix2, d.name)
+            for d in g2.dynamics.form.decisions
+    )
 
     for tr in g1.dynamics.transitions
-        add_transition!(dg, transition_map_1[tr.name], tr.rate,
-                        [get(rename1, s, s) for s in tr.inputs],
-                        [get(rename1, s, s) for s in tr.outputs])
+        add_transition!(
+            dg, transition_map_1[tr.name], tr.rate,
+            [get(rename1, s, s) for s in tr.inputs],
+            [get(rename1, s, s) for s in tr.outputs]
+        )
     end
     for tr in g2.dynamics.transitions
-        add_transition!(dg, transition_map_2[tr.name], tr.rate,
-                        [get(rename2, s, s) for s in tr.inputs],
-                        [get(rename2, s, s) for s in tr.outputs])
+        add_transition!(
+            dg, transition_map_2[tr.name], tr.rate,
+            [get(rename2, s, s) for s in tr.inputs],
+            [get(rename2, s, s) for s in tr.outputs]
+        )
     end
 
     for d in g1.dynamics.form.decisions
-        add_decision!(dg, decision_map_1[d.name], player_map_1[d.player];
-                      observes=[get(rename1, s, s) for s in d.observes],
-                      actions=[_prefixed(prefix1, a) for a in d.actions])
+        add_decision!(
+            dg, decision_map_1[d.name], player_map_1[d.player];
+            observes = [get(rename1, s, s) for s in d.observes],
+            actions = [_prefixed(prefix1, a) for a in d.actions]
+        )
     end
     for d in g2.dynamics.form.decisions
-        add_decision!(dg, decision_map_2[d.name], player_map_2[d.player];
-                      observes=[get(rename2, s, s) for s in d.observes],
-                      actions=[_prefixed(prefix2, a) for a in d.actions])
+        add_decision!(
+            dg, decision_map_2[d.name], player_map_2[d.player];
+            observes = [get(rename2, s, s) for s in d.observes],
+            actions = [_prefixed(prefix2, a) for a in d.actions]
+        )
     end
 
     for cl in g1.dynamics.control_links
-        add_control_link!(dg, decision_map_1[cl.decision], transition_map_1[cl.transition];
-                          modifier=cl.modifier)
+        add_control_link!(
+            dg, decision_map_1[cl.decision], transition_map_1[cl.transition];
+            modifier = cl.modifier
+        )
     end
     for cl in g2.dynamics.control_links
-        add_control_link!(dg, decision_map_2[cl.decision], transition_map_2[cl.transition];
-                          modifier=cl.modifier)
+        add_control_link!(
+            dg, decision_map_2[cl.decision], transition_map_2[cl.transition];
+            modifier = cl.modifier
+        )
     end
 
     # Merge initial conditions
@@ -673,12 +751,16 @@ function compose_games_parallel(g1::CostGameNet, g2::CostGameNet;
 
     cg = CostGameNet(dg)
     for ct in g1.costs
-        add_cost!(cg, _prefixed(prefix1, ct.name), player_map_1[ct.player], ct.type,
-                  _rename_target(ct.target, rename1, decision_map_1), ct.weight)
+        add_cost!(
+            cg, _prefixed(prefix1, ct.name), player_map_1[ct.player], ct.type,
+            _rename_target(ct.target, rename1, decision_map_1), ct.weight
+        )
     end
     for ct in g2.costs
-        add_cost!(cg, _prefixed(prefix2, ct.name), player_map_2[ct.player], ct.type,
-                  _rename_target(ct.target, rename2, decision_map_2), ct.weight)
+        add_cost!(
+            cg, _prefixed(prefix2, ct.name), player_map_2[ct.player], ct.type,
+            _rename_target(ct.target, rename2, decision_map_2), ct.weight
+        )
     end
 
     return cg
@@ -702,19 +784,25 @@ leader game.
 The leader's decisions modify existing transitions via control links,
 and the leader has their own cost function.
 """
-function add_leader!(cg::CostGameNet, leader::Symbol;
-                     decisions::Vector{<:NamedTuple}=NamedTuple[],
-                     control_links::Vector{<:NamedTuple}=NamedTuple[],
-                     costs::Vector{<:NamedTuple}=NamedTuple[])
+function add_leader!(
+        cg::CostGameNet, leader::Symbol;
+        decisions::Vector{<:NamedTuple} = NamedTuple[],
+        control_links::Vector{<:NamedTuple} = NamedTuple[],
+        costs::Vector{<:NamedTuple} = NamedTuple[]
+    )
     add_player!(cg.dynamics, leader)
     for d in decisions
-        add_decision!(cg.dynamics, d.name, leader;
-                      observes=get(d, :observes, Symbol[]),
-                      actions=get(d, :actions, Symbol[]))
+        add_decision!(
+            cg.dynamics, d.name, leader;
+            observes = get(d, :observes, Symbol[]),
+            actions = get(d, :actions, Symbol[])
+        )
     end
     for cl in control_links
-        add_control_link!(cg.dynamics, cl.decision, cl.transition;
-                          modifier=get(cl, :modifier, :complement))
+        add_control_link!(
+            cg.dynamics, cl.decision, cl.transition;
+            modifier = get(cl, :modifier, :complement)
+        )
     end
     for c in costs
         add_cost!(cg, c.name, leader, c.type, c.target, c.weight)
@@ -756,7 +844,7 @@ It is deliberately **not** advertised as a strong monoidal functor into
 `observe` maps a decision's observed state into the action-selection input
 (default: identity).
 """
-function to_open_game(cg::CostGameNet; observe=identity)
+function to_open_game(cg::CostGameNet; observe = identity)
     decs = cg.dynamics.form.decisions
     isempty(decs) && return identity_game()
     games = map(decs) do d
@@ -784,7 +872,7 @@ function generate_vectorfield(cg::CostGameNet)
     ns = nstates(dg)
     decisions = all_decisions(dg)
 
-    (m, u, t) -> begin
+    return (m, u, t) -> begin
         dm = zeros(Float64, ns)
         for tr in dg.transitions
             rate = tr.rate
@@ -795,7 +883,7 @@ function generate_vectorfield(cg::CostGameNet)
                 if cl.modifier == :complement
                     rate *= (1 - u[didx])
                 elseif cl.modifier == :direct || cl.modifier == :scaling ||
-                       cl.modifier == :linear
+                        cl.modifier == :linear
                     rate *= u[didx]
                 elseif cl.modifier == :additive
                     rate += u[didx]
@@ -855,8 +943,10 @@ Construct an SIR compartmental game with no players/controls/costs —
 just the epidemiological dynamics. Add players via `add_player!`,
 controls via `add_decision!` + `add_control_link!`, costs via `add_cost!`.
 """
-function sir_game(; β::Float64=0.5, γ::Float64=0.25,
-                  S0::Float64=0.99, I0::Float64=0.01)
+function sir_game(;
+        β::Float64 = 0.5, γ::Float64 = 0.25,
+        S0::Float64 = 0.99, I0::Float64 = 0.01
+    )
     dg = DynamicGameNet([:S, :I, :R])
     add_transition!(dg, :infection, β, [:S, :I], [:I, :I])
     add_transition!(dg, :recovery, γ, [:I], [:R])
@@ -871,9 +961,11 @@ end
 
 Construct an SEIRD compartmental game.
 """
-function seird_game(; β::Float64=0.5, σ::Float64=0.2,
-                    γ::Float64=0.1, δ::Float64=0.01,
-                    S0::Float64=0.99, E0::Float64=0.0, I0::Float64=0.01)
+function seird_game(;
+        β::Float64 = 0.5, σ::Float64 = 0.2,
+        γ::Float64 = 0.1, δ::Float64 = 0.01,
+        S0::Float64 = 0.99, E0::Float64 = 0.0, I0::Float64 = 0.01
+    )
     dg = DynamicGameNet([:S, :E, :I, :R, :D])
     add_transition!(dg, :exposure, β, [:S, :I], [:E, :I])
     add_transition!(dg, :illness, σ, [:E], [:I])
@@ -893,14 +985,16 @@ end
 Build a complete Nash NPI game: SIR dynamics + individual player with
 distancing control and infection/distancing costs.
 """
-function nash_npi_game(; β=0.5, γ=0.25, c_I=1.0, c_u=2.0, S0=0.99, I0=0.01)
-    cg = sir_game(; β=β, γ=γ, S0=S0, I0=I0)
+function nash_npi_game(; β = 0.5, γ = 0.25, c_I = 1.0, c_u = 2.0, S0 = 0.99, I0 = 0.01)
+    cg = sir_game(; β = β, γ = γ, S0 = S0, I0 = I0)
 
     # Add individual player with distancing decision
     add_player!(cg.dynamics, :individual)
-    add_decision!(cg.dynamics, :distancing, :individual;
-                  observes=[:I], actions=[:u])
-    add_control_link!(cg.dynamics, :distancing, :infection; modifier=:complement)
+    add_decision!(
+        cg.dynamics, :distancing, :individual;
+        observes = [:I], actions = [:u]
+    )
+    add_control_link!(cg.dynamics, :distancing, :infection; modifier = :complement)
 
     # Add costs
     add_cost!(cg, :infection_cost, :individual, :linear_state, :I, c_I)
@@ -915,20 +1009,34 @@ end
 Build a Stackelberg NPI game by composing a leader onto the Nash game.
 The leader adds lockdown control on infection.
 """
-function stackelberg_npi_game(; β=0.5, γ=0.25, c_I=1.0, c_u=2.0,
-                              c_inf=5.0, c_lam=0.5, S0=0.99, I0=0.01)
+function stackelberg_npi_game(;
+        β = 0.5, γ = 0.25, c_I = 1.0, c_u = 2.0,
+        c_inf = 5.0, c_lam = 0.5, S0 = 0.99, I0 = 0.01
+    )
     # Start with Nash game
-    cg = nash_npi_game(; β=β, γ=γ, c_I=c_I, c_u=c_u, S0=S0, I0=I0)
+    cg = nash_npi_game(; β = β, γ = γ, c_I = c_I, c_u = c_u, S0 = S0, I0 = I0)
 
     # Add leader via composition
-    add_leader!(cg, :regulator;
-                decisions=[(name=:lockdown, observes=[:I], actions=[:λ])],
-                control_links=[(decision=:lockdown, transition=:infection,
-                                modifier=:complement)],
-                costs=[(name=:reg_infection, type=:quadratic_state, target=:I,
-                        weight=c_inf),
-                       (name=:lockdown_cost, type=:quadratic_control, target=:lockdown,
-                        weight=c_lam)])
+    add_leader!(
+        cg, :regulator;
+        decisions = [(name = :lockdown, observes = [:I], actions = [:λ])],
+        control_links = [
+            (
+                decision = :lockdown, transition = :infection,
+                modifier = :complement,
+            ),
+        ],
+        costs = [
+            (
+                name = :reg_infection, type = :quadratic_state, target = :I,
+                weight = c_inf,
+            ),
+            (
+                name = :lockdown_cost, type = :quadratic_control, target = :lockdown,
+                weight = c_lam,
+            ),
+        ]
+    )
 
     return cg
 end

@@ -67,6 +67,8 @@ struct MissingBridgeExtensionError <: AlgebraicGamesError
 end
 
 function Base.showerror(io::IO, e::MissingBridgeExtensionError)
-    return print(io, "MissingBridgeExtensionError: `", e.method,
-                 "` requires loading `using ", e.package, "` first.")
+    return print(
+        io, "MissingBridgeExtensionError: `", e.method,
+        "` requires loading `using ", e.package, "` first."
+    )
 end

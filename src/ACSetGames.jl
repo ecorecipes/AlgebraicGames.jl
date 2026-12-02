@@ -92,12 +92,14 @@ end
 """Abstract supertype for Catlab ACSet game nets based on [`SchLabelledGameNet`](@ref)."""
 @abstract_acset_type AbstractGameNet
 """Parametric Catlab ACSet type implementing [`SchLabelledGameNet`](@ref)."""
-@acset_type GameNetUntyped(SchLabelledGameNet;
-                           index=[:it, :is, :ot, :os, :dp, :cld, :clt, :kp]) <:
-            AbstractGameNet
+@acset_type GameNetUntyped(
+    SchLabelledGameNet;
+    index = [:it, :is, :ot, :os, :dp, :cld, :clt, :kp]
+) <:
+AbstractGameNet
 
 """A labelled game net with standard attribute types."""
-const GameNetACSet = GameNetUntyped{Symbol,Float64,Float64,Float64,Symbol,Symbol,Symbol}
+const GameNetACSet = GameNetUntyped{Symbol, Float64, Float64, Float64, Symbol, Symbol, Symbol}
 
 const OpenGameNetObACSet, OpenGameNetACSet = OpenACSetTypes(GameNetUntyped, :S)
 @doc """Structured-cospan object type (feet over states `S`) for [`GameNetUntyped`](@ref).""" OpenGameNetObACSet
@@ -183,9 +185,9 @@ g = GameNet([:S, :I, :R],
 function GameNet(states::Vector{Symbol}, transitions::Pair...)
     g = GameNetACSet()
     # Add states
-    state_map = Dict{Symbol,Int}()
+    state_map = Dict{Symbol, Int}()
     for s in states
-        idx = add_part!(g, :S; sname=s)
+        idx = add_part!(g, :S; sname = s)
         state_map[s] = idx
     end
     # Add transitions
@@ -194,14 +196,14 @@ function GameNet(states::Vector{Symbol}, transitions::Pair...)
         io_pair = tr_pair.second
         ins_raw = io_pair.first
         outs_raw = io_pair.second
-        t = add_part!(g, :T; tname=tname_val, trate=Float64(rate))
+        t = add_part!(g, :T; tname = tname_val, trate = Float64(rate))
         inputs = ins_raw isa Symbol ? [ins_raw] : collect(ins_raw)
         outputs = outs_raw isa Symbol ? [outs_raw] : collect(outs_raw)
         for s in inputs
-            add_part!(g, :I; it=t, is=state_map[s])
+            add_part!(g, :I; it = t, is = state_map[s])
         end
         for s in outputs
-            add_part!(g, :O; ot=t, os=state_map[s])
+            add_part!(g, :O; ot = t, os = state_map[s])
         end
     end
     return g
@@ -212,17 +214,19 @@ end
 
 Add a player to the game net.
 """
-add_player!(g::AbstractGameNet, name::Symbol) = add_part!(g, :P; pname=name)
+add_player!(g::AbstractGameNet, name::Symbol) = add_part!(g, :P; pname = name)
 
 """
     add_game_decision!(g::AbstractGameNet, name, player; lb=0.0, ub=1.0) -> decision index
 
 Add a decision variable controlled by `player` with bounds `[lb, ub]`.
 """
-function add_game_decision!(g::AbstractGameNet, name::Symbol, player::Symbol;
-                            lb::Real=0.0, ub::Real=1.0)
+function add_game_decision!(
+        g::AbstractGameNet, name::Symbol, player::Symbol;
+        lb::Real = 0.0, ub::Real = 1.0
+    )
     p = player_idx(g, player)
-    return add_part!(g, :D; dname=name, dp=p, dlb=Float64(lb), dub=Float64(ub))
+    return add_part!(g, :D; dname = name, dp = p, dlb = Float64(lb), dub = Float64(ub))
 end
 
 """
@@ -233,11 +237,13 @@ Link a decision to a transition it modifies. The modifier specifies how:
 - `:direct` / `:scaling` / `:linear` → factor `u` (vaccination rate, effort)
 - `:additive` → additive rate term `+u`
 """
-function add_control_link!(g::AbstractGameNet, decision::Symbol, transition::Symbol;
-                           modifier::Symbol=:complement)
+function add_control_link!(
+        g::AbstractGameNet, decision::Symbol, transition::Symbol;
+        modifier::Symbol = :complement
+    )
     d = decision_idx(g, decision)
     t = transition_idx(g, transition)
-    return add_part!(g, :CL; cld=d, clt=t, clmod=modifier)
+    return add_part!(g, :CL; cld = d, clt = t, clmod = modifier)
 end
 
 """
@@ -245,11 +251,15 @@ end
 
 Add a cost term to a player's objective.
 """
-function add_cost!(g::AbstractGameNet, name::Symbol, player::Symbol,
-                   type::Symbol, target::Symbol, weight::Real)
+function add_cost!(
+        g::AbstractGameNet, name::Symbol, player::Symbol,
+        type::Symbol, target::Symbol, weight::Real
+    )
     p = player_idx(g, player)
-    return add_part!(g, :K; kname=name, kp=p, kweight=Float64(weight), ktype=type,
-                     ktarget=target)
+    return add_part!(
+        g, :K; kname = name, kp = p, kweight = Float64(weight), ktype = type,
+        ktarget = target
+    )
 end
 
 # ============================================================================
@@ -257,8 +267,10 @@ end
 # ============================================================================
 
 function Base.show(io::IO, ::MIME"text/plain", g::AbstractGameNet)
-    println(io, "GameNet with $(ns(g)) states, $(nt(g)) transitions, ",
-            "$(np(g)) players, $(nd(g)) decisions, $(nk(g)) costs")
+    println(
+        io, "GameNet with $(ns(g)) states, $(nt(g)) transitions, ",
+        "$(np(g)) players, $(nd(g)) decisions, $(nk(g)) costs"
+    )
     # States
     println(io, "  States: ", join(snames(g), ", "))
     # Transitions
@@ -267,16 +279,18 @@ function Base.show(io::IO, ::MIME"text/plain", g::AbstractGameNet)
         outs = [sname(g, s) for s in toutputs(g, t)]
         # Control modifiers
         cls = tcontrols(g, t)
-        mods = [begin
-                    d = subpart(g, cl, :cld)
-                    mod = subpart(g, cl, :clmod)
-                    dn = dname(g, d)
-                    mod == :complement ? "(1-$dn)" : "($dn)"
-                end
-                for cl in cls]
+        mods = String[]
+        for cl in cls
+            d = subpart(g, cl, :cld)
+            mod = subpart(g, cl, :clmod)
+            dn = dname(g, d)
+            push!(mods, mod == :complement ? "(1-$dn)" : "($dn)")
+        end
         mod_str = isempty(mods) ? "" : " × " * join(mods, " × ")
-        println(io, "  $(tname(g, t)): $(join(ins, " + ")) → $(join(outs, " + "))",
-                "  [rate=$(trate(g, t))$mod_str]")
+        println(
+            io, "  $(tname(g, t)): $(join(ins, " + ")) → $(join(outs, " + "))",
+            "  [rate=$(trate(g, t))$mod_str]"
+        )
     end
     # Players
     for p in parts(g, :P)
@@ -301,6 +315,7 @@ function Base.show(io::IO, ::MIME"text/plain", g::AbstractGameNet)
             println(io, "    Cost :$kn = $(kw)·$(kt)($ktg)")
         end
     end
+    return
 end
 
 # ============================================================================
@@ -411,16 +426,20 @@ function to_epi_game_net(g::AbstractGameNet)
         cls = dcontrols(g, d)
         for cl in cls
             tn = tname(g, subpart(g, cl, :clt))
-            add_control!(eg, dn, pn, tn; lb=lb, ub=ub, modifier=subpart(g, cl, :clmod))
+            add_control!(eg, dn, pn, tn; lb = lb, ub = ub, modifier = subpart(g, cl, :clmod))
         end
     end
     # Costs
     for k in parts(g, :K)
         pn = pname(g, subpart(g, k, :kp))
-        push!(eg.costs,
-              CostTerm(subpart(g, k, :kname), pn,
-                       subpart(g, k, :ktype), subpart(g, k, :ktarget),
-                       subpart(g, k, :kweight)))
+        push!(
+            eg.costs,
+            CostTerm(
+                subpart(g, k, :kname), pn,
+                subpart(g, k, :ktype), subpart(g, k, :ktarget),
+                subpart(g, k, :kweight)
+            )
+        )
     end
     return eg
 end
@@ -430,11 +449,13 @@ end
 
 Generate an MFGProblem from the game ACSet by converting to EpiGameNet.
 """
-function acset_to_mfg_problem(g::AbstractGameNet, initial::AbstractDict{Symbol,<:Real};
-                              T::Float64, Δt::Float64,
-                              type::Symbol=:nash, player::Union{Symbol,Nothing}=nothing)
+function acset_to_mfg_problem(
+        g::AbstractGameNet, initial::AbstractDict{Symbol, <:Real};
+        T::Float64, Δt::Float64,
+        type::Symbol = :nash, player::Union{Symbol, Nothing} = nothing
+    )
     eg = to_epi_game_net(g)
-    eg.initial = Dict{Symbol,Float64}(k => Float64(v) for (k, v) in initial)
+    eg.initial = Dict{Symbol, Float64}(k => Float64(v) for (k, v) in initial)
     return to_mfg_problem(eg; T, Δt, type, player)
 end
 
@@ -447,10 +468,12 @@ end
 
 SIR Petri net as a game ACSet (no players yet).
 """
-function SIRGameNet(; β=0.5, γ=0.25)
-    return GameNet([:S, :I, :R],
-                   (:infection, β) => ((:S, :I) => (:I, :I)),
-                   (:recovery, γ) => (:I => :R))
+function SIRGameNet(; β = 0.5, γ = 0.25)
+    return GameNet(
+        [:S, :I, :R],
+        (:infection, β) => ((:S, :I) => (:I, :I)),
+        (:recovery, γ) => (:I => :R)
+    )
 end
 
 """
@@ -458,11 +481,11 @@ end
 
 SIR + individual distancing player as a game ACSet.
 """
-function NashNPIGameNet(; β=0.5, γ=0.25, c_I=1.0, c_u=2.0)
-    g = SIRGameNet(; β=β, γ=γ)
+function NashNPIGameNet(; β = 0.5, γ = 0.25, c_I = 1.0, c_u = 2.0)
+    g = SIRGameNet(; β = β, γ = γ)
     add_player!(g, :individual)
-    add_decision!(g, :u, :individual; lb=0.0, ub=1.0)
-    add_control_link!(g, :u, :infection; modifier=:complement)
+    add_decision!(g, :u, :individual; lb = 0.0, ub = 1.0)
+    add_control_link!(g, :u, :infection; modifier = :complement)
     add_cost!(g, :infection_cost, :individual, :linear_state, :I, c_I)
     add_cost!(g, :distancing_cost, :individual, :quadratic_control, :u, c_u)
     return g
@@ -474,13 +497,15 @@ end
 SIR + individual + regulator as a game ACSet.
 Built by adding a leader to the Nash game — the categorical composition.
 """
-function StackelbergNPIGameNet(; β=0.5, γ=0.25, c_I=1.0, c_u=2.0,
-                               c_inf=5.0, c_lam=0.5)
-    g = NashNPIGameNet(; β=β, γ=γ, c_I=c_I, c_u=c_u)
+function StackelbergNPIGameNet(;
+        β = 0.5, γ = 0.25, c_I = 1.0, c_u = 2.0,
+        c_inf = 5.0, c_lam = 0.5
+    )
+    g = NashNPIGameNet(; β = β, γ = γ, c_I = c_I, c_u = c_u)
     # Compose: add leader
     add_player!(g, :regulator)
-    add_decision!(g, :λ, :regulator; lb=0.0, ub=0.5)
-    add_control_link!(g, :λ, :infection; modifier=:complement)
+    add_decision!(g, :λ, :regulator; lb = 0.0, ub = 0.5)
+    add_control_link!(g, :λ, :infection; modifier = :complement)
     add_cost!(g, :reg_infection, :regulator, :quadratic_state, :I, c_inf)
     add_cost!(g, :lockdown_cost, :regulator, :quadratic_control, :λ, c_lam)
     return g

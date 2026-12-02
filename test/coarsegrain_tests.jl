@@ -18,10 +18,10 @@
     Zf = coend(P, feat)
     Zc = coend(cg, block_feature(feat, blocks, m))
     for (b, B) in enumerate(blocks)
-        @test sum(m[k] * Zf[k] for k in B) ≈ cg.m[b] * Zc[b] atol = 1e-12
+        @test sum(m[k] * Zf[k] for k in B) ≈ cg.m[b] * Zc[b] atol = 1.0e-12
     end
     # ... and the TOTAL weighted pressure is preserved.
-    @test sum(m[k] * Zf[k] for k in 1:K) ≈ sum(cg.m[b] * Zc[b] for b in 1:3) atol = 1e-12
+    @test sum(m[k] * Zf[k] for k in 1:K) ≈ sum(cg.m[b] * Zc[b] for b in 1:3) atol = 1.0e-12
 
     # SBM recovery: a block-structured matrix coarse-grains back to its parameters.
     a, b = 0.8, 0.2
@@ -29,7 +29,7 @@
     wsbm = [blk(i) == blk(j) ? a : b for i in 1:K, j in 1:K]
     csbm = coarse_grain(ProfunctorCoupling(K, wsbm, fill(1 / K, K)), blocks)
     for B in 1:3, C in 1:3
-        @test csbm.w[B, C] ≈ (B == C ? a : b) atol = 1e-12
+        @test csbm.w[B, C] ≈ (B == C ? a : b) atol = 1.0e-12
     end
 
     # network_to_graphon wraps a contact matrix with uniform measure.

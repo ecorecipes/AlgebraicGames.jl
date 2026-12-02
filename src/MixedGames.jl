@@ -21,7 +21,7 @@ struct GameBoundary
     forward::Vector{Symbol}
     backward::Vector{Symbol}
 end
-function GameBoundary(; forward=Symbol[], backward=Symbol[])
+function GameBoundary(; forward = Symbol[], backward = Symbol[])
     return GameBoundary(collect(Symbol, forward), collect(Symbol, backward))
 end
 function Base.:(==)(a::GameBoundary, b::GameBoundary)
@@ -38,7 +38,7 @@ A horizontal morphism `dom → cod` in the mixed category: a game `net` over the
 boundary cospan `dom → net ← cod`, decorated by its executable `lens` (forward
 `dom.forward → cod.forward`, backward `cod.backward → dom.backward`).
 """
-struct OpenGameMorphism{L<:Lens}
+struct OpenGameMorphism{L <: Lens}
     net::CostGameNet
     dom::GameBoundary
     cod::GameBoundary
@@ -51,10 +51,12 @@ end
 Present a game `net` as an open morphism with the given forward/backward boundary
 and executable `lens` decoration.
 """
-open_morphism(net::CostGameNet; dom::GameBoundary, cod::GameBoundary, lens::Lens) = OpenGameMorphism(net,
-                                                                                                     dom,
-                                                                                                     cod,
-                                                                                                     lens)
+open_morphism(net::CostGameNet; dom::GameBoundary, cod::GameBoundary, lens::Lens) = OpenGameMorphism(
+    net,
+    dom,
+    cod,
+    lens
+)
 
 """
     identity_morphism(b::GameBoundary) -> OpenGameMorphism
@@ -70,7 +72,7 @@ function identity_morphism(b::GameBoundary)
 end
 
 """The forward / backward boundary of a morphism."""
-boundary(m::OpenGameMorphism) = (dom=m.dom, cod=m.cod)
+boundary(m::OpenGameMorphism) = (dom = m.dom, cod = m.cod)
 
 """
     semantics(m::OpenGameMorphism) -> Lens
@@ -91,17 +93,27 @@ both the forward states and the backward payoff/costate ports.
 """
 function hcompose(g::OpenGameMorphism, h::OpenGameMorphism)
     g.cod == h.dom ||
-        throw(GameInterfaceMismatchError("hcompose",
-                                         "non-composable boundaries: cod(g) = $(g.cod) != dom(h) = $(h.dom)"))
+        throw(
+        GameInterfaceMismatchError(
+            "hcompose",
+            "non-composable boundaries: cod(g) = $(g.cod) != dom(h) = $(h.dom)"
+        )
+    )
     gs = Set(g.net.dynamics.states)
     hs = Set(h.net.dynamics.states)
-    glue = [i
+    glue = [
+        i
             for i in eachindex(g.cod.forward)
-            if g.cod.forward[i] in gs && h.dom.forward[i] in hs]
-    gc = open_game_net(g.net; left=filter(in(gs), g.dom.forward),
-                       right=[g.cod.forward[i] for i in glue])
-    hc = open_game_net(h.net; left=[h.dom.forward[i] for i in glue],
-                       right=filter(in(hs), h.cod.forward))
+            if g.cod.forward[i] in gs && h.dom.forward[i] in hs
+    ]
+    gc = open_game_net(
+        g.net; left = filter(in(gs), g.dom.forward),
+        right = [g.cod.forward[i] for i in glue]
+    )
+    hc = open_game_net(
+        h.net; left = [h.dom.forward[i] for i in glue],
+        right = filter(in(hs), h.cod.forward)
+    )
     net = compose_cospan(gc, hc).apex
     return OpenGameMorphism(net, g.dom, h.cod, compose_seq(g.lens, h.lens))
 end
@@ -122,15 +134,23 @@ disjoint union of apex nets, and the parallel (tensor) product of the lens decor
 function tensor_morphism(g::OpenGameMorphism, h::OpenGameMorphism)
     gs = Set(g.net.dynamics.states)
     hs = Set(h.net.dynamics.states)
-    gc = open_game_net(g.net; left=filter(in(gs), g.dom.forward),
-                       right=filter(in(gs), g.cod.forward))
-    hc = open_game_net(h.net; left=filter(in(hs), h.dom.forward),
-                       right=filter(in(hs), h.cod.forward))
+    gc = open_game_net(
+        g.net; left = filter(in(gs), g.dom.forward),
+        right = filter(in(gs), g.cod.forward)
+    )
+    hc = open_game_net(
+        h.net; left = filter(in(hs), h.dom.forward),
+        right = filter(in(hs), h.cod.forward)
+    )
     net = tensor_cospan(gc, hc).apex
-    dom = GameBoundary(vcat(g.dom.forward, h.dom.forward),
-                       vcat(g.dom.backward, h.dom.backward))
-    cod = GameBoundary(vcat(g.cod.forward, h.cod.forward),
-                       vcat(g.cod.backward, h.cod.backward))
+    dom = GameBoundary(
+        vcat(g.dom.forward, h.dom.forward),
+        vcat(g.dom.backward, h.dom.backward)
+    )
+    cod = GameBoundary(
+        vcat(g.cod.forward, h.cod.forward),
+        vcat(g.cod.backward, h.cod.backward)
+    )
     return OpenGameMorphism(net, dom, cod, compose_par(g.lens, h.lens))
 end
 
@@ -143,17 +163,23 @@ to a regulator cost `c_reg * social_value`); the `follower` consumes `λ` forwar
 produces `outcome = 1 - λ`, and emits `social_value` backward. Composing
 `leader ⊚ follower` threads `λ` forward and the value backward.
 """
-function stackelberg_morphisms(; λ::Float64=0.3, c_reg::Float64=2.0,
-                               social_value::Float64=0.5)
+function stackelberg_morphisms(;
+        λ::Float64 = 0.3, c_reg::Float64 = 2.0,
+        social_value::Float64 = 0.5
+    )
     leader_net = CostGameNet(DynamicGameNet([:reg]))
     follower_net = CostGameNet(DynamicGameNet([:S, :I, :R]))
-    leader = open_morphism(leader_net;
-                           dom=GameBoundary(; forward=Symbol[], backward=[:reg_cost]),
-                           cod=GameBoundary(; forward=[:λ], backward=[:social_value]),
-                           lens=Lens(_ -> (λ, value -> c_reg * value)))
-    follower = open_morphism(follower_net;
-                             dom=GameBoundary(; forward=[:λ], backward=[:social_value]),
-                             cod=GameBoundary(; forward=[:outcome], backward=Symbol[]),
-                             lens=Lens(lam -> (1.0 - lam, _ -> social_value)))
-    return (leader=leader, follower=follower)
+    leader = open_morphism(
+        leader_net;
+        dom = GameBoundary(; forward = Symbol[], backward = [:reg_cost]),
+        cod = GameBoundary(; forward = [:λ], backward = [:social_value]),
+        lens = Lens(_ -> (λ, value -> c_reg * value))
+    )
+    follower = open_morphism(
+        follower_net;
+        dom = GameBoundary(; forward = [:λ], backward = [:social_value]),
+        cod = GameBoundary(; forward = [:outcome], backward = Symbol[]),
+        lens = Lens(lam -> (1.0 - lam, _ -> social_value))
+    )
+    return (leader = leader, follower = follower)
 end

@@ -88,7 +88,7 @@ Returns 0.0 for Rc ≤ 1 (no epidemic). For Rc > 1, uses fixed-point
 iteration on the *survival probability* β = 1 − A, initialised near 0
 to find the non-trivial root.
 """
-function attack_rate(Rc::Real; tol::Real=1e-12, maxiter::Int=10_000)
+function attack_rate(Rc::Real; tol::Real = 1.0e-12, maxiter::Int = 10_000)
     Rc = Float64(Rc)
     Rc <= 1.0 && return 0.0
 
@@ -113,8 +113,10 @@ Returns P = 1 − q.
 
 For Rc ≤ 1, returns 0.0 (certain extinction).
 """
-function epidemic_probability(d::OffspringDistribution; tol::Real=1e-12,
-                              maxiter::Int=10_000)
+function epidemic_probability(
+        d::OffspringDistribution; tol::Real = 1.0e-12,
+        maxiter::Int = 10_000
+    )
     mean_Rc(d) <= 1.0 && return 0.0
 
     # Iterate q_{n+1} = μ(q_n) starting from q = 0 (converges to smallest root)
@@ -289,7 +291,7 @@ function isolation_benefit(Rc::Real, c::Real)
     total_averted = A_base - A_c
     frac_isolating = c * A_c
     per_isolator = frac_isolating > 0 ? total_averted / frac_isolating :
-                   averted_by_isolation(Rc)
+        averted_by_isolation(Rc)
 
     # Marginal benefit: dA/dc via the effective Rc
     # If Rc_eff > 1: marginal = Rc * (1-A_c) / (1 - Rc_eff * (1-A_c))
@@ -302,9 +304,11 @@ function isolation_benefit(Rc::Real, c::Real)
         marginal = 0.0  # no epidemic to avert
     end
 
-    return (; effective_Rc=Rc_eff, baseline_attack_rate=A_base,
-            attack_rate_with_isolation=A_c, total_averted_fraction=total_averted,
-            fraction_isolating=frac_isolating, per_isolator, marginal)
+    return (;
+        effective_Rc = Rc_eff, baseline_attack_rate = A_base,
+        attack_rate_with_isolation = A_c, total_averted_fraction = total_averted,
+        fraction_isolating = frac_isolating, per_isolator, marginal,
+    )
 end
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -361,10 +365,12 @@ function vaccination_benefit(Rc::Real, v::Real)
     end
     marginal_total = marginal_direct + marginal_indirect
 
-    return (; effective_Rc=Rc_eff, baseline_attack_rate=A_base,
-            unvax_attack_rate=A_u, total_infected_fraction=total_infected,
-            total_averted_fraction=total_averted, per_vaccinee,
-            marginal_total, marginal_direct, marginal_indirect)
+    return (;
+        effective_Rc = Rc_eff, baseline_attack_rate = A_base,
+        unvax_attack_rate = A_u, total_infected_fraction = total_infected,
+        total_averted_fraction = total_averted, per_vaccinee,
+        marginal_total, marginal_direct, marginal_indirect,
+    )
 end
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -387,7 +393,7 @@ where pₛ is the "saved" probability (1 − extinction probability) and
 Returns a vector `P` of length `maxsize` where `P[s+1]` is the probability
 of averting exactly `s` infections (0-indexed: P[1] = P(0 averted)).
 """
-function averted_distribution(d::OffspringDistribution; maxsize::Int=200, M::Int=1024)
+function averted_distribution(d::OffspringDistribution; maxsize::Int = 200, M::Int = 1024)
     Rc = mean_Rc(d)
     Rc <= 0.0 && return [1.0; zeros(maxsize - 1)]
 
@@ -399,7 +405,7 @@ function averted_distribution(d::OffspringDistribution; maxsize::Int=200, M::Int
         q = 0.0
         for _ in 1:100_000
             q_new = pgf(d, q)
-            abs(q_new - q) < 1e-14 && break
+            abs(q_new - q) < 1.0e-14 && break
             q = q_new
         end
         psuc = 1.0 - q
@@ -417,11 +423,13 @@ function averted_distribution(d::OffspringDistribution; maxsize::Int=200, M::Int
 
     # PGF recursion: iterate until convergence
     for _ in 1:max(maxsize + 100, 300)
-        omega_new = [z * pgf(d, 1.0 - psuc + psuc * omega_vals[j])
-                     for (j, z) in enumerate(z_vals)]
+        omega_new = [
+            z * pgf(d, 1.0 - psuc + psuc * omega_vals[j])
+                for (j, z) in enumerate(z_vals)
+        ]
         maxdiff = maximum(abs.(omega_new .- omega_vals))
         omega_vals = omega_new
-        maxdiff < 1e-12 && break
+        maxdiff < 1.0e-12 && break
     end
 
     # Extract coefficients of z^{s+1} (shifted: "s averted" = tree size s+1)
@@ -457,7 +465,7 @@ Fields:
   - `infection_cost` — cost of one infection (default 1.0; for comparing with compliance_cost)
   - `offspring` — offspring distribution (for epidemic probability calculations)
 """
-struct ComplianceGame{I<:Intervention,D<:OffspringDistribution}
+struct ComplianceGame{I <: Intervention, D <: OffspringDistribution}
     intervention::I
     Rc::Float64
     compliance_cost::Float64
@@ -465,13 +473,19 @@ struct ComplianceGame{I<:Intervention,D<:OffspringDistribution}
     offspring::D
 end
 
-function ComplianceGame(intervention::I, Rc::Real;
-                        compliance_cost::Real=0.1,
-                        infection_cost::Real=1.0,
-                        offspring::D=PoissonOffspring(Rc)) where {I<:Intervention,
-                                                                  D<:OffspringDistribution}
-    return ComplianceGame{I,D}(intervention, Float64(Rc), Float64(compliance_cost),
-                               Float64(infection_cost), offspring)
+function ComplianceGame(
+        intervention::I, Rc::Real;
+        compliance_cost::Real = 0.1,
+        infection_cost::Real = 1.0,
+        offspring::D = PoissonOffspring(Rc)
+    ) where {
+        I <: Intervention,
+        D <: OffspringDistribution,
+    }
+    return ComplianceGame{I, D}(
+        intervention, Float64(Rc), Float64(compliance_cost),
+        Float64(infection_cost), offspring
+    )
 end
 
 """
@@ -531,9 +545,9 @@ marginal social benefit = compliance cost.
 
 Social benefit includes both private and external effects.
 """
-function _minimize_1d_grid_golden(f, lo::Float64, hi::Float64; n_grid::Int=200)
+function _minimize_1d_grid_golden(f, lo::Float64, hi::Float64; n_grid::Int = 200)
     hi <= lo && return lo
-    xs = range(lo, hi; length=n_grid + 1)
+    xs = range(lo, hi; length = n_grid + 1)
     best_x = lo
     best_val = f(lo)
     best_i = 1
@@ -686,8 +700,10 @@ function compliance_welfare(game::ComplianceGame)
         (1.0 - cs) * attack_rate(game.Rc)
     end
 
-    return (; nash=cn, social=cs,
-            nash_attack_rate=nash_ar, social_attack_rate=social_ar,
-            nash_cost, social_cost,
-            price_of_anarchy=poa, externality_ratio=ext)
+    return (;
+        nash = cn, social = cs,
+        nash_attack_rate = nash_ar, social_attack_rate = social_ar,
+        nash_cost, social_cost,
+        price_of_anarchy = poa, externality_ratio = ext,
+    )
 end

@@ -1,10 +1,10 @@
 # Tests for the source-faithful FBSDE stochastic solver
 using AlgebraicGames
 using AlgebraicGames: qrates, qmatrix, get_dZ, get_a_hat_S, driver_f,
-                      reg_driver_f, reg_terminal_g, step_X, step_X_seird,
-                      nstates_eq, nlambda, sample_x0_sir, sample_x0_seird,
-                      states_to_onehot, empirical_dist, make_fbsde_model,
-                      SIRContactEquation, SEIRDContactEquation
+    reg_driver_f, reg_terminal_g, step_X, step_X_seird,
+    nstates_eq, nlambda, sample_x0_sir, sample_x0_seird,
+    states_to_onehot, empirical_dist, make_fbsde_model,
+    SIRContactEquation, SEIRDContactEquation
 using Test
 using LinearAlgebra: I as eye
 
@@ -22,8 +22,10 @@ using LinearAlgebra: I as eye
 end
 
 @testset "SEIRDContactEquation construction" begin
-    eq = SEIRDContactEquation(0.25, 0.1, 2.0, 0.01, 0.01, 1.0, 10.0, 1.0, 20.0, 20.0,
-                              [0.2, 0.2, 1.0], [1.0, 1.0, 0.7])
+    eq = SEIRDContactEquation(
+        0.25, 0.1, 2.0, 0.01, 0.01, 1.0, 10.0, 1.0, 20.0, 20.0,
+        [0.2, 0.2, 1.0], [1.0, 1.0, 0.7]
+    )
     @test nstates_eq(eq) == 5
     @test nlambda(eq) == 3
     @test eq.LAM == 2.0
@@ -55,13 +57,15 @@ end
     @test Q[2, 3] ≈ 0.1
     # Row sums should be zero
     for i in 1:3
-        @test sum(Q[i, :]) ≈ 0.0 atol = 1e-15
+        @test sum(Q[i, :]) ≈ 0.0 atol = 1.0e-15
     end
 end
 
 @testset "SEIRD qrates and qmatrix" begin
-    eq = SEIRDContactEquation(0.25, 0.1, 2.0, 0.01, 0.01, 1.0, 10.0, 1.0, 20.0, 20.0,
-                              [0.2, 0.2, 1.0], [1.0, 1.0, 0.7])
+    eq = SEIRDContactEquation(
+        0.25, 0.1, 2.0, 0.01, 0.01, 1.0, 10.0, 1.0, 20.0, 20.0,
+        [0.2, 0.2, 1.0], [1.0, 1.0, 0.7]
+    )
     P = [0.8, 0.0, 0.1, 0.0, 0.1]
     aS = 1.0
     aI = 0.7
@@ -87,7 +91,7 @@ end
     @test Q[5, 4] == 0.0
     # Valid generator: nonnegative off-diagonals and zero row sums
     for i in 1:5
-        @test sum(Q[i, :]) ≈ 0.0 atol = 1e-15
+        @test sum(Q[i, :]) ≈ 0.0 atol = 1.0e-15
         for j in 1:5
             i != j && @test Q[i, j] >= 0.0
         end
@@ -114,8 +118,10 @@ end
 end
 
 @testset "SEIRD get_dZ uses Z_S - Z_E" begin
-    eq = SEIRDContactEquation(0.25, 0.1, 2.0, 0.01, 0.01, 1.0, 10.0, 1.0, 20.0, 20.0,
-                              [0.2, 0.2, 1.0], [1.0, 1.0, 0.7])
+    eq = SEIRDContactEquation(
+        0.25, 0.1, 2.0, 0.01, 0.01, 1.0, 10.0, 1.0, 20.0, 20.0,
+        [0.2, 0.2, 1.0], [1.0, 1.0, 0.7]
+    )
     states = [1, 3, 5]  # S, I, R
     Z = Float64[0.5 0.2 0.8 0.1 0.0; 0.3 0.1 0.4 0.2 0.1; 0.1 0.3 0.2 0.0 0.4]
     X_dummy = nothing
@@ -152,8 +158,10 @@ end
 end
 
 @testset "SEIRD reg_driver_f and reg_terminal_g" begin
-    eq = SEIRDContactEquation(0.25, 0.1, 2.0, 0.01, 0.01, 1.0, 10.0, 1.0, 20.0, 20.0,
-                              [0.2, 0.2, 1.0], [1.0, 1.0, 0.7])
+    eq = SEIRDContactEquation(
+        0.25, 0.1, 2.0, 0.01, 0.01, 1.0, 10.0, 1.0, 20.0, 20.0,
+        [0.2, 0.2, 1.0], [1.0, 1.0, 0.7]
+    )
     Λ = [1.0, 1.0, 0.7]  # at goal
     P = [0.8, 0.05, 0.1, 0.0, 0.05]
 
@@ -190,8 +198,10 @@ end
 end
 
 @testset "SEIRD step_X_seird (branching)" begin
-    eq = SEIRDContactEquation(0.25, 0.1, 2.0, 0.01, 0.01, 1.0, 10.0, 1.0, 20.0, 20.0,
-                              [0.2, 0.2, 1.0], [1.0, 1.0, 0.7])
+    eq = SEIRDContactEquation(
+        0.25, 0.1, 2.0, 0.01, 0.01, 1.0, 10.0, 1.0, 20.0, 20.0,
+        [0.2, 0.2, 1.0], [1.0, 1.0, 0.7]
+    )
     states = [1, 2, 3, 5]  # S, E, I, R
     P = [0.25, 0.25, 0.25, 0.0, 0.25]
     aS = 1.0
@@ -266,7 +276,7 @@ if get(ENV, "AG_TEST_FBSDE", "false") == "true"
     @testset "make_fbsde_model SIR" begin
         rng = Random.MersenneTwister(42)
 
-        model = make_fbsde_model(3, 2; n_hidden=16, extra_y0=true)
+        model = make_fbsde_model(3, 2; n_hidden = 16, extra_y0 = true)
         ps, st = Lux.setup(rng, model)
 
         n = 5
@@ -287,7 +297,7 @@ if get(ENV, "AG_TEST_FBSDE", "false") == "true"
     @testset "make_fbsde_model SEIRD" begin
         rng = Random.MersenneTwister(42)
 
-        model = make_fbsde_model(5, 3; n_hidden=16, extra_y0=false)
+        model = make_fbsde_model(5, 3; n_hidden = 16, extra_y0 = false)
         ps, st = Lux.setup(rng, model)
 
         n = 5
@@ -312,8 +322,10 @@ if get(ENV, "AG_TEST_FBSDE", "false") == "true"
     if get(ENV, "ALGEBRAICGAMES_SKIP_FBSDE", "") != "1"
         @testset "FBSDE Solver Integration" begin
             # SIR smoke test
-            sol = sir_fbsde_stackelberg(; n_maxstep=2, batch_size=10, valid_size=20,
-                                        seed=42, verbose=false)
+            sol = sir_fbsde_stackelberg(;
+                n_maxstep = 2, batch_size = 10, valid_size = 20,
+                seed = 42, verbose = false
+            )
             @test sol isa FBSDESolution
             @test isfinite(sol.final_loss)
             @test length(sol.loss_history) >= 1
@@ -329,13 +341,15 @@ if get(ENV, "AG_TEST_FBSDE", "false") == "true"
             # Proportions sum to 1
             for i in eachindex(sol.t_path)
                 total = sum(sol.prop_paths["state_$j"][i] for j in 1:3)
-                @test total ≈ 1.0 atol = 1e-10
+                @test total ≈ 1.0 atol = 1.0e-10
             end
             GC.gc()
 
             # SEIRD smoke test
-            sol2 = seird_fbsde_stackelberg(; n_maxstep=2, batch_size=10, valid_size=20,
-                                           seed=42, verbose=false)
+            sol2 = seird_fbsde_stackelberg(;
+                n_maxstep = 2, batch_size = 10, valid_size = 20,
+                seed = 42, verbose = false
+            )
             @test sol2 isa FBSDESolution
             @test isfinite(sol2.final_loss)
             @test length(sol2.loss_history) >= 1
@@ -349,23 +363,29 @@ if get(ENV, "AG_TEST_FBSDE", "false") == "true"
             end
             for i in eachindex(sol2.t_path)
                 total = sum(sol2.prop_paths["state_$j"][i] for j in 1:5)
-                @test total ≈ 1.0 atol = 1e-10
+                @test total ≈ 1.0 atol = 1.0e-10
             end
             GC.gc()
 
             # Deterministic seed reproducibility
-            sol3 = sir_fbsde_stackelberg(; n_maxstep=1, batch_size=10, valid_size=20,
-                                         seed=123, verbose=false)
-            sol4 = sir_fbsde_stackelberg(; n_maxstep=1, batch_size=10, valid_size=20,
-                                         seed=123, verbose=false)
+            sol3 = sir_fbsde_stackelberg(;
+                n_maxstep = 1, batch_size = 10, valid_size = 20,
+                seed = 123, verbose = false
+            )
+            sol4 = sir_fbsde_stackelberg(;
+                n_maxstep = 1, batch_size = 10, valid_size = 20,
+                seed = 123, verbose = false
+            )
             @test sol3.loss_history[1] ≈ sol4.loss_history[1]
             GC.gc()
 
             # Generic interface
             eq = SIRContactEquation(0.25, 0.1, 0.0, 0.5, 10.0, 1.0, [0.2, 1.0], [1.0, 0.7])
-            sol5 = solve_fbsde_stackelberg(eq; T=10.0, m0=[0.9, 0.1, 0.0],
-                                           batch_size=10, valid_size=20, n_maxstep=2,
-                                           seed=42, verbose=false)
+            sol5 = solve_fbsde_stackelberg(
+                eq; T = 10.0, m0 = [0.9, 0.1, 0.0],
+                batch_size = 10, valid_size = 20, n_maxstep = 2,
+                seed = 42, verbose = false
+            )
             @test sol5 isa FBSDESolution
             @test isfinite(sol5.final_loss)
         end
@@ -378,7 +398,9 @@ else
     @testset "FBSDE extension stub guard" begin
         eq = SIRContactEquation(0.25, 0.1, 0.0, 0.5, 10.0, 1.0, [0.2, 1.0], [1.0, 0.7])
         @test_throws MissingBridgeExtensionError make_fbsde_model(3, 2)
-        @test_throws MissingBridgeExtensionError solve_fbsde_stackelberg(eq; n_maxstep=1,
-                                                                         verbose=false)
+        @test_throws MissingBridgeExtensionError solve_fbsde_stackelberg(
+            eq; n_maxstep = 1,
+            verbose = false
+        )
     end
 end

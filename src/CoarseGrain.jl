@@ -3,8 +3,10 @@ CoarseGrain: measure-weighted block-average coarse-graining of a `ProfunctorCoup
 along a partition of `1:P.K`, together with exact lumping-defect computation.
 =#
 
-function _validate_blocks(K_fine::Int, blocks::AbstractVector{<:AbstractVector{<:Integer}},
-                          m::AbstractVector{<:Real})
+function _validate_blocks(
+        K_fine::Int, blocks::AbstractVector{<:AbstractVector{<:Integer}},
+        m::AbstractVector{<:Real}
+    )
     isempty(blocks) && throw(InvalidGameNetError("Partition `blocks` must be non-empty"))
     seen = falses(K_fine)
     for (bi, B) in enumerate(blocks)
@@ -30,8 +32,10 @@ Measure-weighted block average of `P` over a valid partition `blocks` of `1:P.K`
 The coarse measure is the block mass `m_B = Σ_{l∈B} m_l`; the coarse profunctor is
 the mass-weighted average interaction `w_BC = (Σ_{k∈B,l∈C} m_k w(k,l) m_l) / (m_B m_C)`.
 """
-function coarse_grain(P::ProfunctorCoupling,
-                      blocks::AbstractVector{<:AbstractVector{<:Integer}})
+function coarse_grain(
+        P::ProfunctorCoupling,
+        blocks::AbstractVector{<:AbstractVector{<:Integer}}
+    )
     _validate_blocks(P.K, blocks, P.m)
     K = length(blocks)
     mB = Float64[sum(P.m[l] for l in B) for B in blocks]
@@ -49,9 +53,11 @@ end
 The measure-weighted block averages `c_B = (Σ_{l∈B} feature[l]·m_l) / m_B` of a
 per-group feature — the corresponding coarse-grained feature functor.
 """
-function block_feature(feature::AbstractVector,
-                       blocks::AbstractVector{<:AbstractVector{<:Integer}},
-                       m::AbstractVector)
+function block_feature(
+        feature::AbstractVector,
+        blocks::AbstractVector{<:AbstractVector{<:Integer}},
+        m::AbstractVector
+    )
     length(feature) == length(m) ||
         throw(DimensionMismatch("feature length $(length(feature)) != measure length $(length(m))"))
     _validate_blocks(length(m), blocks, m)
@@ -70,8 +76,10 @@ Returns `0.0` if and only if `P.w` is block-constant on `blocks`, in which case
 When `ResilienceCore` is loaded, `coarsening_bound(P, blocks)` wraps this defect in a
 `ResilienceCore.CoarseningBound`.
 """
-function coarsening_defect(P::ProfunctorCoupling,
-                           blocks::AbstractVector{<:AbstractVector{<:Integer}})
+function coarsening_defect(
+        P::ProfunctorCoupling,
+        blocks::AbstractVector{<:AbstractVector{<:Integer}}
+    )
     Pc = coarse_grain(P, blocks)
     max_dev = 0.0
     for (a, Ba) in enumerate(blocks), (b, Bb) in enumerate(blocks)
@@ -91,8 +99,10 @@ Treat a square weighted contact/adjacency matrix `A` (uniform node measure `1/n`
 fine coupling and coarse-grain it to `blocks` — an explicit network turned into a
 stochastic-block / graphon coupling.
 """
-function network_to_graphon(A::AbstractMatrix,
-                            blocks::AbstractVector{<:AbstractVector{<:Integer}})
+function network_to_graphon(
+        A::AbstractMatrix,
+        blocks::AbstractVector{<:AbstractVector{<:Integer}}
+    )
     n, nc = size(A)
     n == nc ||
         throw(InvalidGameNetError("Adjacency matrix A must be square, got $(size(A))"))

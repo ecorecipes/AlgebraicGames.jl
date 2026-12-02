@@ -13,8 +13,10 @@ struct ProfunctorCoupling
     K::Int
     w::Matrix{Float64}
     m::Vector{Float64}
-    function ProfunctorCoupling(K::Int, w::AbstractMatrix{<:Real},
-                                m::AbstractVector{<:Real})
+    function ProfunctorCoupling(
+            K::Int, w::AbstractMatrix{<:Real},
+            m::AbstractVector{<:Real}
+        )
         K >= 1 || throw(InvalidGameNetError("ProfunctorCoupling requires K >= 1, got $K"))
         size(w) == (K, K) ||
             throw(InvalidGameNetError("Profunctor matrix w must have size ($K, $K), got $(size(w))"))
@@ -54,7 +56,7 @@ end
 The continuum coend `Z(x) = ∫₀¹ kernel(x,y)·feature(y) dy`, evaluated by the
 midpoint rule on `n` cells. This is the `K → ∞` graphon limit of [`coend`](@ref).
 """
-function graphon_coend(kernel::Function, feature::Function, x::Real; n::Int=2000)
+function graphon_coend(kernel::Function, feature::Function, x::Real; n::Int = 2000)
     n >= 1 || throw(ArgumentError("Quadrature cells n must be >= 1, got $n"))
     h = 1.0 / n
     return h * sum(kernel(x, (l - 0.5) * h) * feature((l - 0.5) * h) for l in 1:n)

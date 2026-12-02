@@ -21,15 +21,19 @@ function _observation_lens_impl(ch::EM.ObservationChannel)
     return pure_lens(p -> L * collect(p), r -> Lt * collect(r))
 end
 
-function _surveillance_observed_mfg_impl(prob::MFGProblem, ch::EM.ObservationChannel;
-                                         state_projection::Function=identity,
-                                         obs_to_state::Function=identity)
+function _surveillance_observed_mfg_impl(
+        prob::MFGProblem, ch::EM.ObservationChannel;
+        state_projection::Function = identity,
+        obs_to_state::Function = identity
+    )
     obs_lens = _observation_lens_impl(ch)
-    wrapped_lens = Lens(m -> begin
-                            p = state_projection(m)
-                            y, back = obs_lens.run(p)
-                            (obs_to_state(y), back)
-                        end)
+    wrapped_lens = Lens(
+        m -> begin
+            p = state_projection(m)
+            y, back = obs_lens.run(p)
+            (obs_to_state(y), back)
+        end
+    )
     return observed_mfg(prob, wrapped_lens)
 end
 

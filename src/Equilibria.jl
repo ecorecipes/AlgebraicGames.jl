@@ -17,12 +17,16 @@ struct DiagnosticInfo{A}
     current_action::A
 end
 
-function DiagnosticInfo(player::String, is_equilibrium::Bool,
-                        current_payoff::Float64, optimal_payoff::Float64,
-                        optimal_action, current_action)
+function DiagnosticInfo(
+        player::String, is_equilibrium::Bool,
+        current_payoff::Float64, optimal_payoff::Float64,
+        optimal_action, current_action
+    )
     T = promote_type(typeof(optimal_action), typeof(current_action))
-    return DiagnosticInfo{T}(player, is_equilibrium, current_payoff, optimal_payoff,
-                             convert(T, optimal_action), convert(T, current_action))
+    return DiagnosticInfo{T}(
+        player, is_equilibrium, current_payoff, optimal_payoff,
+        convert(T, optimal_action), convert(T, current_action)
+    )
 end
 
 """
@@ -35,8 +39,10 @@ Check whether `strategies` form an equilibrium of `game`.
 - `state`: initial forward input (default: `nothing` for complete games)
 - `continuation`: backward payoff continuation function
 """
-function check_equilibrium(game::OpenGame, strategies::AbstractDict;
-                           state=nothing, continuation=(_ -> nothing))
+function check_equilibrium(
+        game::OpenGame, strategies::AbstractDict;
+        state = nothing, continuation = (_ -> nothing)
+    )
     ctx = Context(state, continuation)
     return game.evaluate(strategies, ctx)
 end
@@ -62,18 +68,23 @@ const is_nash_equilibrium = is_game_equilibrium
 
 Print a formatted summary of equilibrium diagnostics.
 """
-function print_diagnostics(diagnostics::AbstractVector{<:DiagnosticInfo}; io::IO=stdout)
+function print_diagnostics(diagnostics::AbstractVector{<:DiagnosticInfo}; io::IO = stdout)
     all_eq = all(d.is_equilibrium for d in diagnostics)
     println(io, "Equilibrium: ", all_eq ? "YES" : "NO")
     println(io, "-"^60)
     for d in diagnostics
         status = d.is_equilibrium ? "OK" : "NO"
-        @printf(io, "  [%s] %-15s  action=%-10s  payoff=%8.4f",
-                status, d.player, d.current_action, d.current_payoff)
+        @printf(
+            io, "  [%s] %-15s  action=%-10s  payoff=%8.4f",
+            status, d.player, d.current_action, d.current_payoff
+        )
         if !d.is_equilibrium
-            @printf(io, "  -> deviate to %-10s (payoff=%8.4f)",
-                    d.optimal_action, d.optimal_payoff)
+            @printf(
+                io, "  -> deviate to %-10s (payoff=%8.4f)",
+                d.optimal_action, d.optimal_payoff
+            )
         end
         println(io)
     end
+    return
 end

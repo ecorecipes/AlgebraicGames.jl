@@ -6,7 +6,7 @@ coupling, mean-field game solvers, and Lean 4.30 formal proofs (`proofs/`) in th
 
 ## Commands
 
-- Core tests (including `Aqua.test_all` and P0/P1 regression tests):
+- Core tests (including `Aqua.test_all`, `JET.test_package`, and P0/P1 regression tests):
   ```bash
   julia +1.13 --project=. -e 'using Pkg; Pkg.test()'
   ```
@@ -26,7 +26,7 @@ coupling, mean-field game solvers, and Lean 4.30 formal proofs (`proofs/`) in th
 
 ## Conventions
 
-- Julia `1.13`; formatting via `JuliaFormatter` v1 (`style = "yas"`).
+- Julia `1.13`; formatting via `Runic.jl` (`julia +1.13 --project=@runic -m Runic --inplace .`).
 - Structured exceptions subtype `AlgebraicGamesError` (`src/Errors.jl`); no bare `error(...)`.
 - Never shadow `Catlab.⊕` or clash with `ecorecipes` exports (`is_game_equilibrium`,
   `apply_institution`, `report_observation`, `update_game_belief`, `stratify_game_net`,

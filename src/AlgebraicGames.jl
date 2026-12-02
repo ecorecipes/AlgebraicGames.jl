@@ -50,7 +50,7 @@ include("Bridges.jl")
 
 # Structured exceptions
 export AlgebraicGamesError, GameInterfaceMismatchError, InvalidGameNetError,
-       EquilibriumCheckError, MissingBridgeExtensionError
+    EquilibriumCheckError, MissingBridgeExtensionError
 
 # Lenses
 export Lens, identity_lens, pure_lens, stateful_lens, payoff_lens
@@ -80,7 +80,7 @@ export reporting_channel, report_observation, update_game_belief, observed_mfg
 export StrategicVaccinationMFG, StrategicVaccinationSolution
 export solve_strategic_vaccination, sv_jump_time, sv_count_jumps
 export strategic_vaccination_datainformed, strategic_vaccination_single,
-       strategic_vaccination_incorp
+    strategic_vaccination_incorp
 export Institution, apply_institution, identity_institution, compose_institutions
 export vaccination_subsidy, distancing_guideline, information_campaign
 export StrategicVaccinationGame, strategic_vaccination_game, strategic_vaccination_game_net
@@ -117,7 +117,7 @@ export to_mfg_problem, to_stackelberg, add_leader!
 # Categorical Games (general framework)
 export Arena, tensor, unit_arena
 export GameForm, add_game_decision!, add_payoff!, arena, game_players,
-       player_decisions, player_actions
+    player_decisions, player_actions
 export OpenGameNet, boundary
 export DynamicGameNet, DynamicTransition, ControlLink
 export add_control_link!, ngame_states, game_state_index

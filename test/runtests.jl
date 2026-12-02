@@ -1,11 +1,9 @@
 using AlgebraicGames
-using Aqua
 using Test
 
 @testset "AlgebraicGames.jl" begin
-    @testset "Aqua package hygiene" begin
-        Aqua.test_all(AlgebraicGames; ambiguities=(recursive = false))
-    end
+    include("test_aqua.jl")
+    include("test_jet.jl")
 
     @testset "Lenses" begin
         # Identity lens
@@ -54,18 +52,18 @@ using Test
 
         # (D, D) is Nash equilibrium
         strat_dd = Dict("player1" => _ -> :D, "player2" => _ -> :D)
-        @test is_game_equilibrium(pd, strat_dd; state=(nothing, nothing))
+        @test is_game_equilibrium(pd, strat_dd; state = (nothing, nothing))
 
         # (C, C) is NOT Nash equilibrium
         strat_cc = Dict("player1" => _ -> :C, "player2" => _ -> :C)
-        @test !is_game_equilibrium(pd, strat_cc; state=(nothing, nothing))
+        @test !is_game_equilibrium(pd, strat_cc; state = (nothing, nothing))
 
         # (C, D) is NOT Nash equilibrium
         strat_cd = Dict("player1" => _ -> :C, "player2" => _ -> :D)
-        @test !is_game_equilibrium(pd, strat_cd; state=(nothing, nothing))
+        @test !is_game_equilibrium(pd, strat_cd; state = (nothing, nothing))
 
         # Check payoffs
-        diags = check_equilibrium(pd, strat_dd; state=(nothing, nothing))
+        diags = check_equilibrium(pd, strat_dd; state = (nothing, nothing))
         @test length(diags) == 2
         @test diags[1].current_payoff == 1.0  # P=1
         @test diags[2].current_payoff == 1.0
@@ -76,36 +74,40 @@ using Test
 
         # (A, A) is Nash equilibrium
         strat_aa = Dict("player1" => _ -> :A, "player2" => _ -> :A)
-        @test is_game_equilibrium(cg, strat_aa; state=(nothing, nothing))
+        @test is_game_equilibrium(cg, strat_aa; state = (nothing, nothing))
 
         # (B, B) is Nash equilibrium
         strat_bb = Dict("player1" => _ -> :B, "player2" => _ -> :B)
-        @test is_game_equilibrium(cg, strat_bb; state=(nothing, nothing))
+        @test is_game_equilibrium(cg, strat_bb; state = (nothing, nothing))
 
         # (A, B) is NOT Nash equilibrium
         strat_ab = Dict("player1" => _ -> :A, "player2" => _ -> :B)
-        @test !is_game_equilibrium(cg, strat_ab; state=(nothing, nothing))
+        @test !is_game_equilibrium(cg, strat_ab; state = (nothing, nothing))
     end
 
     @testset "Trust Game" begin
-        tg = trust_game(; endowment=10.0, multiplier=3.0, granularity=1.0)
+        tg = trust_game(; endowment = 10.0, multiplier = 3.0, granularity = 1.0)
 
         # SPE: investor sends 0, trustee returns 0
-        strat_spe = Dict("investor" => _ -> 0.0,
-                         "trustee" => _ -> 0.0)
-        @test is_game_equilibrium(tg, strat_spe; state=nothing)
+        strat_spe = Dict(
+            "investor" => _ -> 0.0,
+            "trustee" => _ -> 0.0
+        )
+        @test is_game_equilibrium(tg, strat_spe; state = nothing)
 
         # Cooperative: investor sends 10, trustee returns 10
         # This is NOT an equilibrium (trustee wants to keep everything)
-        strat_coop = Dict("investor" => _ -> 10.0,
-                          "trustee" => _ -> 10.0)
-        @test !is_game_equilibrium(tg, strat_coop; state=nothing)
+        strat_coop = Dict(
+            "investor" => _ -> 10.0,
+            "trustee" => _ -> 10.0
+        )
+        @test !is_game_equilibrium(tg, strat_coop; state = nothing)
     end
 
     @testset "SIR NPI Nash MFG" begin
         # Small problem for testing
-        prob = sir_npi_nash(; T=50.0, Δt=0.5)
-        sol = solve_nash_mfg(prob; maxiter=100, tol=1e-3)
+        prob = sir_npi_nash(; T = 50.0, Δt = 0.5)
+        sol = solve_nash_mfg(prob; maxiter = 100, tol = 1.0e-3)
 
         @test sol.converged
         @test sol.cost > 0
@@ -115,27 +117,27 @@ using Test
         peak_I = maximum(m[2] for m in sol.m_traj)
         @test peak_I < 0.5  # With distancing, peak should be controlled
         # Control should be non-negative
-        @test all(u[1] >= -1e-10 for u in sol.u_traj)
+        @test all(u[1] >= -1.0e-10 for u in sol.u_traj)
     end
 
     @testset "SIR NPI Social Optimum" begin
-        nash_prob = sir_npi_nash(; T=50.0, Δt=0.5)
-        so_prob = sir_npi_social_optimum(; T=50.0, Δt=0.5)
+        nash_prob = sir_npi_nash(; T = 50.0, Δt = 0.5)
+        so_prob = sir_npi_social_optimum(; T = 50.0, Δt = 0.5)
 
-        nash_sol = solve_nash_mfg(nash_prob; maxiter=100, tol=1e-3)
-        so_sol = solve_social_optimum(so_prob; maxiter=100, tol=1e-3)
+        nash_sol = solve_nash_mfg(nash_prob; maxiter = 100, tol = 1.0e-3)
+        so_sol = solve_social_optimum(so_prob; maxiter = 100, tol = 1.0e-3)
 
         @test nash_sol.converged
         @test so_sol.converged
 
         # Social optimum should have lower cost (PoA >= 1)
-        metrics = welfare_metrics(; nash=nash_sol, social_optimum=so_sol)
-        @test metrics.PoA >= 1.0 - 1e-6
+        metrics = welfare_metrics(; nash = nash_sol, social_optimum = so_sol)
+        @test metrics.PoA >= 1.0 - 1.0e-6
     end
 
     @testset "MFG as Lens" begin
-        prob = sir_npi_nash(; T=10.0, Δt=0.5)
-        sol = solve_nash_mfg(prob; maxiter=50, tol=1e-3)
+        prob = sir_npi_nash(; T = 10.0, Δt = 0.5)
+        sol = solve_nash_mfg(prob; maxiter = 50, tol = 1.0e-3)
         lens = mfg_as_lens(prob, sol.u_traj)
 
         # Run forward
