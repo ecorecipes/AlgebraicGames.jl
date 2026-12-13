@@ -397,18 +397,14 @@ function averted_distribution(d::OffspringDistribution; maxsize::Int = 200, M::I
     Rc = mean_Rc(d)
     Rc <= 0.0 && return [1.0; zeros(maxsize - 1)]
 
-    # For Rc ≤ 1: no overdetermination; use unconditional total progeny GF
-    # For Rc > 1: use corrected GF accounting for overdetermination
+    # For Rc ≤ 1: no overdetermination; use unconditional total progeny GF (escape prob = 1)
+    # For Rc > 1: an offspring infection is averted iff the individual would otherwise escape
+    # the large epidemic, which occurs with probability p_escape = 1 - A(Rc) (equal to the
+    # extinction probability q for Poisson offspring), giving subcritical mean R∞ = Rc * (1 - A) < 1.
     if Rc <= 1.0
         psuc = 1.0  # all descendants count as "averted"
     else
-        q = 0.0
-        for _ in 1:100_000
-            q_new = pgf(d, q)
-            abs(q_new - q) < 1.0e-14 && break
-            q = q_new
-        end
-        psuc = 1.0 - q
+        psuc = 1.0 - attack_rate(Rc)
     end
 
     # Fourier inversion: evaluate Ω on M-th roots of unity scaled by r.

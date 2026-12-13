@@ -273,13 +273,17 @@
         @test dist_sub[1] ≈ exp(-0.5) atol = 0.02  # P(0 averted)
         @test sum(dist_sub) > 0.95  # most mass captured
 
-        # Rc > 1: non-trivial distribution
-        dist_p = averted_distribution(PoissonOffspring(2.0); maxsize = 50, M = 512)
+        # Rc > 1: AlgebraicGames-001 — proper (non-defective) distribution with escape probability 1 - A(Rc)
+        dist_p = averted_distribution(PoissonOffspring(2.0); maxsize = 150, M = 512)
         @test all(dist_p .>= -1.0e-10)  # non-negative
-        @test sum(dist_p) > 0.3  # reasonable mass captured (tail may extend beyond maxsize)
+        @test sum(dist_p) ≈ 1.0 atol = 1.0e-6
+        mean_averted = sum((s - 1) * dist_p[s] for s in eachindex(dist_p))
+        @test mean_averted ≈ averted_by_isolation(2.0) atol = 1.0e-5
+        @test mean_averted ≈ 0.684567 atol = 1.0e-4
 
-        # NB distribution: heavier tail (more mass at 0 averted)
-        dist_nb = averted_distribution(NegBinomialOffspring(2.0, 0.16); maxsize = 50, M = 512)
+        # NB distribution: heavier tail (more mass at 0 averted) and still proper
+        dist_nb = averted_distribution(NegBinomialOffspring(2.0, 0.16); maxsize = 150, M = 512)
+        @test sum(dist_nb) ≈ 1.0 atol = 1.0e-3
         @test dist_nb[1] > dist_p[1]  # more probability of 0 averted with NB
     end
 
