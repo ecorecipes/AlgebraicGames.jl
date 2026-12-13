@@ -139,8 +139,8 @@ apply a vaccination subsidy and a stricter distancing guideline, compose
 them, and read off the welfare effect by re-solving.
 
 ``` julia
-policy = vaccination_subsidy(rate = 0.5) ⊕ distancing_guideline(level = 0.8)
-governed = apply(policy, model)
+policy = compose_institutions(vaccination_subsidy(rate = 0.5), distancing_guideline(level = 0.8))
+governed = apply_institution(policy, model)
 gsol = solve_strategic_vaccination(governed; T = 60.0, Δt = 0.05, damping = 0.5)
 
 peak(s) = [maximum(s.p[t][k, 2] for t in eachindex(s.p)) for k in 1:6]
