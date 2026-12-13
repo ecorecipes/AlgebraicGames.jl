@@ -9,8 +9,8 @@ epidemic ethics is whether these costs are justified: does compliance
 protect only the individual, or does it generate substantial positive
 externalities?
 
-This vignette implements the mathematical framework of [Miller, Boni &
-Bernstein (2023)](https://doi.org/10.1126/sciadv.abn7153), which uses
+This vignette implements the mathematical framework of [Roberts, Jamrozik,
+Heriot, Selgelid & Miller (2023)](https://doi.org/10.1126/sciadv.abn7153), which uses
 branching process theory to quantify the direct and indirect benefits of
 three interventions:
 
@@ -417,7 +417,7 @@ This vignette demonstrated the `EthicalEpidemics` framework in
 4.  **Measures the Price of Anarchy** — the welfare cost of
     decentralised, self-interested decisions.
 
-Key findings (following Miller et al. 2023):
+Key findings (following Roberts et al. 2023):
 
 - Vaccination always averts $\geq 1$ infection for $R_c > 1$
   (approaching 2 as $R_c \to 1^+$).
@@ -430,7 +430,5 @@ Key findings (following Miller et al. 2023):
 
 ### References
 
-Miller, J. C., Boni, M. F., & Bernstein, R. (2023). Mathematical models
-facilitate ethical policy making by quantifying impact of compliance
-with public health measures. *Science Advances*, 9(18), eabn7153.
+Roberts, D., Jamrozik, E., Heriot, G. S., Selgelid, M. J., & Miller, J. C. (2023). Quantifying the impact of individual and collective compliance with infection control measures for ethical public health policy. *Science Advances*, 9(18), eabn7153.
 [DOI](https://doi.org/10.1126/sciadv.abn7153)

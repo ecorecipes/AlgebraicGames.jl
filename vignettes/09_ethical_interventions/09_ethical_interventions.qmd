@@ -336,7 +336,7 @@ This vignette demonstrated the `EthicalEpidemics` framework in `AlgebraicGames.j
 3. **Frames compliance as a game**, computing Nash equilibria and social optima.
 4. **Measures the Price of Anarchy** — the welfare cost of decentralised, self-interested decisions.
 
-Key findings (following Miller et al. 2023):
+Key findings (following Roberts et al. 2023):
 
 - Vaccination always averts $\geq 1$ infection for $R_c > 1$ (approaching 2 as $R_c \to 1^+$).
 - Isolation is a *pure public good* — the private benefit is zero, so voluntary compliance is zero at Nash equilibrium.
