@@ -105,6 +105,24 @@ isol   = solve_strategic_vaccination(incorp; T=100.0, Δt=100/9999)
 gg     = strategic_vaccination_graphon(incorp)
 ```
 
+## Vignettes
+
+Eleven executed Quarto tutorials live under `vignettes/` and are published under `Tutorials` in the documentation (`docs/src/tutorials/`):
+
+| # | Vignette | Topics |
+|---|----------|--------|
+| 01 | [Lenses: Bidirectional Computation Primitives](vignettes/01_lenses/01_lenses.md) | Parametric lenses (`Lens`), sequential/parallel composition (`⋅`, `⊗`), and lens laws |
+| 02 | [Classic Games and Composition](vignettes/02_classic_games/02_classic_games.md) | Open games, Nash & subgame-perfect equilibria, simultaneous and sequential composition |
+| 03 | [Game Nets: Schema-Based Game Construction](vignettes/03_game_nets/03_game_nets.md) | Catlab ACSet game schemas (`GameNetACSet`), cospan composition, and automatic ODE/costate generation |
+| 04 | [Epidemic Games: Nash, Social Optimum, and Stackelberg](vignettes/04_epidemic_games/04_epidemic_games.md) | SIR NPI mean-field games, Price of Anarchy, and leader–follower Stackelberg regulation |
+| 05 | [Optimal Control with JuMP: Lockdown, Vaccination, Flattening](vignettes/05_optimal_control/05_optimal_control.md) | Direct NLP transcription with JuMP/Ipopt for epidemic lockdown and vaccination control |
+| 06 | [Validation: Forward-Backward Sweep vs JuMP for Nash and Social Optimum](vignettes/06_validation/06_validation.md) | Cross-validation of schema-generated indirect FB-sweep solvers against direct JuMP/Ipopt benchmarks |
+| 07 | [Vaccination Games: Nash, Social Optimum, and Finite-N](vignettes/07_vaccination_games/07_vaccination_games.md) | Bang-bang SIR vaccination MFGs, Price of Anarchy, and finite-$N$ dynamic-programming convergence |
+| 08 | [Stochastic FBSDE Stackelberg Solver for Epidemic Games](vignettes/08_fbsde_stackelberg/08_fbsde_stackelberg.md) | Neural particle FBSDE solver (`Lux.jl`/`Enzyme.jl`) for stochastic SIR and SEIRD Stackelberg MFGs |
+| 09 | [Ethical Interventions: Quantifying Compliance Benefits](vignettes/09_ethical_interventions/09_ethical_interventions.md) | Branching-process quarantine, isolation, and vaccination externalities (Roberts et al. 2023) |
+| 10 | [SIR Dynamics and Ethical Interventions](vignettes/10_sir_ethical/10_sir_ethical.md) | Coupling SIR epidemic trajectories with compliance-game welfare and intervention timing |
+| 11 | [A Compositional Pipeline for Strategic Epidemic Modelling](vignettes/11_compositional_pipeline/11_compositional_pipeline.md) | End-to-end pipeline: profunctor coends, coarse-graining, stratification, institutions, partial observation, and Banach certificates |
+
 ## References
 
 - Ghani, Hedges, Winschel & Zahn (2018), *Compositional Game Theory*

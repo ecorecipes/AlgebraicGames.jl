@@ -93,7 +93,7 @@ optimize!(so_m)
 ```{julia}
 nash_fb = solve_nash_mfg(
     acset_to_mfg_problem(game, init; T=T, Δt=Δt, type=:nash, player=:individual);
-    maxiter=300, tol=1e-5)
+    maxiter=300, tol=1e-6)
 ```
 
 ```{julia}
@@ -179,7 +179,9 @@ PoA = cost_nash_j / cost_so_j
 println("Welfare: SO($(round(cost_so_j,digits=4))) ≤ Stack($(round(cost_stack_j,digits=4))) ≤ Nash($(round(cost_nash_j,digits=4))), PoA=$(round(PoA,digits=4))")
 
 if err_so < 1e-4 && err_nash < 1e-4
-    println("\n✓ Both methods agree — FB sweep validated for Nash and Social Optimum.")
+    println("\n✓ Both methods agree (< 1e-4 relative error) — FB sweep validated for Nash and Social Optimum.")
+else
+    error("Cross-validation exceeded 1e-4 tolerance: err_so=$err_so, err_nash=$err_nash")
 end
 ```
 

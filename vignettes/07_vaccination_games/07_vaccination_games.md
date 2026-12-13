@@ -44,15 +44,19 @@ vaccination rate $v(t) \in [0, v_{\max}]$. Vaccination moves
 susceptibles directly to the recovered/immune compartment at rate
 $v(t)$:
 
-$$\begin{aligned}
+$$
+\begin{aligned}
 \dot{S} &= -\beta S I - v S \\
 \dot{I} &= \beta S I - \gamma I \\
 \dot{R} &= \gamma I + v S
-\end{aligned}$$
+\end{aligned}
+$$
 
 The individual cost trades off infection risk against vaccination cost:
 
-$$J = \int_0^T \big[ c_I \cdot I(t) + c_v \cdot v(t) \big] \, dt$$
+$$
+J = \int_0^T \big[ c_I \cdot I(t) + c_v \cdot v(t) \big] \, dt
+$$
 
 Because the cost is *linear* in $v$, the optimal policy is
 **bang-bang**: vaccinate at the maximum rate whenever the marginal
@@ -60,9 +64,13 @@ benefit of vaccination exceeds its cost, and do not vaccinate otherwise.
 
 ### Calibration
 
-We use the parameters from [Laguzet & Turinici
-(2015)](https://doi.org/10.1007/s00285-015-0880-2), scaled so that the
-epidemic evolves over a unit time horizon:
+We use the rate parameters from [Laguzet & Turinici
+(2015)](https://doi.org/10.1007/s00285-015-0880-2) and [Doncel, Gast &
+Gaujal (2022)](https://doi.org/10.1016/j.ejor.2021.08.046), scaled to a
+unit time horizon (1 year), starting from an ongoing epidemic
+($S_0 = 0.6$, $I_0 = 0.2$, $R_0^{\text{init}} = 0.2$) where both the
+Nash and Social Optimum admit pure-strategy bang-bang threshold
+equilibria:
 
 ``` julia
 β = 73.0     # transmission rate
@@ -71,8 +79,8 @@ c_I = 36.5   # cost of being infected (per unit time)
 c_v = 0.5    # cost of vaccination (per unit time)
 v_max = 10.0 # maximum vaccination rate
 T = 1.0      # time horizon
-S0 = 0.99    # initial fraction susceptible
-I0 = 0.01    # initial fraction infected
+S0 = 0.6     # initial fraction susceptible
+I0 = 0.2     # initial fraction infected
 println("R₀ = $(β/γ)")
 ```
 
@@ -85,19 +93,21 @@ vaccinate, taking the population-level infection trajectory $I(t)$ as
 given. The value function $J_S(t)$ for a susceptible satisfies a
 backward ODE; the optimal policy is:
 
-$$v^*(t) = \begin{cases} v_{\max} & \text{if } J_S(t) > c_v \\ 0 & \text{otherwise} \end{cases}$$
+$$
+v^*(t) = \begin{cases} v_{\max} & \text{if } J_S(t) > c_v \\ 0 & \text{otherwise} \end{cases}
+$$
 
 Intuitively, an agent vaccinates when the future cost of remaining
 susceptible exceeds the vaccination cost.
 
 ``` julia
 nash_prob = sir_vaccination_nash(; β, γ, c_I, c_v, v_max, T, S0=S0, I0=I0)
-nash_sol = solve_nash_mfg(nash_prob; damping=0.0, maxiter=200)
+nash_sol = solve_nash_mfg(nash_prob; damping=1.0, maxiter=50, tol=1e-8)
 println("Nash: converged=$(nash_sol.converged), cost=$(round(nash_sol.cost, digits=6)), " *
         "iterations=$(nash_sol.iterations)")
 ```
 
-    Nash: converged=false, cost=0.80041, iterations=200
+    Nash: converged=true, cost=0.580867, iterations=8
 
 The Nash policy switches from vaccinating ($v = v_{\max}$) to not
 vaccinating ($v = 0$) at a specific **switch time** $t^*$:
@@ -110,25 +120,25 @@ if nash_switch !== nothing
 end
 ```
 
-    Nash switch time: t* ≈ 0.0
+    Nash switch time: t* ≈ 0.0246
 
 ## Social optimum
 
 A social planner who internalises the externality solves a different
 backward equation. The key difference is that the planner accounts for
 the fact that vaccinating one susceptible individual benefits *all*
-remaining susceptibles (by reducing transmission). This leads to a
-different switch time — typically earlier, since the planner values the
-herd immunity benefit.
+remaining susceptibles (by reducing transmission). This leads to a later
+switch time — the planner continues vaccinating longer to capture the
+herd-immunity benefit.
 
 ``` julia
 so_prob = sir_vaccination_social_optimum(; β, γ, c_I, c_v, v_max, T, S0=S0, I0=I0)
-so_sol = solve_nash_mfg(so_prob; damping=0.0, maxiter=200)
+so_sol = solve_social_optimum(so_prob; damping=1.0, maxiter=50, tol=1e-8)
 println("Social Optimum: converged=$(so_sol.converged), cost=$(round(so_sol.cost, digits=6)), " *
         "iterations=$(so_sol.iterations)")
 ```
 
-    Social Optimum: converged=false, cost=0.80041, iterations=200
+    Social Optimum: converged=true, cost=0.575056, iterations=7
 
 ``` julia
 so_switch = findfirst(v -> v[1] < v_max / 2, so_sol.u_traj)
@@ -137,7 +147,7 @@ if so_switch !== nothing
 end
 ```
 
-    Social Optimum switch time: t* ≈ 0.0
+    Social Optimum switch time: t* ≈ 0.0415
 
 ## Welfare comparison
 
@@ -153,17 +163,18 @@ println("  Social Optimum cost: $(round(so_sol.cost, digits=6))")
 println("  Welfare gap:         $(round(nash_sol.cost - so_sol.cost, digits=6))")
 ```
 
-    Price of Anarchy: 1.0
-      Nash cost:           0.80041
-      Social Optimum cost: 0.80041
-      Welfare gap:         0.0
+    Price of Anarchy: 1.0101
+      Nash cost:           0.580867
+      Social Optimum cost: 0.575056
+      Welfare gap:         0.005812
 
 ### Trajectory comparison
 
 ``` julia
 ts = range(0, T, length=n_steps + 1)
 p1 = plot(ts, [m[2] for m in nash_sol.m_traj], label="Nash", lw=2,
-          xlabel="Time", ylabel="Infected (I)", title="Infection trajectories")
+          xlabel="Time", ylabel="Infected (I)", title="Infection trajectories",
+          xlims=(0, 0.25))
 plot!(p1, ts, [m[2] for m in so_sol.m_traj], label="Social Optimum", lw=2, ls=:dash)
 
 # Find uncontrolled trajectory for reference
@@ -177,11 +188,11 @@ p1
 
 ``` julia
 # Thin the control trajectory for a cleaner plot
-stride = max(1, n_steps ÷ 500)
+stride = max(1, n_steps ÷ 1000)
 ts_ctrl = ts[1:stride:end-1]
 p2 = plot(ts_ctrl, [nash_sol.u_traj[i][1] for i in 1:stride:n_steps],
           label="Nash", lw=2, xlabel="Time", ylabel="Vaccination rate v(t)",
-          title="Vaccination policies", ylim=(-0.5, v_max + 0.5))
+          title="Vaccination policies", xlims=(0, 0.08), ylim=(-0.5, v_max + 0.5))
 plot!(p2, ts_ctrl, [so_sol.u_traj[i][1] for i in 1:stride:n_steps],
       label="Social Optimum", lw=2, ls=:dash)
 p2
@@ -211,8 +222,8 @@ println("Social Optimum: vaccination=$(round(so_vax_cost, digits=4)), " *
         "infection=$(round(so_inf_cost, digits=4)), total=$(round(so_vax_cost + so_inf_cost, digits=4))")
 ```
 
-    Nash:           vaccination=0.0, infection=0.8004, total=0.8004
-    Social Optimum: vaccination=0.0, infection=0.8004, total=0.8004
+    Nash:           vaccination=0.0553, infection=0.5256, total=0.5809
+    Social Optimum: vaccination=0.0784, infection=0.4967, total=0.5751
 
 The social planner spends *more* on vaccination but saves *much more* on
 infection, resulting in a net gain.
@@ -242,58 +253,74 @@ println("Finite-N Nash (N=$N): converged=$(eq_result.converged), " *
 
     Finite-N Nash (N=10): converged=true, iterations=28
 
-The initial susceptible value gives the expected cost for a susceptible
-agent at time 0 in the equilibrium:
+The initial state matching $(S_0, I_0) = (0.6, 0.2)$ at $N = 10$ is
+$(m_S, m_I) = (6, 2)$ (within the valid simplex $m_S + m_I \le N$).
+Combining the susceptible and infected per-agent values gives the
+population-average Nash cost:
 
 ``` julia
-# Value at the initial state: all N agents start susceptible except 1 infected
-# (but we use the S0=0.99 initial proportions for N=10 → 10 susceptible, 0 infected approximately)
-# For N=10 with S0=0.99, I0=0.01: mS=10, mI=0 (approximately)
-# More realistically, look at representative states
-Js_init = eq_result.susceptible_values[1, N + 1, 2]  # t=0, mS=N, mI=1
-println("Expected cost for a susceptible (mS=$N, mI=1): $(round(Js_init, digits=6))")
+mS0 = round(Int, S0 * N)
+mI0 = round(Int, I0 * N)
+Js_init = eq_result.susceptible_values[1, mS0 + 1, mI0 + 1]
+Ji_init = eq_result.infected_values[1, mS0 + 1, mI0 + 1]
+nash_pop_init = (mS0 * Js_init + mI0 * Ji_init) / N
+println("Susceptible value Js (mS=$mS0, mI=$mI0):        $(round(Js_init, digits=6))")
+println("Population-average Nash cost (mS=$mS0, mI=$mI0): $(round(nash_pop_init, digits=6))")
 ```
 
-    Expected cost for a susceptible (mS=10, mI=1): 0.0
+    Susceptible value Js (mS=6, mI=2):        0.502696
+    Population-average Nash cost (mS=6, mI=2): 0.501618
 
 ### Social optimum (finite-N)
 
 ``` julia
 so_result = sir_vaccination_finite_n_social_optimum(N; β, γ, c_I, c_v, v_max, T)
-V_so = so_result.values[1, N + 1, 2]  # same initial state
-println("Social optimum value (mS=$N, mI=1): $(round(V_so, digits=6))")
+V_so = so_result.values[1, mS0 + 1, mI0 + 1]
+println("Social optimum value (mS=$mS0, mI=$mI0):         $(round(V_so, digits=6))")
 ```
 
-    Social optimum value (mS=10, mI=1): 0.0
+    Social optimum value (mS=6, mI=2):         0.480025
 
 ### Convergence to the mean field
 
-As $N$ grows, the finite-$N$ equilibrium costs should converge to the
-mean-field Nash equilibrium cost. We demonstrate this by computing the
-finite-$N$ Nash equilibrium for increasing $N$:
+As $N$ grows, the finite-$N$ population-average Nash and Social Optimum
+costs converge toward their mean-field limits. Using multiples of 5 so
+$(m_S, m_I) = (0.6N, 0.2N)$ is exact at every $N$:
 
 ``` julia
-Ns = [5, 10, 20, 50]
+Ns = [5, 10, 15, 20]
 finite_costs = Float64[]
 finite_so_costs = Float64[]
 
 for n in Ns
     eq_n = sir_vaccination_finite_n_equilibrium(n; β, γ, c_I, c_v, v_max, T)
-    # Cost at state approximately matching S0=0.99, I0=0.01
-    # Use mS = n-1, mI = 1 as a reference state
-    mS = min(n, n - 1)
-    push!(finite_costs, eq_n.susceptible_values[1, mS + 1, 2])
+    mS = round(Int, S0 * n)
+    mI = round(Int, I0 * n)
+    js_n = eq_n.susceptible_values[1, mS + 1, mI + 1]
+    ji_n = eq_n.infected_values[1, mS + 1, mI + 1]
+    push!(finite_costs, (mS * js_n + mI * ji_n) / n)
 
     so_n = sir_vaccination_finite_n_social_optimum(n; β, γ, c_I, c_v, v_max, T)
-    push!(finite_so_costs, so_n.values[1, mS + 1, 2])
+    push!(finite_so_costs, so_n.values[1, mS + 1, mI + 1])
+    println("N=$n (mS=$mS, mI=$mI): converged=$(eq_n.converged), " *
+            "Nash=$(round(finite_costs[end], digits=5)), " *
+            "SO=$(round(finite_so_costs[end], digits=5)), " *
+            "PoA=$(round(finite_costs[end] / finite_so_costs[end], digits=4))")
 end
 ```
 
+    N=5 (mS=3, mI=1): converged=true, Nash=0.45468, SO=0.42666, PoA=1.0657
+    N=10 (mS=6, mI=2): converged=true, Nash=0.50162, SO=0.48002, PoA=1.045
+    N=15 (mS=9, mI=3): converged=true, Nash=0.52579, SO=0.50666, PoA=1.0378
+    N=20 (mS=12, mI=4): converged=true, Nash=0.53982, SO=0.52227, PoA=1.0336
+
 ``` julia
 p3 = plot(Ns, finite_costs, marker=:circle, lw=2, label="Finite-N Nash",
-          xlabel="N (population size)", ylabel="Expected cost",
+          xlabel="N (population size)", ylabel="Population-average cost",
           title="Convergence to mean-field limit")
 plot!(p3, Ns, finite_so_costs, marker=:square, lw=2, ls=:dash, label="Finite-N Social Optimum")
+hline!(p3, [nash_sol.cost], ls=:dot, lw=1.5, color=:steelblue, label="MFG Nash")
+hline!(p3, [so_sol.cost], ls=:dot, lw=1.5, color=:darkorange, label="MFG Social Optimum")
 p3
 ```
 

@@ -292,18 +292,19 @@ end
     end
 
     # --- Full-solve agreement (the meaningful end-to-end check) ---
-    # Nash: the generic backward computes J_I numerically (driver c_I - γ·J_I),
-    # which equals the hand-coded analytical J_I up to Euler error → tiny gap.
+    # Nash: after filtering exit transitions by source compartment, both generic
+    # and hand-coded formulations use the same analytical J_I and apply control
+    # costs only to compartments exiting through that control → exact agreement.
     gp = to_mfg_problem(g; T = T, Δt = Δt, type = :nash, player = :individual)
     gsol = solve_nash_mfg(gp; maxiter = 300, tol = 1.0e-8)
     hp = sir_npi_nash(; β = β, γ = γ, c_I = c_I, c_u = c_u, T = T, Δt = Δt)
     hsol = solve_nash_mfg(hp; maxiter = 300, tol = 1.0e-8)
     @test gsol.converged && hsol.converged
-    @test abs(gsol.cost - hsol.cost) / hsol.cost < 1.0e-3
+    @test abs(gsol.cost - hsol.cost) / hsol.cost < 1.0e-12
     @test maximum(
         abs(gsol.u_traj[t][1] - hsol.u_traj[t][1])
             for t in eachindex(gsol.u_traj)
-    ) < 1.0e-2
+    ) < 1.0e-12
 
     # SO: same numeric costate on both sides → machine-precision agreement.
     gso = to_mfg_problem(g; T = T, Δt = Δt, type = :social_optimum)

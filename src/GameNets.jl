@@ -300,6 +300,13 @@ function _transition_source_target(tr::Transition)
     throw(InvalidGameNetError("Transition $(tr.name) must have exactly one source and one target compartment; got $(sources) -> $(targets)"))
 end
 
+function _exit_transitions(g::EpiGameNet, comp::Symbol)
+    return filter(outgoing_transitions(g, comp)) do tr
+        source_comp, _ = _transition_source_target(tr)
+        return source_comp == comp
+    end
+end
+
 function _transition_rate(
         g::EpiGameNet, tr::Transition, m, get_control_value::Function;
         skip_control::Union{Symbol, Nothing} = nothing,
@@ -384,9 +391,6 @@ For each compartment j, the backward equation is:
 Compartments with a single linear exit and constant cost get analytical solutions.
 """
 function generate_nash_backward(g::EpiGameNet, player::Symbol, T::Float64, Δt::Float64)
-    nc = ncompartments(g)
-    n_steps = round(Int, T / Δt)
-    ts = range(0.0, T; length = n_steps + 1)
     controls = _unique_controls(g)
     control_index = Dict(ctrl.name => idx for (idx, ctrl) in enumerate(controls))
     player_ctrls = player_controls(g, player)
@@ -407,51 +411,18 @@ function generate_nash_backward(g::EpiGameNet, player::Symbol, T::Float64, Δt::
         end
     end
 
-    # Identify analytical compartments:
-    # 1. Absorbing zero-cost compartments (no outgoing transitions, no state cost) have J ≡ 0.
-    # 2. Single uncontrolled linear exit directly into an absorbing zero-cost compartment has
-    #    closed-form J(t) = cost / exit_rate * (1 - exp(-exit_rate * (T - t))).
-    # (Compartments exiting into non-absorbing states, e.g. E -> I in SEIR, must integrate numerically.)
-    absorbing_zero = Set{Symbol}()
-    analytical = Dict{Int, Vector{Float64}}()
-    for (j, comp) in enumerate(g.compartments)
-        out_tr = outgoing_transitions(g, comp)
-        if isempty(out_tr) && !haskey(state_costs, comp)
-            push!(absorbing_zero, comp)
-            analytical[j] = zeros(n_steps + 1)
-        end
-    end
-    for (j, comp) in enumerate(g.compartments)
-        haskey(analytical, j) && continue
-        out_tr = outgoing_transitions(g, comp)
-        if length(out_tr) == 1
-            tr = out_tr[1]
-            ctrls = transition_controls(g, tr.name)
-            if length(tr.inputs) == 1 && tr.inputs[1] == comp && isempty(ctrls) &&
-                    length(tr.outputs) == 1 && (tr.outputs[1] in absorbing_zero)
-                exit_rate = tr.rate
-                cost = get(state_costs, comp, 0.0)
-                if exit_rate > 0
-                    J_pre = [
-                        cost / exit_rate * (1 - exp(-exit_rate * (T - ts[t])))
-                            for t in 1:(n_steps + 1)
-                    ]
-                    analytical[j] = J_pre
-                end
-            end
-        end
-    end
+    analytical = _precompute_analytical(g, player, T, Δt)
 
-    # Map each compartment to player controls that act on its outgoing transitions
+    # Map each compartment to player controls that act on its exit transitions
     comp_ctrls = Dict{Symbol, Vector{Control}}()
     for comp in g.compartments
-        out_names = Set(tr.name for tr in outgoing_transitions(g, comp))
+        exit_names = Set(tr.name for tr in _exit_transitions(g, comp))
         matched = [
             ctrl
                 for ctrl in player_ctrls
                 if any(
                     c.name == ctrl.name && c.player == player &&
-                    (c.transition in out_names)
+                    (c.transition in exit_names)
                     for c in g.controls
                 )
         ]
@@ -709,7 +680,7 @@ function _precompute_analytical(g::EpiGameNet, player::Symbol, T::Float64, Δt::
     absorbing_zero = Set{Symbol}()
     analytical = Dict{Int, Vector{Float64}}()
     for (j, comp) in enumerate(g.compartments)
-        out_tr = outgoing_transitions(g, comp)
+        out_tr = _exit_transitions(g, comp)
         if isempty(out_tr) && !haskey(state_costs, comp)
             push!(absorbing_zero, comp)
             analytical[j] = zeros(n_steps + 1)
@@ -717,7 +688,7 @@ function _precompute_analytical(g::EpiGameNet, player::Symbol, T::Float64, Δt::
     end
     for (j, comp) in enumerate(g.compartments)
         haskey(analytical, j) && continue
-        out_tr = outgoing_transitions(g, comp)
+        out_tr = _exit_transitions(g, comp)
         if length(out_tr) == 1
             tr = out_tr[1]
             ctrls = transition_controls(g, tr.name)
@@ -894,6 +865,20 @@ function generate_nash_backward_with_leader(g, follower, leader, λ_traj, T, Δt
         end
     end
 
+    comp_ctrls = Dict{Symbol, Vector{Control}}()
+    for comp in g.compartments
+        exit_names = Set(tr.name for tr in _exit_transitions(g, comp))
+        comp_ctrls[comp] = [
+            ctrl
+                for ctrl in follower_ctrls
+                if any(
+                    c.name == ctrl.name && c.player == follower &&
+                    (c.transition in exit_names)
+                    for c in g.controls
+                )
+        ]
+    end
+
     return (m, J_next, u, t) -> begin
         length(u) == length(follower_ctrls) ||
             throw(DimensionMismatch("Expected $(length(follower_ctrls)) follower controls, got $(length(u))"))
@@ -907,7 +892,7 @@ function generate_nash_backward_with_leader(g, follower, leader, λ_traj, T, Δt
                 continue
             end
             driver = get(state_costs, comp, 0.0)
-            for ctrl in follower_ctrls
+            for ctrl in comp_ctrls[comp]
                 cw = get(ctrl_costs, ctrl.name, 0.0)
                 if cw > 0
                     driver += 0.5 * cw * u[follower_index[ctrl.name]]^2

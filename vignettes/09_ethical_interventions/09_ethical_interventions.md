@@ -9,8 +9,9 @@ epidemic ethics is whether these costs are justified: does compliance
 protect only the individual, or does it generate substantial positive
 externalities?
 
-This vignette implements the mathematical framework of [Roberts, Jamrozik,
-Heriot, Selgelid & Miller (2023)](https://doi.org/10.1126/sciadv.abn7153), which uses
+This vignette implements the mathematical framework of [Roberts,
+Jamrozik, Heriot, Selgelid & Miller
+(2023)](https://www.science.org/doi/10.1126/sciadv.abn7153), which uses
 branching process theory to quantify the direct and indirect benefits of
 three interventions:
 
@@ -373,7 +374,7 @@ println("Social isolation compliance: ", social_compliance(game_iso))
 ```
 
     Nash isolation compliance: 0.0
-    Social isolation compliance: 0.5999999999999999
+    Social isolation compliance: 0.6
 
 The Nash equilibrium is zero compliance (no rational agent would
 isolate), while the social optimum may be positive. This perfectly
@@ -430,5 +431,8 @@ Key findings (following Roberts et al. 2023):
 
 ### References
 
-Roberts, D., Jamrozik, E., Heriot, G. S., Selgelid, M. J., & Miller, J. C. (2023). Quantifying the impact of individual and collective compliance with infection control measures for ethical public health policy. *Science Advances*, 9(18), eabn7153.
-[DOI](https://doi.org/10.1126/sciadv.abn7153)
+Roberts, D., Jamrozik, E., Heriot, G. S., Selgelid, M. J., & Miller, J.
+C. (2023). Quantifying the impact of individual and collective
+compliance with infection control measures for ethical public health
+policy. *Science Advances*, 9(18), eabn7153.
+[Link](https://www.science.org/doi/10.1126/sciadv.abn7153)
