@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>Ethical Interventions: Quantifying Compliance Benefits · AlgebraicGames.jl</title><meta name="title" content="Ethical Interventions: Quantifying Compliance Benefits · AlgebraicGames.jl"/><meta property="og:title" content="Ethical Interventions: Quantifying Compliance Benefits · AlgebraicGames.jl"/><meta property="twitter:title" content="Ethical Interventions: Quantifying Compliance Benefits · AlgebraicGames.jl"/><meta name="description" content="Documentation for AlgebraicGames.jl."/><meta property="og:description" content="Documentation for AlgebraicGames.jl."/><meta property="twitter:description" content="Documentation for AlgebraicGames.jl."/><meta property="og:url" content="https://ecorecipes.github.io/AlgebraicGames.jl/tutorials/09_ethical_interventions/"/><meta property="twitter:url" content="https://ecorecipes.github.io/AlgebraicGames.jl/tutorials/09_ethical_interventions/"/><link rel="canonical" href="https://ecorecipes.github.io/AlgebraicGames.jl/tutorials/09_ethical_interventions/"/><script data-outdated-warner src="../../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="../.."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../../assets/documenter.js"></script><script src="../../search_index.js"></script><script src="../../siteinfo.js"></script><script src="../../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../../">AlgebraicGames.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../../">Home</a></li><li><a class="tocitem" href="../../architecture/">Architecture &amp; ecorecipes Integration</a></li><li><span class="tocitem">Tutorials</span><ul><li><a class="tocitem" href="../01_lenses/">Lenses: Bidirectional Computation Primitives</a></li><li><a class="tocitem" href="../02_classic_games/">Classic Games and Composition</a></li><li><a class="tocitem" href="../03_game_nets/">Game Nets: Schema-Based Game Construction</a></li><li><a class="tocitem" href="../04_epidemic_games/">Epidemic Games: Nash, Social Optimum, and Stackelberg</a></li><li><a class="tocitem" href="../05_optimal_control/">Optimal Control with JuMP: Lockdown, Vaccination, Flattening</a></li><li><a class="tocitem" href="../06_validation/">Validation: Forward-Backward Sweep vs JuMP for Nash and Social Optimum</a></li><li><a class="tocitem" href="../07_vaccination_games/">Vaccination Games: Nash, Social Optimum, and Finite-N</a></li><li><a class="tocitem" href="../08_fbsde_stackelberg/">Stochastic FBSDE Stackelberg Solver for Epidemic Games</a></li><li class="is-active"><a class="tocitem" href>Ethical Interventions: Quantifying Compliance Benefits</a><ul class="internal"><li><a class="tocitem" href="#Introduction"><span>Introduction</span></a></li><li><a class="tocitem" href="#Offspring-Distributions-and-Epidemic-Probability"><span>Offspring Distributions and Epidemic Probability</span></a></li><li><a class="tocitem" href="#Attack-Rate-and-Final-Reproduction-Number"><span>Attack Rate and Final Reproduction Number</span></a></li><li><a class="tocitem" href="#Averted-Infections-by-Isolation:-F(Rc)"><span>Averted Infections by Isolation: F(Rc)</span></a></li><li><a class="tocitem" href="#Averted-Infections-by-Vaccination"><span>Averted Infections by Vaccination</span></a></li><li><a class="tocitem" href="#Distribution-of-Averted-Infections"><span>Distribution of Averted Infections</span></a></li><li><a class="tocitem" href="#Quarantine-Benefit-with-Multiple-Introductions"><span>Quarantine Benefit with Multiple Introductions</span></a></li><li><a class="tocitem" href="#Communal-Isolation:-Heatmap-Analysis"><span>Communal Isolation: Heatmap Analysis</span></a></li><li><a class="tocitem" href="#Communal-Vaccination:-Direct-vs-Indirect-Benefit"><span>Communal Vaccination: Direct vs Indirect Benefit</span></a></li><li><a class="tocitem" href="#Compliance-Games:-Nash-vs-Social-Optimum"><span>Compliance Games: Nash vs Social Optimum</span></a></li><li><a class="tocitem" href="#Summary"><span>Summary</span></a></li></ul></li><li><a class="tocitem" href="../10_sir_ethical/">SIR Dynamics and Ethical Interventions</a></li><li><a class="tocitem" href="../11_compositional_pipeline/">A Compositional Pipeline for Strategic Epidemic Modelling</a></li></ul></li><li><a class="tocitem" href="../../api/">API Reference</a></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Tutorials</a></li><li class="is-active"><a href>Ethical Interventions: Quantifying Compliance Benefits</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>Ethical Interventions: Quantifying Compliance Benefits</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/ecorecipes/AlgebraicGames.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/ecorecipes/AlgebraicGames.jl/blob/main/docs/src/tutorials/09_ethical_interventions.md" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="Ethical-Interventions:-Quantifying-Compliance-Benefits"><a class="docs-heading-anchor" href="#Ethical-Interventions:-Quantifying-Compliance-Benefits">Ethical Interventions: Quantifying Compliance Benefits</a><a id="Ethical-Interventions:-Quantifying-Compliance-Benefits-1"></a><a class="docs-heading-anchor-permalink" href="#Ethical-Interventions:-Quantifying-Compliance-Benefits" title="Permalink"></a></h1><p>Simon Frost</p><h2 id="Introduction"><a class="docs-heading-anchor" href="#Introduction">Introduction</a><a id="Introduction-1"></a><a class="docs-heading-anchor-permalink" href="#Introduction" title="Permalink"></a></h2><p>Public health interventions such as quarantine, isolation, and vaccination impose costs on compliant individuals. A central question in epidemic ethics is whether these costs are justified: does compliance protect only the individual, or does it generate substantial positive externalities?</p><p>This vignette implements the mathematical framework of <a href="https://www.science.org/doi/10.1126/sciadv.abn7153">Roberts, Jamrozik, Heriot, Selgelid &amp; Miller (2023)</a>, which uses branching process theory to quantify the direct and indirect benefits of three interventions:</p><ul><li><strong>Quarantine</strong>: Preventing an exposed individual from entering the population.</li><li><strong>Isolation</strong>: An infected individual reduces their transmission to zero.</li><li><strong>Vaccination</strong>: An individual becomes immune before the epidemic.</li></ul><p>We show that self-interested agents systematically under-invest in compliance (the Nash equilibrium) relative to the social optimum, and quantify this gap — the <em>Price of Anarchy</em> — using the <code>ComplianceGame</code> framework from <code>AlgebraicGames.jl</code>.</p><pre><code class="language-julia hljs">using Pkg; Pkg.activate(@__DIR__)
+if !isfile(joinpath(@__DIR__, &quot;Manifest.toml&quot;))
+    Pkg.develop(path=joinpath(@__DIR__, &quot;../..&quot;)); Pkg.add(&quot;Plots&quot;)
+end
+Pkg.instantiate()</code></pre><pre><code class="language-julia hljs">using AlgebraicGames
+using Plots</code></pre><h2 id="Offspring-Distributions-and-Epidemic-Probability"><a class="docs-heading-anchor" href="#Offspring-Distributions-and-Epidemic-Probability">Offspring Distributions and Epidemic Probability</a><a id="Offspring-Distributions-and-Epidemic-Probability-1"></a><a class="docs-heading-anchor-permalink" href="#Offspring-Distributions-and-Epidemic-Probability" title="Permalink"></a></h2><p>The framework models disease spread as a branching process. Each infected individual generates a random number of secondary cases drawn from an <em>offspring distribution</em>. The two standard choices are:</p><ul><li><strong>Poisson</strong> (no superspreading): mean <span>$R_c$</span>, PGF <span>$\mu(x) = e^{R_c(x-1)}$</span>.</li><li><strong>Negative Binomial</strong> (superspreading): mean <span>$R_c$</span>, dispersion <span>$\kappa$</span>, PGF <span>$\mu(x) = \left(\frac{\kappa}{\kappa + R_c - R_c x}\right)^\kappa$</span>.</li></ul><p>The probability that a single introduction causes a large epidemic is the largest root <span>$q$</span> of <span>$\mu(q) = q$</span>. With superspreading (<span>$\kappa$</span> small), most introductions die out even at high <span>$R_c$</span>.</p><pre><code class="language-julia hljs">Rc_range = 1.01:0.01:4.0
+
+ep_poisson = [epidemic_probability(PoissonOffspring(Rc)) for Rc in Rc_range]
+ep_nb = [epidemic_probability(NegBinomialOffspring(Rc, 0.16)) for Rc in Rc_range]
+
+plot(Rc_range, ep_poisson, label=&quot;Poisson&quot;, lw=2,
+     xlabel=&quot;Reproduction number Rc&quot;, ylabel=&quot;Epidemic probability&quot;,
+     title=&quot;Probability of epidemic from one introduction&quot;,
+     legend=:bottomright, ylim=(0, 1))
+plot!(Rc_range, ep_nb, label=&quot;Negative Binomial (κ=0.16)&quot;, lw=2, ls=:dash)</code></pre><p><img src="../09_ethical_interventions_files/figure-commonmark/cell-4-output-1.svg" alt/></p><p>With SARS-like superspreading (<span>$\kappa = 0.16$</span>), even at <span>$R_c = 3$</span>, the epidemic probability per introduction is only ~24%, compared to ~94% for the Poisson case. This has profound implications for quarantine effectiveness.</p><h2 id="Attack-Rate-and-Final-Reproduction-Number"><a class="docs-heading-anchor" href="#Attack-Rate-and-Final-Reproduction-Number">Attack Rate and Final Reproduction Number</a><a id="Attack-Rate-and-Final-Reproduction-Number-1"></a><a class="docs-heading-anchor-permalink" href="#Attack-Rate-and-Final-Reproduction-Number" title="Permalink"></a></h2><p>The <strong>attack rate</strong> <span>$A(R_c)$</span> is the fraction of the population ultimately infected, obtained as <span>$A = 1 - \beta$</span> where <span>$\beta$</span> solves <span>$\beta = e^{-R_c(1-\beta)}$</span>. The <strong>final reproduction number</strong> <span>$R_\infty = R_c(1 - A) = R_c\beta$</span> measures residual transmissibility after herd immunity takes effect — it is always <span>$\leq 1$</span> for <span>$R_c &gt; 1$</span>.</p><pre><code class="language-julia hljs">Rc_full = 0.1:0.01:4.0
+
+ar = [attack_rate(Rc) for Rc in Rc_full]
+Rinf = [final_reproduction_number(Rc) for Rc in Rc_full]
+
+p1 = plot(Rc_full, ar, lw=2, label=&quot;Attack rate A(Rc)&quot;,
+          xlabel=&quot;Rc&quot;, ylabel=&quot;Fraction&quot;, legend=:topleft)
+p2 = plot(Rc_full, Rinf, lw=2, label=&quot;R∞ = Rc(1-A)&quot;,
+          xlabel=&quot;Rc&quot;, ylabel=&quot;Final R∞&quot;, color=:red)
+hline!(p2, [1.0], ls=:dash, color=:gray, label=&quot;R∞ = 1&quot;)
+plot(p1, p2, layout=(1,2), size=(800, 350), title=[&quot;Attack Rate&quot; &quot;Final Reproduction Number&quot;])</code></pre><p><img src="../09_ethical_interventions_files/figure-commonmark/cell-5-output-1.svg" alt/></p><h2 id="Averted-Infections-by-Isolation:-F(Rc)"><a class="docs-heading-anchor" href="#Averted-Infections-by-Isolation:-F(Rc)">Averted Infections by Isolation: F(Rc)</a><a id="Averted-Infections-by-Isolation:-F(Rc)-1"></a><a class="docs-heading-anchor-permalink" href="#Averted-Infections-by-Isolation:-F(Rc)" title="Permalink"></a></h2><p>A key quantity is <span>$F(R_c)$</span>: the expected number of downstream infections averted when a single infected person isolates. Using the branching process:</p><p class="math-container">\[F(R_c) = \frac{R_\infty}{1 - R_\infty} \quad (R_c &gt; 1), \qquad F(R_c) = \frac{R_c}{1 - R_c} \quad (R_c &lt; 1)\]</p><p>This diverges at <span>$R_c = 1$</span> (critical point), where one isolation can avert an arbitrarily long chain.</p><pre><code class="language-julia hljs">Rc_low = 0.1:0.01:0.99
+Rc_high = 1.01:0.01:4.0
+
+F_low = [averted_by_isolation(Rc) for Rc in Rc_low]
+F_high = [averted_by_isolation(Rc) for Rc in Rc_high]
+
+plot(Rc_low, F_low, lw=2, label=&quot;Rc &lt; 1&quot;, color=:blue,
+     xlabel=&quot;Reproduction number Rc&quot;,
+     ylabel=&quot;Expected infections averted F(Rc)&quot;,
+     title=&quot;Averted infections by one person isolating&quot;,
+     yscale=:log10, ylim=(0.05, 200), legend=:topright)
+plot!(Rc_high, F_high, lw=2, label=&quot;Rc &gt; 1&quot;, color=:red)
+hline!([1.0], ls=:dash, color=:gray, label=&quot;F = 1&quot;)</code></pre><p><img src="../09_ethical_interventions_files/figure-commonmark/cell-6-output-1.svg" alt/></p><p>For <span>$R_c &gt; 1$</span>, <span>$F(R_c)$</span> <em>decreases</em> as <span>$R_c$</span> increases — at very high transmissibility, herd immunity saturates and any single isolation has a smaller marginal effect.</p><h2 id="Averted-Infections-by-Vaccination"><a class="docs-heading-anchor" href="#Averted-Infections-by-Vaccination">Averted Infections by Vaccination</a><a id="Averted-Infections-by-Vaccination-1"></a><a class="docs-heading-anchor-permalink" href="#Averted-Infections-by-Vaccination" title="Permalink"></a></h2><p>Vaccination differs from isolation because the vaccinated individual also avoids their own infection. The expected averted infections per vaccinee is:</p><p class="math-container">\[E_{\text{vax}}(R_c) = A(R_c) \cdot [1 + F(R_c)]\]</p><p>A remarkable result from the paper: as <span>$R_c \to 1^+$</span>, <span>$E_{\text{vax}} \to 2$</span> — each vaccination averts exactly 2 infections (the individual’s own, plus one downstream). For large <span>$R_c$</span>, the benefit approaches <span>$1$</span> (just one’s own infection).</p><pre><code class="language-julia hljs">Rc_vax = 1.01:0.01:4.0
+
+averted_vax = [averted_by_vaccination(Rc).total for Rc in Rc_vax]
+ar_vax = [attack_rate(Rc) for Rc in Rc_vax]
+
+plot(Rc_vax, averted_vax, lw=2, label=&quot;Total averted (direct + indirect)&quot;,
+     xlabel=&quot;Reproduction number Rc&quot;, ylabel=&quot;Expected infections averted&quot;,
+     title=&quot;Benefit of vaccination&quot;, legend=:right, ylim=(0, 2.5))
+plot!(Rc_vax, ar_vax, lw=2, ls=:dash, label=&quot;Direct benefit (own infection probability)&quot;)
+hline!([2.0], ls=:dot, color=:gray, label=&quot;Limit at Rc → 1⁺&quot;)
+hline!([1.0], ls=:dot, color=:lightgray, label=&quot;&quot;)</code></pre><p><img src="../09_ethical_interventions_files/figure-commonmark/cell-7-output-1.svg" alt/></p><p>The gap between the total and direct curves (shaded yellow in the paper) represents the <em>indirect benefit</em> — the positive externality that self-interested agents ignore.</p><h2 id="Distribution-of-Averted-Infections"><a class="docs-heading-anchor" href="#Distribution-of-Averted-Infections">Distribution of Averted Infections</a><a id="Distribution-of-Averted-Infections-1"></a><a class="docs-heading-anchor-permalink" href="#Distribution-of-Averted-Infections" title="Permalink"></a></h2><p>The number of infections averted by a single vaccination is not fixed — it follows a distribution derived from the total progeny of the branching process. Using probability generating function (PGF) recursion with Fourier inversion, we can compute this distribution exactly.</p><pre><code class="language-julia hljs"># Poisson, Rc = 2.0
+dist_p = averted_distribution(PoissonOffspring(2.0); maxsize=30, M=512)
+
+# Negative Binomial, Rc = 2.0, κ = 0.16
+dist_nb = averted_distribution(NegBinomialOffspring(2.0, 0.16); maxsize=30, M=512)
+
+bar(0:29, dist_p, alpha=0.6, label=&quot;Poisson (Rc=2.0)&quot;,
+    xlabel=&quot;Number of infections averted&quot;, ylabel=&quot;Probability&quot;,
+    title=&quot;Distribution of infections averted by vaccination&quot;)
+bar!(0:29, dist_nb, alpha=0.6, label=&quot;NB (Rc=2.0, κ=0.16)&quot;)</code></pre><p><img src="../09_ethical_interventions_files/figure-commonmark/cell-8-output-1.svg" alt/></p><p>With superspreading, most vaccinations avert 0 infections (the person wouldn’t have caused an epidemic anyway), but the tail is heavier — rare events where vaccination prevents a large outbreak.</p><h2 id="Quarantine-Benefit-with-Multiple-Introductions"><a class="docs-heading-anchor" href="#Quarantine-Benefit-with-Multiple-Introductions">Quarantine Benefit with Multiple Introductions</a><a id="Quarantine-Benefit-with-Multiple-Introductions-1"></a><a class="docs-heading-anchor-permalink" href="#Quarantine-Benefit-with-Multiple-Introductions" title="Permalink"></a></h2><p>Quarantine prevents an individual from entering the population. Its benefit depends on how many other introductions (<span>$M$</span>) occur and how many are quarantined (<span>$L$</span>). The benefit comes through reducing the probability of a community epidemic:</p><p class="math-container">\[P(\text{epidemic} \mid M, L) = 1 - (1 - p_{\text{ep}})^{M - L}\]</p><pre><code class="language-julia hljs">M_vals = [1, 5, 10, 50]
+L_range = 0:1:49
+
+p1 = plot(title=&quot;Quarantine reduces epidemic probability (Poisson, Rc=2.0)&quot;,
+          xlabel=&quot;Number quarantined (L)&quot;, ylabel=&quot;Epidemic probability&quot;,
+          legend=:topright, ylim=(0, 1.05))
+
+for M in M_vals
+    d = PoissonOffspring(2.0)
+    probs = [quarantine_benefit(d, M, L).with_quarantine for L in 0:min(M-1, 49)]
+    plot!(p1, 0:length(probs)-1, probs, lw=2, label=&quot;M=$M introductions&quot;, marker=:circle, ms=2)
+end
+
+p2 = plot(title=&quot;Quarantine synergy: per-quarantine benefit&quot;,
+          xlabel=&quot;Number quarantined (L)&quot;, ylabel=&quot;Marginal epidemic prob reduction&quot;,
+          legend=:topright)
+
+for M in [5, 10, 20]
+    d = PoissonOffspring(2.0)
+    probs = [quarantine_benefit(d, M, L).with_quarantine for L in 0:M-1]
+    marginals = [-diff(probs); NaN]
+    plot!(p2, 0:M-1, marginals[1:M], lw=2, label=&quot;M=$M&quot;, marker=:circle, ms=2)
+end
+
+plot(p1, p2, layout=(1,2), size=(900, 400))</code></pre><p><img src="../09_ethical_interventions_files/figure-commonmark/cell-9-output-1.svg" alt/></p><p>A key insight: quarantine exhibits <em>increasing</em> marginal returns when the number of introductions is small relative to <span>$M$</span>, because each quarantined case multiplicatively reduces epidemic risk.</p><h2 id="Communal-Isolation:-Heatmap-Analysis"><a class="docs-heading-anchor" href="#Communal-Isolation:-Heatmap-Analysis">Communal Isolation: Heatmap Analysis</a><a id="Communal-Isolation:-Heatmap-Analysis-1"></a><a class="docs-heading-anchor-permalink" href="#Communal-Isolation:-Heatmap-Analysis" title="Permalink"></a></h2><p>When a fraction <span>$c$</span> of infected individuals isolate, the effective reproduction number drops to <span>$R_c(1-c)$</span>. We can decompose the benefit per isolator and the marginal benefit of one additional isolator.</p><pre><code class="language-julia hljs">R0_range = 1.05:0.05:4.0
+c_range = 0.05:0.05:0.95
+
+# Per-isolator benefit
+per_isolator_grid = zeros(length(c_range), length(R0_range))
+marginal_grid = zeros(length(c_range), length(R0_range))
+
+for (j, R0) in enumerate(R0_range)
+    for (i, c) in enumerate(c_range)
+        ib = isolation_benefit(R0, c)
+        per_isolator_grid[i, j] = ib.per_isolator
+        marginal_grid[i, j] = ib.marginal
+    end
+end
+
+p1 = heatmap(collect(R0_range), collect(c_range), log10.(clamp.(per_isolator_grid, 0.001, 1000)),
+             xlabel=&quot;Starting Rc&quot;, ylabel=&quot;Fraction isolating (c)&quot;,
+             title=&quot;Infections averted per isolator (log₁₀)&quot;,
+             colorbar_title=&quot;log₁₀&quot;, clims=(-3, 3), color=:viridis)
+
+p2 = heatmap(collect(R0_range), collect(c_range), log10.(clamp.(marginal_grid, 0.1, 1000)),
+             xlabel=&quot;Starting Rc&quot;, ylabel=&quot;Fraction isolating (c)&quot;,
+             title=&quot;Marginal benefit of one more isolating (log₁₀)&quot;,
+             colorbar_title=&quot;log₁₀&quot;, clims=(-1, 3), color=:viridis)
+
+plot(p1, p2, layout=(1,2), size=(1000, 400))</code></pre><p><img src="../09_ethical_interventions_files/figure-commonmark/cell-10-output-1.svg" alt/></p><p>The marginal benefit is highest near the critical threshold (<span>$R_c(1-c) \approx 1$</span>) — the diagonal band in the right panel. Below this threshold, isolation brings the epidemic under control and each additional isolator has enormous impact.</p><h2 id="Communal-Vaccination:-Direct-vs-Indirect-Benefit"><a class="docs-heading-anchor" href="#Communal-Vaccination:-Direct-vs-Indirect-Benefit">Communal Vaccination: Direct vs Indirect Benefit</a><a id="Communal-Vaccination:-Direct-vs-Indirect-Benefit-1"></a><a class="docs-heading-anchor-permalink" href="#Communal-Vaccination:-Direct-vs-Indirect-Benefit" title="Permalink"></a></h2><p>Vaccination provides both a <strong>direct benefit</strong> (the vaccinee avoids infection) and an <strong>indirect benefit</strong> (reduced transmission protects others). We can decompose these:</p><pre><code class="language-julia hljs">v_range = 0.05:0.05:0.8
+
+# At Rc = 2.5
+Rc_val = 2.5
+vb_data = [vaccination_benefit(Rc_val, v) for v in v_range]
+
+direct = [vb.unvax_attack_rate for vb in vb_data]  # prob vaccinee would have been infected
+indirect = [vb.per_vaccinee - vb.unvax_attack_rate for vb in vb_data]
+total = [vb.per_vaccinee for vb in vb_data]
+marginal = [vb.marginal_total for vb in vb_data]
+
+p1 = plot(collect(v_range), total, lw=2, label=&quot;Total per vaccinee&quot;,
+          xlabel=&quot;Fraction vaccinated (v)&quot;, ylabel=&quot;Infections averted&quot;,
+          title=&quot;Vaccination benefit decomposition (Rc=$Rc_val)&quot;, legend=:topright)
+plot!(collect(v_range), direct, lw=2, ls=:dash, label=&quot;Direct (own protection)&quot;)
+plot!(collect(v_range), indirect, lw=2, ls=:dot, label=&quot;Indirect (externality)&quot;)
+
+p2 = plot(collect(v_range), marginal, lw=2, label=&quot;Marginal total benefit&quot;,
+          xlabel=&quot;Fraction vaccinated (v)&quot;, ylabel=&quot;Marginal benefit&quot;,
+          title=&quot;Marginal vaccination benefit (Rc=$Rc_val)&quot;, legend=:topright, color=:red)
+marginal_direct = [vb.marginal_direct for vb in vb_data]
+marginal_indirect = [vb.marginal_indirect for vb in vb_data]
+plot!(collect(v_range), marginal_direct, lw=2, ls=:dash, label=&quot;Marginal direct&quot;, color=:blue)
+plot!(collect(v_range), marginal_indirect, lw=2, ls=:dot, label=&quot;Marginal indirect&quot;, color=:green)
+
+plot(p1, p2, layout=(1,2), size=(1000, 400))</code></pre><p><img src="../09_ethical_interventions_files/figure-commonmark/cell-11-output-1.svg" alt/></p><p>The indirect benefit peaks at intermediate vaccination levels — this is where the positive externality is strongest, and where the gap between Nash and Social Optimum compliance is largest.</p><h2 id="Compliance-Games:-Nash-vs-Social-Optimum"><a class="docs-heading-anchor" href="#Compliance-Games:-Nash-vs-Social-Optimum">Compliance Games: Nash vs Social Optimum</a><a id="Compliance-Games:-Nash-vs-Social-Optimum-1"></a><a class="docs-heading-anchor-permalink" href="#Compliance-Games:-Nash-vs-Social-Optimum" title="Permalink"></a></h2><p>We now frame compliance decisions as a game. Each agent decides whether to comply (at personal cost <span>$c_{\text{cost}}$</span>), trading off private cost against infection risk reduction.</p><h3 id="Vaccination-Game"><a class="docs-heading-anchor" href="#Vaccination-Game">Vaccination Game</a><a id="Vaccination-Game-1"></a><a class="docs-heading-anchor-permalink" href="#Vaccination-Game" title="Permalink"></a></h3><pre><code class="language-julia hljs">Rc_game = 1.5:0.1:4.0
+cost = 0.3  # compliance cost relative to infection
+
+nash_v = Float64[]
+social_v = Float64[]
+poa_v = Float64[]
+
+for Rc in Rc_game
+    game = ComplianceGame(Vaccination(), Rc; compliance_cost=cost)
+    nv = nash_compliance(game)
+    sv = social_compliance(game)
+    push!(nash_v, nv)
+    push!(social_v, sv)
+    w = compliance_welfare(game)
+    push!(poa_v, w.price_of_anarchy)
+end
+
+p1 = plot(collect(Rc_game), nash_v, lw=2, label=&quot;Nash (self-interested)&quot;,
+          xlabel=&quot;Reproduction number Rc&quot;, ylabel=&quot;Compliance fraction&quot;,
+          title=&quot;Vaccination compliance game (cost=$cost)&quot;, legend=:bottomright)
+plot!(collect(Rc_game), social_v, lw=2, ls=:dash, label=&quot;Social optimum&quot;)
+
+p2 = plot(collect(Rc_game), poa_v, lw=2, label=&quot;Price of Anarchy&quot;,
+          xlabel=&quot;Reproduction number Rc&quot;, ylabel=&quot;PoA (Nash cost / SO cost)&quot;,
+          title=&quot;Welfare loss from self-interest&quot;, color=:red, legend=:topright)
+
+plot(p1, p2, layout=(1,2), size=(900, 400))</code></pre><p><img src="../09_ethical_interventions_files/figure-commonmark/cell-12-output-1.svg" alt/></p><p>The Nash equilibrium consistently under-vaccinates relative to the social optimum. The Price of Anarchy measures the welfare cost of this free-riding and is largest at moderate <span>$R_c$</span> values.</p><h3 id="Isolation-Game"><a class="docs-heading-anchor" href="#Isolation-Game">Isolation Game</a><a id="Isolation-Game-1"></a><a class="docs-heading-anchor-permalink" href="#Isolation-Game" title="Permalink"></a></h3><p>For isolation, there is a striking result: the individual (private) benefit of isolation is zero — an already-infected person gains nothing from isolating (their own infection is already determined). Therefore:</p><pre><code class="language-julia hljs">game_iso = ComplianceGame(Isolation(), 2.5; compliance_cost=0.1)
+println(&quot;Nash isolation compliance: &quot;, nash_compliance(game_iso))
+println(&quot;Social isolation compliance: &quot;, social_compliance(game_iso))</code></pre><pre><code class="nohighlight hljs">Nash isolation compliance: 0.0
+Social isolation compliance: 0.6</code></pre><p>The Nash equilibrium is zero compliance (no rational agent would isolate), while the social optimum may be positive. This perfectly illustrates the <em>tragedy of the commons</em>: isolation is a pure public good with no private return, so voluntary compliance fails completely.</p><h3 id="Comparing-Interventions"><a class="docs-heading-anchor" href="#Comparing-Interventions">Comparing Interventions</a><a id="Comparing-Interventions-1"></a><a class="docs-heading-anchor-permalink" href="#Comparing-Interventions" title="Permalink"></a></h3><pre><code class="language-julia hljs">Rc_comp = 2.5
+costs = 0.01:0.05:0.96
+
+# Vaccination
+vax_nash = [nash_compliance(ComplianceGame(Vaccination(), Rc_comp; compliance_cost=c)) for c in costs]
+vax_social = [social_compliance(ComplianceGame(Vaccination(), Rc_comp; compliance_cost=c)) for c in costs]
+
+# Isolation
+iso_social = [social_compliance(ComplianceGame(Isolation(), Rc_comp; compliance_cost=c)) for c in costs]
+
+plot(collect(costs), vax_nash, lw=2, label=&quot;Vaccination (Nash)&quot;, color=:blue,
+     xlabel=&quot;Compliance cost&quot;, ylabel=&quot;Optimal compliance fraction&quot;,
+     title=&quot;Compliance vs cost (Rc=$Rc_comp)&quot;, legend=:topright)
+plot!(collect(costs), vax_social, lw=2, ls=:dash, label=&quot;Vaccination (Social)&quot;, color=:blue)
+plot!(collect(costs), iso_social, lw=2, ls=:dash, label=&quot;Isolation (Social)&quot;, color=:red)
+hline!([0.0], ls=:dot, color=:gray, label=&quot;Isolation (Nash) = 0 always&quot;)</code></pre><p><img src="../09_ethical_interventions_files/figure-commonmark/cell-14-output-1.svg" alt/></p><h2 id="Summary"><a class="docs-heading-anchor" href="#Summary">Summary</a><a id="Summary-1"></a><a class="docs-heading-anchor-permalink" href="#Summary" title="Permalink"></a></h2><p>This vignette demonstrated the <code>EthicalEpidemics</code> framework in <code>AlgebraicGames.jl</code>, which:</p><ol><li><strong>Quantifies individual and collective benefits</strong> of quarantine,  isolation, and vaccination using branching process theory.</li><li><strong>Decomposes benefits</strong> into direct (private) and indirect  (externality) components.</li><li><strong>Frames compliance as a game</strong>, computing Nash equilibria and  social optima.</li><li><strong>Measures the Price of Anarchy</strong> — the welfare cost of  decentralised, self-interested decisions.</li></ol><p>Key findings (following Roberts et al. 2023):</p><ul><li>Vaccination always averts <span>$\geq 1$</span> infection for <span>$R_c &gt; 1$</span> (approaching 2 as <span>$R_c \to 1^+$</span>).</li><li>Isolation is a <em>pure public good</em> — the private benefit is zero, so voluntary compliance is zero at Nash equilibrium.</li><li>The indirect benefit of vaccination peaks at intermediate coverage levels, making the free-riding problem most severe there.</li><li>Quarantine exhibits increasing marginal returns when introductions are few.</li></ul><h3 id="References"><a class="docs-heading-anchor" href="#References">References</a><a id="References-1"></a><a class="docs-heading-anchor-permalink" href="#References" title="Permalink"></a></h3><p>Roberts, D., Jamrozik, E., Heriot, G. S., Selgelid, M. J., &amp; Miller, J. C. (2023). Quantifying the impact of individual and collective compliance with infection control measures for ethical public health policy. <em>Science Advances</em>, 9(18), eabn7153. <a href="https://www.science.org/doi/10.1126/sciadv.abn7153">Link</a></p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../08_fbsde_stackelberg/">« Stochastic FBSDE Stackelberg Solver for Epidemic Games</a><a class="docs-footer-nextpage" href="../10_sir_ethical/">SIR Dynamics and Ethical Interventions »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Monday 14 December 2026 05:13">Monday 14 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>

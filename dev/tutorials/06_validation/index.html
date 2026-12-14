@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>Validation: Forward-Backward Sweep vs JuMP for Nash and Social Optimum · AlgebraicGames.jl</title><meta name="title" content="Validation: Forward-Backward Sweep vs JuMP for Nash and Social Optimum · AlgebraicGames.jl"/><meta property="og:title" content="Validation: Forward-Backward Sweep vs JuMP for Nash and Social Optimum · AlgebraicGames.jl"/><meta property="twitter:title" content="Validation: Forward-Backward Sweep vs JuMP for Nash and Social Optimum · AlgebraicGames.jl"/><meta name="description" content="Documentation for AlgebraicGames.jl."/><meta property="og:description" content="Documentation for AlgebraicGames.jl."/><meta property="twitter:description" content="Documentation for AlgebraicGames.jl."/><meta property="og:url" content="https://ecorecipes.github.io/AlgebraicGames.jl/tutorials/06_validation/"/><meta property="twitter:url" content="https://ecorecipes.github.io/AlgebraicGames.jl/tutorials/06_validation/"/><link rel="canonical" href="https://ecorecipes.github.io/AlgebraicGames.jl/tutorials/06_validation/"/><script data-outdated-warner src="../../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="../.."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../../assets/documenter.js"></script><script src="../../search_index.js"></script><script src="../../siteinfo.js"></script><script src="../../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../../">AlgebraicGames.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../../">Home</a></li><li><a class="tocitem" href="../../architecture/">Architecture &amp; ecorecipes Integration</a></li><li><span class="tocitem">Tutorials</span><ul><li><a class="tocitem" href="../01_lenses/">Lenses: Bidirectional Computation Primitives</a></li><li><a class="tocitem" href="../02_classic_games/">Classic Games and Composition</a></li><li><a class="tocitem" href="../03_game_nets/">Game Nets: Schema-Based Game Construction</a></li><li><a class="tocitem" href="../04_epidemic_games/">Epidemic Games: Nash, Social Optimum, and Stackelberg</a></li><li><a class="tocitem" href="../05_optimal_control/">Optimal Control with JuMP: Lockdown, Vaccination, Flattening</a></li><li class="is-active"><a class="tocitem" href>Validation: Forward-Backward Sweep vs JuMP for Nash and Social Optimum</a><ul class="internal"><li><a class="tocitem" href="#Introduction"><span>Introduction</span></a></li><li><a class="tocitem" href="#Shared-Setup"><span>Shared Setup</span></a></li><li><a class="tocitem" href="#Social-Optimum"><span>Social Optimum</span></a></li><li><a class="tocitem" href="#Nash-Equilibrium"><span>Nash Equilibrium</span></a></li><li><a class="tocitem" href="#Stackelberg-MPEC-(JuMP-only)"><span>Stackelberg MPEC (JuMP only)</span></a></li><li><a class="tocitem" href="#Cross-Validation"><span>Cross-Validation</span></a></li><li><a class="tocitem" href="#Pointwise-Error"><span>Pointwise Error</span></a></li><li><a class="tocitem" href="#Trajectory-Overlay"><span>Trajectory Overlay</span></a></li></ul></li><li><a class="tocitem" href="../07_vaccination_games/">Vaccination Games: Nash, Social Optimum, and Finite-N</a></li><li><a class="tocitem" href="../08_fbsde_stackelberg/">Stochastic FBSDE Stackelberg Solver for Epidemic Games</a></li><li><a class="tocitem" href="../09_ethical_interventions/">Ethical Interventions: Quantifying Compliance Benefits</a></li><li><a class="tocitem" href="../10_sir_ethical/">SIR Dynamics and Ethical Interventions</a></li><li><a class="tocitem" href="../11_compositional_pipeline/">A Compositional Pipeline for Strategic Epidemic Modelling</a></li></ul></li><li><a class="tocitem" href="../../api/">API Reference</a></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Tutorials</a></li><li class="is-active"><a href>Validation: Forward-Backward Sweep vs JuMP for Nash and Social Optimum</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>Validation: Forward-Backward Sweep vs JuMP for Nash and Social Optimum</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/ecorecipes/AlgebraicGames.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/ecorecipes/AlgebraicGames.jl/blob/main/docs/src/tutorials/06_validation.md" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="Validation:-Forward-Backward-Sweep-vs-JuMP-for-Nash-and-Social-Optimum"><a class="docs-heading-anchor" href="#Validation:-Forward-Backward-Sweep-vs-JuMP-for-Nash-and-Social-Optimum">Validation: Forward-Backward Sweep vs JuMP for Nash and Social Optimum</a><a id="Validation:-Forward-Backward-Sweep-vs-JuMP-for-Nash-and-Social-Optimum-1"></a><a class="docs-heading-anchor-permalink" href="#Validation:-Forward-Backward-Sweep-vs-JuMP-for-Nash-and-Social-Optimum" title="Permalink"></a></h1><p>Simon Frost</p><h2 id="Introduction"><a class="docs-heading-anchor" href="#Introduction">Introduction</a><a id="Introduction-1"></a><a class="docs-heading-anchor-permalink" href="#Introduction" title="Permalink"></a></h2><p>The AlgebraicGames framework provides two independent solution methods for the same problem:</p><ol><li><p><strong>Indirect</strong> (Pontryagin’s Maximum Principle): derive costate  equations analytically from the game schema, then solve via damped  forward-backward sweep. This is what <code>solve_nash_mfg</code> and  <code>solve_social_optimum</code> implement.</p></li><li><p><strong>Direct</strong> (NLP transcription): discretize all variables and let  Ipopt solve the resulting nonlinear program. This requires no  analytical derivation — the optimizer finds the solution  numerically.</p></li></ol><p>If both methods agree, we have high confidence that the automatically-generated costate equations and FOCs are correct. This vignette validates agreement for <strong>Nash</strong> and <strong>Social Optimum</strong>, and includes the corresponding <strong>Stackelberg MPEC benchmark</strong> from the same schema.</p><p><strong>Why this matters</strong>: the indirect method is fast and exploits structure, but requires correctly derived costates. A sign error in the costate equation (which we found and fixed during development) would give a wrong answer silently. The direct method is a “black box” that serves as ground truth.</p><pre><code class="language-julia hljs">using Pkg; Pkg.activate(@__DIR__)
+if !isfile(joinpath(@__DIR__, &quot;Manifest.toml&quot;))
+    Pkg.develop(path=joinpath(@__DIR__, &quot;../..&quot;)); Pkg.add([&quot;Catlab&quot;, &quot;Plots&quot;, &quot;JuMP&quot;, &quot;Ipopt&quot;])
+end
+Pkg.instantiate()</code></pre><pre><code class="language-julia hljs">using AlgebraicGames
+using JuMP, Ipopt, Plots, Printf</code></pre><h2 id="Shared-Setup"><a class="docs-heading-anchor" href="#Shared-Setup">Shared Setup</a><a id="Shared-Setup-1"></a><a class="docs-heading-anchor-permalink" href="#Shared-Setup" title="Permalink"></a></h2><p>We use quadratic costs throughout, ensuring smooth interior solutions for accurate numerical comparison.</p><pre><code class="language-julia hljs">game = NashNPIGameNet(β=0.5, γ=0.25, c_I=5.0, c_u=0.5)
+init = Dict(:S=&gt;0.99, :I=&gt;0.01, :R=&gt;0.0)
+β_v=0.5; γ_v=0.25; c_I_v=5.0; c_u_v=0.5
+T=50.0; N=250; Δt=T/N; ts=collect(range(0.0,T,length=N+1))
+JI = [(c_I_v/γ_v)*(1-exp(-γ_v*(T-ts[t]))) for t in 1:N+1];</code></pre><h2 id="Social-Optimum"><a class="docs-heading-anchor" href="#Social-Optimum">Social Optimum</a><a id="Social-Optimum-1"></a><a class="docs-heading-anchor-permalink" href="#Social-Optimum" title="Permalink"></a></h2><h3 id="Indirect-(FB-sweep-from-schema)"><a class="docs-heading-anchor" href="#Indirect-(FB-sweep-from-schema)">Indirect (FB sweep from schema)</a><a id="Indirect-(FB-sweep-from-schema)-1"></a><a class="docs-heading-anchor-permalink" href="#Indirect-(FB-sweep-from-schema)" title="Permalink"></a></h3><pre><code class="language-julia hljs">so_fb = solve_social_optimum(
+    acset_to_mfg_problem(game, init; T=T, Δt=Δt, type=:social_optimum);
+    maxiter=1000, tol=1e-5, damping=0.1)</code></pre><pre><code class="nohighlight hljs">MFGSolution([[0.99, 0.01, 0.0], [0.9898513182383806, 0.009648681761619472, 0.0005], [0.9897003619885629, 0.009317203923356127, 0.0009824340880809736], [0.989547609726738, 0.009004095989013236, 0.00144829428424878], [0.9893934784466564, 0.008708022469644265, 0.0018984990836994418], [0.9892383315806433, 0.008427768212175031, 0.002333900207181655], [0.9890824858393285, 0.008162225542881119, 0.0027552886177904063], [0.9889262171121633, 0.007910382992902172, 0.0031633998949344624], [0.9887697655690536, 0.007671315386366839, 0.003558919044579571], [0.9886133400806546, 0.007444175105447507, 0.003942484813897913]  …  [0.9466818017000993, 0.009772919001495305, 0.043545279298404294], [0.94583495128953, 0.010131123461989888, 0.04403392524847906], [0.9449489367028464, 0.010510581875573922, 0.04454048142157855], [0.944021037405559, 0.010912952079082622, 0.04506601051535725], [0.9430482893528707, 0.011340052527816807, 0.04561165811931138], [0.9420274584472247, 0.011793880807071902, 0.04617866074570222], [0.9409550106060851, 0.012276634607857894, 0.046768354786055816], [0.9398270779467205, 0.012790735536829653, 0.04738218651644871], [0.938639420514877, 0.013338856191831634, 0.04802172329329019], [0.9373873828902538, 0.013923951006863264, 0.04868866610288178]], [[5.475123215351605, 89.01425531495235, 0.0], [5.46223132282495, 91.30311363664578, 0.0], [5.448787287429455, 93.60410496888338, 0.0], [5.434822168465826, 95.91651539117578, 0.0], [5.420364701953334, 98.23962515679726, 0.0], [5.40544151559158, 100.57270878561431, 0.0], [5.390077321848201, 102.91503537686108, 0.0], [5.374295090012268, 105.26586891645238, 0.0], [5.358116199857301, 107.62446857963408, 0.0], [5.341560579182874, 109.99008902965949, 0.0]  …  [0.03950049802195111, 10.516760120110593, 0.0], [0.031313987818885836, 9.182895107633959, 0.0], [0.023945908080941547, 7.889490612171823, 0.0], [0.017445836786231086, 6.636952367705528, 0.0], [0.011867293801712642, 5.42566578037036, 0.0], [0.007268131584776374, 4.255995356779534, 0.0], [0.0037109723043657126, 3.1282841101984085, 0.0], [0.0012636978224102552, 2.0428529425398345, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 0.0]], [[0.8498164024045746], [0.8419432127791363], [0.8343473760143221], [0.8270127976693684], [0.8199245856280919], [0.8130689609230181], [0.8064331548164955], [0.8000053171239386], [0.7937744343702253], [0.7877302565685597]  …  [0.09365650307098096], [0.08466857141151082], [0.07537015885778554], [0.06574432300732702], [0.05577292502075988], [0.0454365265658191], [0.034714276457526935], [0.023583785847937345], [0.012020990683793992], [0.0]], 4.166532068929329, true, 103)
+
+SO (FB sweep): cost = 4.166532</code></pre><h3 id="Direct-(JuMP-NLP)"><a class="docs-heading-anchor" href="#Direct-(JuMP-NLP)">Direct (JuMP NLP)</a><a id="Direct-(JuMP-NLP)-1"></a><a class="docs-heading-anchor-permalink" href="#Direct-(JuMP-NLP)" title="Permalink"></a></h3><pre><code class="language-julia hljs">so_m = Model(Ipopt.Optimizer); set_silent(so_m)
+set_optimizer_attribute(so_m, &quot;tol&quot;, 1e-8)
+@variable(so_m, 0&lt;=sS[1:N+1]&lt;=1); @variable(so_m, 0&lt;=sI[1:N+1]&lt;=1)
+@variable(so_m, 0&lt;=sR[1:N+1]&lt;=1); @variable(so_m, 0&lt;=sU[1:N+1]&lt;=1)
+@constraint(so_m, sS[1]==0.99); @constraint(so_m, sI[1]==0.01); @constraint(so_m, sR[1]==0.0)
+@constraint(so_m, [t=1:N], sS[t+1]==sS[t]-β_v*(1-sU[t])*sS[t]*sI[t]*Δt)
+@constraint(so_m, [t=1:N], sI[t+1]==sI[t]+(β_v*(1-sU[t])*sS[t]*sI[t]-γ_v*sI[t])*Δt)
+@constraint(so_m, [t=1:N], sR[t+1]==sR[t]+γ_v*sI[t]*Δt)
+@objective(so_m, Min, sum((c_I_v*sI[t]+0.5*c_u_v*sU[t]^2)*Δt for t in 1:N))
+optimize!(so_m)</code></pre><pre><code class="nohighlight hljs">******************************************************************************
+This program contains Ipopt, a library for large-scale nonlinear optimization.
+ Ipopt is released as open source code under the Eclipse Public License (EPL).
+         For more information visit https://github.com/coin-or/Ipopt
+******************************************************************************
+
+SO (JuMP):     cost = 4.166532</code></pre><h2 id="Nash-Equilibrium"><a class="docs-heading-anchor" href="#Nash-Equilibrium">Nash Equilibrium</a><a id="Nash-Equilibrium-1"></a><a class="docs-heading-anchor-permalink" href="#Nash-Equilibrium" title="Permalink"></a></h2><h3 id="Indirect"><a class="docs-heading-anchor" href="#Indirect">Indirect</a><a id="Indirect-1"></a><a class="docs-heading-anchor-permalink" href="#Indirect" title="Permalink"></a></h3><pre><code class="language-julia hljs">nash_fb = solve_nash_mfg(
+    acset_to_mfg_problem(game, init; T=T, Δt=Δt, type=:nash, player=:individual);
+    maxiter=300, tol=1e-6)</code></pre><pre><code class="nohighlight hljs">MFGSolution([[0.99, 0.01, 0.0], [0.9891375850268259, 0.01036241497317405, 0.0005], [0.9882496130940243, 0.01073226615731695, 0.0010181207486587027], [0.9873359806472101, 0.011109285296265287, 0.0015547340565245501], [0.9863966293631089, 0.011493172315553142, 0.0021101983213378146], [0.985431547737629, 0.01188359532525544, 0.002684856937115472], [0.984440772436194, 0.012280190860427701, 0.0032790367033782436], [0.9834243893825766, 0.012682564371023714, 0.003893046246399629], [0.982382534564585, 0.013090290970464094, 0.004527174464950814], [0.9813153945375737, 0.013502916448952214, 0.0051816890134740185]  …  [0.6947065842464036, 0.02162807338950777, 0.2836653423640884], [0.693416626650823, 0.021836627315613005, 0.2847467460335638], [0.6920963831845124, 0.02206503941614303, 0.2858385773993445], [0.690742928578455, 0.022315242051393243, 0.2869418293701516], [0.6893529828264453, 0.02258942570083325, 0.28805759147272125], [0.6879228538407828, 0.022890083401454146, 0.2891870627577629], [0.6864483684251328, 0.023220064647031427, 0.2903315669278356], [0.6849247886689861, 0.02358264117082653, 0.2914925701601872], [0.6833467100151638, 0.023981587766107572, 0.2926717022187285], [0.6817079361050729, 0.024421282287893146, 0.2938707816070339]], [[7.124588121013242, 19.99992546693656, 0.0], [7.112531154690706, 19.99992164554468, 0.0], [7.100057217015846, 19.999917628225848, 0.0], [7.087159169479974, 19.999913404934677, 0.0], [7.073830260634838, 19.999908965110738, 0.0], [7.060064158520191, 19.999904297652158, 0.0], [7.045854982110873, 19.999899390887858, 0.0], [7.031197331488537, 19.99989423254837, 0.0], [7.016086316442391, 19.999888809735168, 0.0], [7.0005175832070305, 19.999883108888383, 0.0]  …  [0.06578061046928738, 7.247436967564525, 0.0], [0.05263443043066015, 6.593599079287218, 0.0], [0.04064624096315986, 5.906238205625726, 0.0], [0.029921126505182142, 5.183635586365654, 0.0], [0.0205775994974933, 4.423984338571902, 0.0], [0.0127498523051458, 3.6253849384403503, 0.0], [0.006590483717795789, 2.7858404714988505, 0.0], [0.0022738215698445284, 1.903251639280803, 0.0], [0.0, 0.975411509985733, 0.0], [0.0, 0.0, 0.0]], [[0.12887376447065588], [0.13367358962761594], [0.1385830219022378], [0.14359942643671728], [0.1487197663254997], [0.15394059851087577], [0.1592580724112588], [0.16466793146336914], [0.1701655177316373], [0.17574577970537156]  …  [0.15395809835521637], [0.14146859845537443], [0.12808486989718224], [0.11371702435690581], [0.0982631846301079], [0.08160743322438692], [0.0636173275626734], [0.04414087180399712], [0.02300280238092639], [0.0]], 7.54760770050344, true, 40)
+
+Nash (FB sweep): cost = 7.547608</code></pre><h3 id="Direct-(FBODE-feasibility)"><a class="docs-heading-anchor" href="#Direct-(FBODE-feasibility)">Direct (FBODE feasibility)</a><a id="Direct-(FBODE-feasibility)-1"></a><a class="docs-heading-anchor-permalink" href="#Direct-(FBODE-feasibility)" title="Permalink"></a></h3><p>The Nash equilibrium is encoded as a feasibility problem: forward SIR dynamics, backward <span>$J_S$</span> equation, and the FOC <span>$c_u \cdot u = \beta \cdot I \cdot (J_I - J_S)$</span> are all constraints with <code>Min 0</code> as objective.</p><pre><code class="language-julia hljs">n_m = Model(Ipopt.Optimizer); set_silent(n_m)
+@variable(n_m, 0&lt;=nS[1:N+1]&lt;=1); @variable(n_m, 0&lt;=nI[1:N+1]&lt;=1)
+@variable(n_m, 0&lt;=nR[1:N+1]&lt;=1); @variable(n_m, 0&lt;=nU[1:N+1]&lt;=1)
+@variable(n_m, nJS[1:N+1])
+@constraint(n_m, nS[1]==0.99); @constraint(n_m, nI[1]==0.01); @constraint(n_m, nR[1]==0.0)
+@constraint(n_m, nJS[N+1]==0.0); @constraint(n_m, nU[N+1]==0.0)
+@constraint(n_m, [t=1:N], nS[t+1]==nS[t]-β_v*(1-nU[t])*nS[t]*nI[t]*Δt)
+@constraint(n_m, [t=1:N], nI[t+1]==nI[t]+(β_v*(1-nU[t])*nS[t]*nI[t]-γ_v*nI[t])*Δt)
+@constraint(n_m, [t=1:N], nR[t+1]==nR[t]+γ_v*nI[t]*Δt)
+@constraint(n_m, [t=1:N], nJS[t]==nJS[t+1]+(0.5*c_u_v*nU[t]^2+β_v*(1-nU[t])*nI[t]*(JI[t+1]-nJS[t+1]))*Δt)
+@constraint(n_m, [t=1:N], c_u_v*nU[t]==β_v*nI[t]*(JI[t+1]-nJS[t+1]))
+@objective(n_m, Min, 0.0)
+set_start_value.(nS, value.(sS)); set_start_value.(nI, value.(sI))
+set_start_value.(nR, value.(sR)); set_start_value.(nU, value.(sU))
+optimize!(n_m)
+cost_nash_j = sum((c_I_v*value(nI[t])+0.5*c_u_v*value(nU[t])^2)*Δt for t in 1:N)</code></pre><pre><code class="nohighlight hljs">7.547607277466876
+
+Nash (JuMP):     cost = 7.547607</code></pre><h2 id="Stackelberg-MPEC-(JuMP-only)"><a class="docs-heading-anchor" href="#Stackelberg-MPEC-(JuMP-only)">Stackelberg MPEC (JuMP only)</a><a id="Stackelberg-MPEC-(JuMP-only)-1"></a><a class="docs-heading-anchor-permalink" href="#Stackelberg-MPEC-(JuMP-only)" title="Permalink"></a></h2><p>The Stackelberg is naturally a single NLP: the leader minimizes their cost subject to follower dynamics, backward <span>$J_S$</span>, and follower FOC (which now includes <span>$(1-\lambda)$</span>). JuMP handles this bilevel problem efficiently as an MPEC. We use this section as the <strong>direct benchmark</strong> for the leadership scenario, while the strict indirect/direct equality checks below are for Nash and Social Optimum.</p><pre><code class="language-julia hljs">c_inf=5.0; c_lam=0.5; λ_max=0.5
+st = Model(Ipopt.Optimizer); set_silent(st)
+@variable(st, 0&lt;=tS[1:N+1]&lt;=1); @variable(st, 0&lt;=tI[1:N+1]&lt;=1)
+@variable(st, 0&lt;=tR[1:N+1]&lt;=1); @variable(st, 0&lt;=tU[1:N+1]&lt;=1)
+@variable(st, 0&lt;=tL[1:N+1]&lt;=λ_max); @variable(st, tJS[1:N+1])
+@constraint(st, tS[1]==0.99); @constraint(st, tI[1]==0.01); @constraint(st, tR[1]==0.0)
+@constraint(st, tJS[N+1]==0.0); @constraint(st, tU[N+1]==0.0)
+@constraint(st, [t=1:N], tS[t+1]==tS[t]-β_v*(1-tL[t])*(1-tU[t])*tS[t]*tI[t]*Δt)
+@constraint(st, [t=1:N], tI[t+1]==tI[t]+(β_v*(1-tL[t])*(1-tU[t])*tS[t]*tI[t]-γ_v*tI[t])*Δt)
+@constraint(st, [t=1:N], tR[t+1]==tR[t]+γ_v*tI[t]*Δt)
+@constraint(st, [t=1:N], tJS[t]==tJS[t+1]+(0.5*c_u_v*tU[t]^2+β_v*(1-tL[t])*(1-tU[t])*tI[t]*(JI[t+1]-tJS[t+1]))*Δt)
+@constraint(st, [t=1:N], c_u_v*tU[t]==β_v*(1-tL[t])*tI[t]*(JI[t+1]-tJS[t+1]))
+@objective(st, Min, sum((0.5*c_inf*tI[t]^2+0.5*c_lam*tL[t]^2)*Δt for t in 1:N))
+set_start_value.(tS, value.(nS)); set_start_value.(tI, value.(nI))
+set_start_value.(tR, value.(nR)); set_start_value.(tU, value.(nU))
+set_start_value.(tJS, value.(nJS)); set_start_value.(tL, fill(0.0, N+1))
+optimize!(st)
+cost_stack_j = sum((c_I_v*value(tI[t])+0.5*c_u_v*value(tU[t])^2+0.5*c_lam*value(tL[t])^2)*Δt for t in 1:N)</code></pre><pre><code class="nohighlight hljs">7.512585883403074
+
+Stackelberg (JuMP): cost = 7.512586</code></pre><h2 id="Cross-Validation"><a class="docs-heading-anchor" href="#Cross-Validation">Cross-Validation</a><a id="Cross-Validation-1"></a><a class="docs-heading-anchor-permalink" href="#Cross-Validation" title="Permalink"></a></h2><pre><code class="language-julia hljs">cost_so_j = objective_value(so_m)
+err_so = abs(so_fb.cost - cost_so_j) / cost_so_j
+err_nash = abs(nash_fb.cost - cost_nash_j) / cost_nash_j
+
+println(&quot;=&quot; ^ 65)
+@printf(&quot;%-15s  %12s  %12s  %12s\n&quot;, &quot;Game&quot;, &quot;FB sweep&quot;, &quot;JuMP&quot;, &quot;Rel. error&quot;)
+println(&quot;-&quot; ^ 65)
+@printf(&quot;%-15s  %12.6f  %12.6f  %12.2e\n&quot;, &quot;Social Optimum&quot;, so_fb.cost, cost_so_j, err_so)
+@printf(&quot;%-15s  %12.6f  %12.6f  %12.2e\n&quot;, &quot;Nash MFG&quot;, nash_fb.cost, cost_nash_j, err_nash)
+@printf(&quot;%-15s  %12s  %12.6f  %12s\n&quot;, &quot;Stackelberg&quot;, &quot;—*&quot;, cost_stack_j, &quot;—&quot;)
+println(&quot;=&quot; ^ 65)
+println(&quot;* Stackelberg is shown here as the direct benchmark from the same schema.\n&quot;)
+
+PoA = cost_nash_j / cost_so_j
+println(&quot;Welfare: SO($(round(cost_so_j,digits=4))) ≤ Stack($(round(cost_stack_j,digits=4))) ≤ Nash($(round(cost_nash_j,digits=4))), PoA=$(round(PoA,digits=4))&quot;)
+
+if err_so &lt; 1e-4 &amp;&amp; err_nash &lt; 1e-4
+    println(&quot;\n✓ Both methods agree (&lt; 1e-4 relative error) — FB sweep validated for Nash and Social Optimum.&quot;)
+else
+    error(&quot;Cross-validation exceeded 1e-4 tolerance: err_so=$err_so, err_nash=$err_nash&quot;)
+end</code></pre><pre><code class="nohighlight hljs">=================================================================
+Game                 FB sweep          JuMP    Rel. error
+-----------------------------------------------------------------
+Social Optimum       4.166532      4.166532      5.45e-10
+Nash MFG             7.547608      7.547607      5.60e-08
+Stackelberg                —*      7.512586             —
+=================================================================
+* Stackelberg is shown here as the direct benchmark from the same schema.
+
+Welfare: SO(4.1665) ≤ Stack(7.5126) ≤ Nash(7.5476), PoA=1.8115
+
+✓ Both methods agree (&lt; 1e-4 relative error) — FB sweep validated for Nash and Social Optimum.</code></pre><h2 id="Pointwise-Error"><a class="docs-heading-anchor" href="#Pointwise-Error">Pointwise Error</a><a id="Pointwise-Error-1"></a><a class="docs-heading-anchor-permalink" href="#Pointwise-Error" title="Permalink"></a></h2><pre><code class="language-julia hljs">I_so_fb = [m[2] for m in so_fb.m_traj]
+I_nash_fb = [m[2] for m in nash_fb.m_traj]
+u_so_fb = [u[1] for u in so_fb.u_traj]
+u_nash_fb = [u[1] for u in nash_fb.u_traj]
+I_so_jump = value.(sI)
+I_nash_jump = value.(nI)
+u_so_jump = value.(sU[1:N])
+u_nash_jump = value.(nU[1:N])
+ts_ctrl = ts[1:N]
+
+err_I_so = max.(abs.(I_so_fb .- I_so_jump), 1e-12)
+err_I_nash = max.(abs.(I_nash_fb .- I_nash_jump), 1e-12)
+err_u_so = max.(abs.(u_so_fb .- u_so_jump), 1e-12)
+err_u_nash = max.(abs.(u_nash_fb .- u_nash_jump), 1e-12)</code></pre><pre><code class="nohighlight hljs">250-element Vector{Float64}:
+ 1.451868314739091e-7
+ 1.201199807676634e-7
+ 9.496928787822156e-8
+ 7.000080268215747e-8
+ 4.54952256978558e-8
+ 2.174405649979505e-8
+ 9.549042945256048e-10
+ 2.230265583325064e-8
+ 4.200463035730628e-8
+ 5.977676487134431e-8
+ ⋮
+ 1.6633054267245484e-7
+ 1.5072836492824315e-7
+ 1.3372996465754738e-7
+ 1.1528119679693472e-7
+ 9.532975399351162e-8
+ 7.383142924810571e-8
+ 5.076045242469185e-8
+ 2.6126210528332194e-8
+ 1.0e-12</code></pre><pre><code class="language-julia hljs">p_err1 = plot(ts, err_I_so, label=&quot;SO |ΔI|&quot;, lw=2, color=:green, yscale=:log10)
+plot!(p_err1, ts, err_I_nash, label=&quot;Nash |ΔI|&quot;, lw=2, color=:red, ls=:dot)
+xlabel!(p_err1, &quot;Time (days)&quot;)
+ylabel!(p_err1, &quot;Absolute error&quot;)
+title!(p_err1, &quot;State error: FB sweep vs JuMP&quot;)
+
+p_err2 = plot(ts_ctrl, err_u_so, label=&quot;SO |Δu|&quot;, lw=2, color=:green, yscale=:log10)
+plot!(p_err2, ts_ctrl, err_u_nash, label=&quot;Nash |Δu|&quot;, lw=2, color=:red, ls=:dot)
+xlabel!(p_err2, &quot;Time (days)&quot;)
+ylabel!(p_err2, &quot;Absolute error&quot;)
+title!(p_err2, &quot;Control error: FB sweep vs JuMP&quot;)
+
+plot(p_err1, p_err2, layout=(1, 2), size=(800, 320))</code></pre><p><img src="../06_validation_files/figure-commonmark/cell-17-output-1.svg" alt/></p><pre><code class="nohighlight hljs">=================================================================
+Game                 max |ΔI|     mean |ΔI|      max |Δu|     mean |Δu|
+-----------------------------------------------------------------
+Social Optimum       2.76e-07      6.66e-09      2.14e-04      1.49e-06
+Nash MFG             1.63e-08      6.42e-09      4.78e-07      1.95e-07
+=================================================================</code></pre><p>The direct NLP and the indirect forward-backward sweep solve the same discretized optimality system: the KKT conditions of the JuMP problem are the Euler-discretized Pontryagin equations. The error plots above confirm that the automatically generated costates and FOCs line up with the direct solver.</p><h2 id="Trajectory-Overlay"><a class="docs-heading-anchor" href="#Trajectory-Overlay">Trajectory Overlay</a><a id="Trajectory-Overlay-1"></a><a class="docs-heading-anchor-permalink" href="#Trajectory-Overlay" title="Permalink"></a></h2><pre><code class="language-julia hljs">p1 = plot(ts, value.(nI), label=&quot;Nash&quot;, lw=2, color=:red, ls=:dot)
+plot!(p1, ts, value.(tI), label=&quot;Stackelberg&quot;, lw=2, color=:blue)
+plot!(p1, ts, value.(sI), label=&quot;Social Optimum&quot;, lw=2, color=:green, ls=:dash)
+xlabel!(p1, &quot;Time (days)&quot;); ylabel!(p1, &quot;Infected&quot;); title!(p1, &quot;Three games, one schema&quot;)
+
+p2 = plot(ts, value.(nU), label=&quot;Nash u&quot;, lw=2, color=:red, ls=:dot)
+plot!(p2, ts, value.(tU), label=&quot;Stack u&quot;, lw=2, color=:blue)
+plot!(p2, ts, value.(sU), label=&quot;SO u&quot;, lw=2, color=:green, ls=:dash)
+plot!(p2, ts, value.(tL), label=&quot;Stack λ&quot;, lw=2, color=:purple)
+xlabel!(p2, &quot;Time (days)&quot;); ylabel!(p2, &quot;Control&quot;); title!(p2, &quot;Controls&quot;)
+
+plot(p1, p2, layout=(2,1), size=(700,500))</code></pre><p><img src="../06_validation_files/figure-commonmark/cell-19-output-1.svg" alt/></p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../05_optimal_control/">« Optimal Control with JuMP: Lockdown, Vaccination, Flattening</a><a class="docs-footer-nextpage" href="../07_vaccination_games/">Vaccination Games: Nash, Social Optimum, and Finite-N »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Monday 14 December 2026 05:13">Monday 14 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>

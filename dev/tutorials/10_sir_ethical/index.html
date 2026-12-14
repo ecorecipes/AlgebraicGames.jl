@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>SIR Dynamics and Ethical Interventions · AlgebraicGames.jl</title><meta name="title" content="SIR Dynamics and Ethical Interventions · AlgebraicGames.jl"/><meta property="og:title" content="SIR Dynamics and Ethical Interventions · AlgebraicGames.jl"/><meta property="twitter:title" content="SIR Dynamics and Ethical Interventions · AlgebraicGames.jl"/><meta name="description" content="Documentation for AlgebraicGames.jl."/><meta property="og:description" content="Documentation for AlgebraicGames.jl."/><meta property="twitter:description" content="Documentation for AlgebraicGames.jl."/><meta property="og:url" content="https://ecorecipes.github.io/AlgebraicGames.jl/tutorials/10_sir_ethical/"/><meta property="twitter:url" content="https://ecorecipes.github.io/AlgebraicGames.jl/tutorials/10_sir_ethical/"/><link rel="canonical" href="https://ecorecipes.github.io/AlgebraicGames.jl/tutorials/10_sir_ethical/"/><script data-outdated-warner src="../../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="../.."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../../assets/documenter.js"></script><script src="../../search_index.js"></script><script src="../../siteinfo.js"></script><script src="../../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../../">AlgebraicGames.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../../">Home</a></li><li><a class="tocitem" href="../../architecture/">Architecture &amp; ecorecipes Integration</a></li><li><span class="tocitem">Tutorials</span><ul><li><a class="tocitem" href="../01_lenses/">Lenses: Bidirectional Computation Primitives</a></li><li><a class="tocitem" href="../02_classic_games/">Classic Games and Composition</a></li><li><a class="tocitem" href="../03_game_nets/">Game Nets: Schema-Based Game Construction</a></li><li><a class="tocitem" href="../04_epidemic_games/">Epidemic Games: Nash, Social Optimum, and Stackelberg</a></li><li><a class="tocitem" href="../05_optimal_control/">Optimal Control with JuMP: Lockdown, Vaccination, Flattening</a></li><li><a class="tocitem" href="../06_validation/">Validation: Forward-Backward Sweep vs JuMP for Nash and Social Optimum</a></li><li><a class="tocitem" href="../07_vaccination_games/">Vaccination Games: Nash, Social Optimum, and Finite-N</a></li><li><a class="tocitem" href="../08_fbsde_stackelberg/">Stochastic FBSDE Stackelberg Solver for Epidemic Games</a></li><li><a class="tocitem" href="../09_ethical_interventions/">Ethical Interventions: Quantifying Compliance Benefits</a></li><li class="is-active"><a class="tocitem" href>SIR Dynamics and Ethical Interventions</a><ul class="internal"><li><a class="tocitem" href="#Introduction"><span>Introduction</span></a></li><li><a class="tocitem" href="#The-SIR-Model"><span>The SIR Model</span></a></li><li><a class="tocitem" href="#Final-Size:-Connecting-SIR-and-Branching-Process"><span>Final Size: Connecting SIR and Branching Process</span></a></li><li><a class="tocitem" href="#Isolation:-Reducing-Transmission"><span>Isolation: Reducing Transmission</span></a></li><li><a class="tocitem" href="#Vaccination:-Reducing-Susceptibility"><span>Vaccination: Reducing Susceptibility</span></a></li><li><a class="tocitem" href="#Peak-Prevalence:-Beyond-Final-Size"><span>Peak Prevalence: Beyond Final Size</span></a></li><li><a class="tocitem" href="#Benefit-Decomposition:-SIR-vs-Branching-Process"><span>Benefit Decomposition: SIR vs Branching Process</span></a></li><li><a class="tocitem" href="#Compliance-Games"><span>Compliance Games</span></a></li><li><a class="tocitem" href="#Capacity-Aware-Social-Planning"><span>Capacity-Aware Social Planning</span></a></li><li><a class="tocitem" href="#Summary:-SIR-vs-Branching-Process"><span>Summary: SIR vs Branching Process</span></a></li></ul></li><li><a class="tocitem" href="../11_compositional_pipeline/">A Compositional Pipeline for Strategic Epidemic Modelling</a></li></ul></li><li><a class="tocitem" href="../../api/">API Reference</a></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Tutorials</a></li><li class="is-active"><a href>SIR Dynamics and Ethical Interventions</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>SIR Dynamics and Ethical Interventions</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/ecorecipes/AlgebraicGames.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/ecorecipes/AlgebraicGames.jl/blob/main/docs/src/tutorials/10_sir_ethical.md" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="SIR-Dynamics-and-Ethical-Interventions"><a class="docs-heading-anchor" href="#SIR-Dynamics-and-Ethical-Interventions">SIR Dynamics and Ethical Interventions</a><a id="SIR-Dynamics-and-Ethical-Interventions-1"></a><a class="docs-heading-anchor-permalink" href="#SIR-Dynamics-and-Ethical-Interventions" title="Permalink"></a></h1><p>Simon Frost</p><h2 id="Introduction"><a class="docs-heading-anchor" href="#Introduction">Introduction</a><a id="Introduction-1"></a><a class="docs-heading-anchor-permalink" href="#Introduction" title="Permalink"></a></h2><p>In <a href="../09_ethical_interventions/">Vignette 09</a> we used branching process theory to quantify the ethical impact of quarantine, isolation, and vaccination. That framework captures epidemic probability, superspreading, and final outcomes — but says nothing about <em>dynamics</em>: how fast does the epidemic grow, when does it peak, and how high?</p><p>Here we complement that analysis using the deterministic <strong>SIR model</strong>, which provides:</p><ul><li><strong>Epidemic trajectories</strong> — the time course of susceptible, infected, and recovered fractions.</li><li><strong>Peak prevalence</strong> — the maximum fraction simultaneously infected, which determines healthcare capacity requirements.</li><li><strong>Curve flattening</strong> — how interventions reshape the epidemic, not just its final size.</li></ul><p>We show that the SIR final size agrees with the branching process attack rate, validating the connection between the two approaches. But the ODE reveals additional structure: isolation can dramatically reduce peak prevalence even when the final size reduction is modest, and a capacity-aware planner would mandate compliance that a standard planner would deem too costly.</p><pre><code class="language-julia hljs">using Pkg; Pkg.activate(@__DIR__)
+if !isfile(joinpath(@__DIR__, &quot;Manifest.toml&quot;))
+    Pkg.develop(path=joinpath(@__DIR__, &quot;../..&quot;)); Pkg.add(&quot;Plots&quot;)
+end
+Pkg.instantiate()</code></pre><pre><code class="language-julia hljs">using AlgebraicGames
+using Plots</code></pre><h2 id="The-SIR-Model"><a class="docs-heading-anchor" href="#The-SIR-Model">The SIR Model</a><a id="The-SIR-Model-1"></a><a class="docs-heading-anchor-permalink" href="#The-SIR-Model" title="Permalink"></a></h2><p>The classic SIR model divides a population into Susceptible (<span>$S$</span>), Infected (<span>$I$</span>), and Recovered (<span>$R$</span>) compartments:</p><p class="math-container">\[\frac{dS}{dt} = -\beta S I, \qquad \frac{dI}{dt} = \beta S I - \gamma I, \qquad \frac{dR}{dt} = \gamma I\]</p><p>where <span>$\beta$</span> is the transmission rate and <span>$\gamma$</span> is the recovery rate. The basic reproduction number is <span>$R_0 = \beta / \gamma$</span>.</p><p>We solve using a fourth-order Runge–Kutta method for trajectory plots:</p><pre><code class="language-julia hljs">function sir_rk4(β, γ, S0, I0, R0; T=300.0, dt=0.01)
+    n = Int(ceil(T / dt)) + 1
+    S, I, R = zeros(n), zeros(n), zeros(n)
+    t = range(0, step=dt, length=n)
+    S[1], I[1], R[1] = S0, I0, R0
+
+    function deriv(s, i, r)
+        ds = -β * s * i
+        di = β * s * i - γ * i
+        dr = γ * i
+        return ds, di, dr
+    end
+
+    for k in 1:n-1
+        s, i, r = S[k], I[k], R[k]
+        k1s, k1i, k1r = deriv(s, i, r)
+        k2s, k2i, k2r = deriv(s + dt/2*k1s, i + dt/2*k1i, r + dt/2*k1r)
+        k3s, k3i, k3r = deriv(s + dt/2*k2s, i + dt/2*k2i, r + dt/2*k2r)
+        k4s, k4i, k4r = deriv(s + dt*k3s, i + dt*k3i, r + dt*k3r)
+        S[k+1] = s + dt/6 * (k1s + 2k2s + 2k3s + k4s)
+        I[k+1] = i + dt/6 * (k1i + 2k2i + 2k3i + k4i)
+        R[k+1] = r + dt/6 * (k1r + 2k2r + 2k3r + k4r)
+    end
+    return collect(t), S, I, R
+end</code></pre><p>For quantitative analysis (welfare calculations, benefit decomposition), we use <strong>exact analytic formulas</strong> that avoid numerical convergence issues near the epidemic threshold:</p><pre><code class="language-julia hljs">&quot;&quot;&quot;Peak prevalence for SIR with initial susceptible fraction S₀ and reproduction number R₀.&quot;&quot;&quot;
+function sir_peak(R₀, S₀=1.0)
+    R₀ * S₀ &lt;= 1 &amp;&amp; return 0.0
+    return max(0.0, S₀ - 1/R₀ * (1 + log(R₀ * S₀)))
+end
+
+&quot;&quot;&quot;Total new infections for SIR with initial susceptible fraction S₀.&quot;&quot;&quot;
+function sir_total_infected(R₀, S₀=1.0)
+    R₀ * S₀ &lt;= 1 &amp;&amp; return 0.0
+    return S₀ * attack_rate(R₀ * S₀)
+end</code></pre><pre><code class="language-julia hljs">R₀ = 2.5; γ = 0.1; β = R₀ * γ
+I0 = 1e-5
+
+t, S, I, R = sir_rk4(β, γ, 1.0 - I0, I0, 0.0)
+
+plot(t, S, label=&quot;S&quot;, lw=2, xlabel=&quot;Time&quot;, ylabel=&quot;Fraction&quot;,
+     title=&quot;SIR epidemic (R₀ = $R₀)&quot;, legend=:right, xlim=(0, 150))
+plot!(t, I, label=&quot;I&quot;, lw=2)
+plot!(t, R, label=&quot;R&quot;, lw=2)</code></pre><p><img src="../10_sir_ethical_files/figure-commonmark/cell-6-output-1.svg" alt/></p><h3 id="Validation"><a class="docs-heading-anchor" href="#Validation">Validation</a><a id="Validation-1"></a><a class="docs-heading-anchor-permalink" href="#Validation" title="Permalink"></a></h3><pre><code class="language-julia hljs">conservation_error = maximum(abs.(S .+ I .+ R .- 1.0))
+println(&quot;Mass conservation error:  &quot;, round(conservation_error, sigdigits=3))
+println(&quot;Non-negative:             &quot;, all(S .&gt;= 0) &amp;&amp; all(I .&gt;= 0) &amp;&amp; all(R .&gt;= 0))
+println()
+println(&quot;ODE peak prevalence:      &quot;, round(maximum(I), digits=6))
+println(&quot;Analytic peak prevalence: &quot;, round(sir_peak(R₀), digits=6))
+println()
+println(&quot;ODE final size:           &quot;, round(R[end], digits=6))
+println(&quot;Analytic final size:      &quot;, round(sir_total_infected(R₀), digits=6))
+println(&quot;Branching process A(R₀):  &quot;, round(attack_rate(R₀), digits=6))</code></pre><pre><code class="nohighlight hljs">Mass conservation error:  3.44e-15
+Non-negative:             true
+
+ODE peak prevalence:      0.233488
+Analytic peak prevalence: 0.233484
+
+ODE final size:           0.892646
+Analytic final size:      0.892645
+Branching process A(R₀):  0.892645</code></pre><p>The analytic and ODE results agree closely, and the SIR final size matches the branching process attack rate. Small differences arise from the finite initial seed <span>$I_0$</span>.</p><h2 id="Final-Size:-Connecting-SIR-and-Branching-Process"><a class="docs-heading-anchor" href="#Final-Size:-Connecting-SIR-and-Branching-Process">Final Size: Connecting SIR and Branching Process</a><a id="Final-Size:-Connecting-SIR-and-Branching-Process-1"></a><a class="docs-heading-anchor-permalink" href="#Final-Size:-Connecting-SIR-and-Branching-Process" title="Permalink"></a></h2><p>The SIR model predicts a final attack rate <span>$A$</span> satisfying the transcendental equation <span>$A = 1 - e^{-R_0 A}$</span>. This is <em>identical</em> to the result from branching process theory (<code>attack_rate()</code> in the <code>EthicalEpidemics</code> module):</p><pre><code class="language-julia hljs">Rc_range = 0.5:0.1:4.0
+
+plot(collect(Rc_range), [attack_rate(Rc) for Rc in Rc_range], lw=2,
+     label=&quot;Analytic A(R₀) = 1 - exp(-R₀·A)&quot;,
+     xlabel=&quot;R₀&quot;, ylabel=&quot;Attack rate&quot;,
+     title=&quot;SIR final size = branching process attack rate&quot;, legend=:bottomright)
+scatter!(collect(Rc_range),
+         [let _, _, _, R = sir_rk4(Rc*γ, γ, 1.0-I0, I0, 0.0; T=500.0); R[end] end for Rc in Rc_range],
+         label=&quot;SIR ODE (T=500)&quot;, ms=3, alpha=0.7)</code></pre><p><img src="../10_sir_ethical_files/figure-commonmark/cell-8-output-1.svg" alt/></p><p>The agreement is exact in theory. The numerical SIR slightly underestimates near <span>$R_0 = 1$</span> because the epidemic develops slowly there and may not fully resolve within the simulation horizon.</p><h2 id="Isolation:-Reducing-Transmission"><a class="docs-heading-anchor" href="#Isolation:-Reducing-Transmission">Isolation: Reducing Transmission</a><a id="Isolation:-Reducing-Transmission-1"></a><a class="docs-heading-anchor-permalink" href="#Isolation:-Reducing-Transmission" title="Permalink"></a></h2><p><strong>Isolation</strong> means that a fraction <span>$c$</span> of infected individuals reduce their infectiousness to zero. In the SIR framework, this is modelled as a constant proportional reduction in the transmission rate:</p><p class="math-container">\[\beta_{\text{eff}} = \beta(1-c), \qquad R_{\text{eff}} = R_0(1-c)\]</p><p>This is a steady-state approximation — equivalent to the isolation model in the branching process framework. (A more realistic model with delayed isolation after symptom onset would require additional compartments.)</p><pre><code class="language-julia hljs">c_vals = [0.0, 0.2, 0.4, 0.6]
+colors = [:red, :orange, :green, :blue]
+
+p1 = plot(title=&quot;Epidemic curves under isolation (R₀=$R₀)&quot;,
+          xlabel=&quot;Time&quot;, ylabel=&quot;Infected fraction I(t)&quot;,
+          legend=:topright, xlim=(0, 200))
+
+p2 = plot(title=&quot;Cumulative infections&quot;,
+          xlabel=&quot;Time&quot;, ylabel=&quot;Recovered fraction R(t)&quot;,
+          legend=:bottomright, xlim=(0, 200))
+
+for (j, c) in enumerate(c_vals)
+    β_eff = β * (1 - c)
+    t_c, S_c, I_c, R_c = sir_rk4(β_eff, γ, 1.0 - I0, I0, 0.0)
+    Reff = round(R₀*(1-c), digits=1)
+    plot!(p1, t_c, I_c, lw=2, color=colors[j], label=&quot;c=$c (R_eff=$Reff)&quot;)
+    plot!(p2, t_c, R_c, lw=2, color=colors[j], label=&quot;c=$c&quot;)
+end
+
+plot(p1, p2, layout=(1, 2), size=(900, 400))</code></pre><p><img src="../10_sir_ethical_files/figure-commonmark/cell-9-output-1.svg" alt/></p><p>At <span>$c = 0.6$</span>, the effective <span>$R_0 = 1.0$</span> and the epidemic is at the critical threshold — any additional isolation eliminates it entirely.</p><h2 id="Vaccination:-Reducing-Susceptibility"><a class="docs-heading-anchor" href="#Vaccination:-Reducing-Susceptibility">Vaccination: Reducing Susceptibility</a><a id="Vaccination:-Reducing-Susceptibility-1"></a><a class="docs-heading-anchor-permalink" href="#Vaccination:-Reducing-Susceptibility" title="Permalink"></a></h2><p><strong>Vaccination</strong> provides pre-epidemic immunity. We model vaccination as occurring <em>before</em> the pathogen is introduced and being perfectly protective: a fraction <span>$v$</span> of the population is moved from <span>$S$</span> to <span>$R$</span> at <span>$t = 0$</span>:</p><p class="math-container">\[S(0) = 1 - v, \qquad R(0) = v\]</p><p>The effective reproduction number at epidemic onset is <span>$R_0 \cdot S(0) = R_0(1-v)$</span>, so the <strong>herd immunity threshold</strong> is <span>$v^* = 1 - 1/R_0$</span>.</p><pre><code class="language-julia hljs">v_vals = [0.0, 0.2, 0.4, 0.6]
+
+p1 = plot(title=&quot;Epidemic curves under vaccination (R₀=$R₀)&quot;,
+          xlabel=&quot;Time&quot;, ylabel=&quot;Infected fraction I(t)&quot;,
+          legend=:topright, xlim=(0, 200))
+
+p2 = plot(title=&quot;Cumulative new infections&quot;,
+          xlabel=&quot;Time&quot;, ylabel=&quot;New infections R(t) - v&quot;,
+          legend=:topright, xlim=(0, 200))
+
+for (j, v) in enumerate(v_vals)
+    t_v, S_v, I_v, R_v = sir_rk4(β, γ, 1.0 - v - I0, I0, v)
+    plot!(p1, t_v, I_v, lw=2, color=colors[j], label=&quot;v=$v&quot;)
+    plot!(p2, t_v, R_v .- v, lw=2, color=colors[j], label=&quot;v=$v&quot;)
+end
+
+v_herd = 1 - 1/R₀
+println(&quot;Herd immunity threshold: v* = $(round(v_herd, digits=3))&quot;)
+
+plot(p1, p2, layout=(1, 2), size=(900, 400))</code></pre><pre><code class="nohighlight hljs">Herd immunity threshold: v* = 0.6</code></pre><p><img src="../10_sir_ethical_files/figure-commonmark/cell-10-output-2.svg" alt/></p><p>At <span>$v = 0.6 = v^*$</span>, the effective reproduction number at introduction equals 1 and only a negligible fraction is infected.</p><h2 id="Peak-Prevalence:-Beyond-Final-Size"><a class="docs-heading-anchor" href="#Peak-Prevalence:-Beyond-Final-Size">Peak Prevalence: Beyond Final Size</a><a id="Peak-Prevalence:-Beyond-Final-Size-1"></a><a class="docs-heading-anchor-permalink" href="#Peak-Prevalence:-Beyond-Final-Size" title="Permalink"></a></h2><p>The branching process framework tells us the total number of infections, but not <strong>when</strong> or <strong>how many are sick simultaneously</strong>. Peak prevalence determines whether hospitals are overwhelmed — a central concern in pandemic planning.</p><p>For the SIR model, peak prevalence has a closed-form expression:</p><p class="math-container">\[I_{\text{peak}} = S_0 - \frac{1}{R_0}\left(1 + \ln(R_0 \cdot S_0)\right)\]</p><p>We use this exact formula to compare how isolation and vaccination affect peak vs final size:</p><pre><code class="language-julia hljs">compliance = 0.0:0.01:0.59
+
+# Isolation: R₀_eff = R₀(1-c), S₀ = 1
+peaks_iso = [sir_peak(R₀ * (1 - c)) for c in compliance]
+finals_iso = [sir_total_infected(R₀ * (1 - c)) for c in compliance]
+
+# Vaccination: R₀ unchanged, S₀ = 1-v
+peaks_vax = [sir_peak(R₀, 1.0 - v) for v in compliance]
+finals_vax = [sir_total_infected(R₀, 1.0 - v) for v in compliance]
+
+p1 = plot(collect(compliance), finals_iso, lw=2, label=&quot;Final size&quot;, color=:blue,
+          xlabel=&quot;Isolation fraction (c)&quot;, ylabel=&quot;Fraction&quot;,
+          title=&quot;Isolation: final size vs peak&quot;, legend=:topright)
+plot!(collect(compliance), peaks_iso, lw=2, label=&quot;Peak prevalence&quot;, color=:red)
+
+p2 = plot(collect(compliance), finals_vax, lw=2, label=&quot;Final size&quot;, color=:blue,
+          xlabel=&quot;Vaccination fraction (v)&quot;, ylabel=&quot;Fraction&quot;,
+          title=&quot;Vaccination: final size vs peak&quot;, legend=:topright)
+plot!(collect(compliance), peaks_vax, lw=2, label=&quot;Peak prevalence&quot;, color=:red)
+
+plot(p1, p2, layout=(1, 2), size=(900, 400))</code></pre><p><img src="../10_sir_ethical_files/figure-commonmark/cell-11-output-1.svg" alt/></p><p>Both interventions reduce peak prevalence, but isolation has a <strong>disproportionate effect on the peak</strong> relative to final size reduction — the “flatten the curve” phenomenon:</p><pre><code class="language-julia hljs">peak_base = sir_peak(R₀)
+final_base = sir_total_infected(R₀)
+
+c_plot = Float64[]
+ratios = Float64[]
+
+for c in 0.02:0.02:0.55
+    peak_red = (peak_base - sir_peak(R₀ * (1 - c))) / peak_base
+    final_red = (final_base - sir_total_infected(R₀ * (1 - c))) / final_base
+    if final_red &gt; 0.01
+        push!(c_plot, c)
+        push!(ratios, peak_red / final_red)
+    end
+end
+
+plot(c_plot, ratios, lw=2, label=&quot;Peak reduction / Final size reduction&quot;,
+     xlabel=&quot;Isolation fraction (c)&quot;, ylabel=&quot;Ratio&quot;,
+     title=&quot;Isolation flattens curves more than it shrinks them (R₀=$R₀)&quot;,
+     legend=:topleft, color=:purple)
+hline!([1.0], ls=:dash, color=:gray, label=&quot;Equal effect&quot;)</code></pre><p><img src="../10_sir_ethical_files/figure-commonmark/cell-12-output-1.svg" alt/></p><p>The ratio exceeds 1 across the range: isolation is consistently more effective at reducing peak strain on healthcare than at reducing total infections. This insight is invisible to the branching process framework.</p><h2 id="Benefit-Decomposition:-SIR-vs-Branching-Process"><a class="docs-heading-anchor" href="#Benefit-Decomposition:-SIR-vs-Branching-Process">Benefit Decomposition: SIR vs Branching Process</a><a id="Benefit-Decomposition:-SIR-vs-Branching-Process-1"></a><a class="docs-heading-anchor-permalink" href="#Benefit-Decomposition:-SIR-vs-Branching-Process" title="Permalink"></a></h2><p>Using the analytic final size, we can precisely compare isolation and vaccination benefits between the SIR and branching process frameworks:</p><pre><code class="language-julia hljs">println(&quot;=== Isolation benefit comparison (R₀ = $R₀) ===&quot;)
+println(rpad(&quot;c&quot;, 6), rpad(&quot;R_eff&quot;, 8), rpad(&quot;SIR final&quot;, 14), rpad(&quot;BP final&quot;, 14), rpad(&quot;Match?&quot;, 8))
+println(&quot;-&quot;^50)
+
+for c in [0.0, 0.1, 0.2, 0.3, 0.4]
+    R_eff = R₀ * (1 - c)
+    sir_final = sir_total_infected(R_eff)
+    bp_final = attack_rate(R_eff)
+
+    println(rpad(c, 6), rpad(round(R_eff, digits=2), 8),
+            rpad(round(sir_final, digits=8), 14),
+            rpad(round(bp_final, digits=8), 14),
+            rpad(sir_final ≈ bp_final ? &quot;✓&quot; : &quot;✗&quot;, 8))
+end</code></pre><pre><code class="nohighlight hljs">=== Isolation benefit comparison (R₀ = 2.5) ===
+c     R_eff   SIR final     BP final      Match?  
+--------------------------------------------------
+0.0   2.5     0.89264475    0.89264475    ✓       
+0.1   2.25    0.85342242    0.85342242    ✓       
+0.2   2.0     0.79681213    0.79681213    ✓       
+0.3   1.75    0.71269809    0.71269809    ✓       
+0.4   1.5     0.58281164    0.58281164    ✓</code></pre><pre><code class="language-julia hljs">println(&quot;=== Vaccination benefit comparison (R₀ = $R₀) ===&quot;)
+println(rpad(&quot;v&quot;, 6), rpad(&quot;R_eff&quot;, 8), rpad(&quot;SIR unvax&quot;, 14), rpad(&quot;BP unvax&quot;, 14), rpad(&quot;Match?&quot;, 8))
+println(&quot;-&quot;^50)
+
+for v in [0.0, 0.1, 0.2, 0.3, 0.4]
+    R_eff = R₀ * (1 - v)
+    sir_unvax = attack_rate(R_eff)  # same formula!
+    vb = vaccination_benefit(R₀, v)
+    bp_unvax = vb.unvax_attack_rate
+
+    println(rpad(v, 6), rpad(round(R_eff, digits=2), 8),
+            rpad(round(sir_unvax, digits=8), 14),
+            rpad(round(bp_unvax, digits=8), 14),
+            rpad(sir_unvax ≈ bp_unvax ? &quot;✓&quot; : &quot;✗&quot;, 8))
+end</code></pre><pre><code class="nohighlight hljs">=== Vaccination benefit comparison (R₀ = 2.5) ===
+v     R_eff   SIR unvax     BP unvax      Match?  
+--------------------------------------------------
+0.0   2.5     0.89264475    0.89264475    ✓       
+0.1   2.25    0.85342242    0.85342242    ✓       
+0.2   2.0     0.79681213    0.79681213    ✓       
+0.3   1.75    0.71269809    0.71269809    ✓       
+0.4   1.5     0.58281164    0.58281164    ✓</code></pre><p>The agreement is exact: both frameworks use the same transcendental equation for final size. The SIR model adds peak prevalence and timing information on top.</p><h2 id="Compliance-Games"><a class="docs-heading-anchor" href="#Compliance-Games">Compliance Games</a><a id="Compliance-Games-1"></a><a class="docs-heading-anchor-permalink" href="#Compliance-Games" title="Permalink"></a></h2><p>The <code>ComplianceGame</code> framework from <code>EthicalEpidemics.jl</code> computes Nash equilibria and social optima based on the final size. We can visualise how the Nash equilibrium arises: it is the vaccination level where the private benefit (probability of being infected) equals the compliance cost.</p><pre><code class="language-julia hljs">cost = 0.3
+
+v_range_fine = 0.0:0.005:0.7
+private_benefit = [attack_rate(R₀ * (1 - v)) for v in v_range_fine]
+
+game = ComplianceGame(Vaccination(), R₀; compliance_cost=cost)
+v_nash = nash_compliance(game)
+v_social = social_compliance(game)
+
+p = plot(collect(v_range_fine), private_benefit, lw=2, label=&quot;Private benefit A(R₀(1-v))&quot;,
+         xlabel=&quot;Vaccination fraction (v)&quot;, ylabel=&quot;Benefit / Cost&quot;,
+         title=&quot;Vaccination compliance (R₀=$R₀, cost=$cost)&quot;, legend=:topright)
+hline!([cost], ls=:dash, color=:gray, label=&quot;Compliance cost = $cost&quot;)
+vline!([v_nash], ls=:dot, color=:red, lw=2, label=&quot;Nash v* = $(round(v_nash, digits=3))&quot;)
+vline!([v_social], ls=:dot, color=:blue, lw=2, label=&quot;Social opt = $(round(v_social, digits=3))&quot;)
+
+plot(p, size=(700, 400))</code></pre><p><img src="../10_sir_ethical_files/figure-commonmark/cell-15-output-1.svg" alt/></p><p>The Nash equilibrium consistently under-vaccinates relative to the social optimum because self-interested agents ignore the positive externality of vaccination (herd immunity).</p><p>For isolation, the Nash equilibrium is always zero — an already-infected person gains nothing from isolating:</p><pre><code class="language-julia hljs">game_iso = ComplianceGame(Isolation(), R₀; compliance_cost=0.1)
+println(&quot;Isolation Nash compliance:  &quot;, nash_compliance(game_iso))
+println(&quot;Isolation Social compliance: &quot;, round(social_compliance(game_iso), digits=3))</code></pre><pre><code class="nohighlight hljs">Isolation Nash compliance:  0.0
+Isolation Social compliance: 0.6</code></pre><h2 id="Capacity-Aware-Social-Planning"><a class="docs-heading-anchor" href="#Capacity-Aware-Social-Planning">Capacity-Aware Social Planning</a><a id="Capacity-Aware-Social-Planning-1"></a><a class="docs-heading-anchor-permalink" href="#Capacity-Aware-Social-Planning" title="Permalink"></a></h2><p>A planner concerned about healthcare capacity would penalise scenarios where peak prevalence exceeds hospital capacity <span>$K$</span>. We define an <em>alternative</em> social objective that extends the standard welfare function:</p><p class="math-container">\[W(c) = \underbrace{A(R_0(1-c))}_{\text{total infections}} + \underbrace{c \cdot c_{\text{policy}}}_{\text{policy cost}} + \underbrace{\lambda \cdot \max(0,\, I_{\text{peak}}(c) - K)}_{\text{capacity penalty}}\]</p><p>This is distinct from the <code>ComplianceGame</code> framework (which only considers total infections). When interventions are expensive (<span>$c_{\text{policy}}$</span> large), the standard planner may forgo compliance entirely. The capacity-aware planner disagrees: the social cost of overwhelmed hospitals justifies the investment.</p><h3 id="Isolation"><a class="docs-heading-anchor" href="#Isolation">Isolation</a><a id="Isolation-1"></a><a class="docs-heading-anchor-permalink" href="#Isolation" title="Permalink"></a></h3><p>We first examine isolation, where the tension is starkest. Since isolation has zero private benefit, the Nash equilibrium is always <span>$c = 0$</span> regardless of cost. The question is whether a social planner would mandate it.</p><pre><code class="language-julia hljs">K = 0.10          # hospital capacity: 10% of population simultaneously
+λ_cap = 8.0       # capacity penalty weight
+policy_cost = 3.0  # per-unit cost of policy implementation
+
+c_grid = 0.0:0.005:0.6
+
+welfare_standard = [sir_total_infected(R₀ * (1 - c)) + c * policy_cost for c in c_grid]
+welfare_capacity = [sir_total_infected(R₀ * (1 - c)) + c * policy_cost +
+                    λ_cap * max(0.0, sir_peak(R₀ * (1 - c)) - K) for c in c_grid]
+
+c_opt_std = collect(c_grid)[argmin(welfare_standard)]
+c_opt_cap = collect(c_grid)[argmin(welfare_capacity)]
+
+p = plot(collect(c_grid), welfare_standard, lw=2, label=&quot;Standard welfare&quot;,
+         xlabel=&quot;Isolation fraction (c)&quot;, ylabel=&quot;Social cost&quot;,
+         title=&quot;Isolation: standard vs capacity-aware (R₀=$R₀)&quot;,
+         legend=:topright)
+plot!(collect(c_grid), welfare_capacity, lw=2, label=&quot;Capacity-aware (K=$K, λ=$λ_cap)&quot;, color=:red)
+vline!([c_opt_std], ls=:dot, color=:blue, lw=2, label=&quot;Standard opt = $(round(c_opt_std, digits=3))&quot;)
+vline!([c_opt_cap], ls=:dot, color=:red, lw=2, label=&quot;Cap-aware opt = $(round(c_opt_cap, digits=3))&quot;)
+
+plot(p, size=(700, 400))</code></pre><p><img src="../10_sir_ethical_files/figure-commonmark/cell-17-output-1.svg" alt/></p><pre><code class="language-julia hljs">println(&quot;Standard planner optimal isolation:   c = $(round(c_opt_std, digits=3))&quot;)
+println(&quot;  → Total infections: $(round(sir_total_infected(R₀ * (1 - c_opt_std)), digits=3))&quot;)
+println(&quot;  → Peak prevalence:  $(round(sir_peak(R₀ * (1 - c_opt_std)), digits=3))&quot;)
+println()
+println(&quot;Capacity-aware optimal isolation:     c = $(round(c_opt_cap, digits=3))&quot;)
+println(&quot;  → Total infections: $(round(sir_total_infected(R₀ * (1 - c_opt_cap)), digits=3))&quot;)
+println(&quot;  → Peak prevalence:  $(round(sir_peak(R₀ * (1 - c_opt_cap)), digits=3))&quot;)</code></pre><pre><code class="nohighlight hljs">Standard planner optimal isolation:   c = 0.0
+  → Total infections: 0.893
+  → Peak prevalence:  0.233
+
+Capacity-aware optimal isolation:     c = 0.32
+  → Total infections: 0.691
+  → Peak prevalence:  0.1</code></pre><p>When interventions are expensive (<span>$c_{\text{policy}} = 3$</span>), the standard planner finds it cheapest to forgo isolation entirely (<span>$c = 0$</span>). The capacity-aware planner disagrees: it mandates enough isolation to bring the peak below hospital capacity <span>$K$</span>.</p><pre><code class="language-julia hljs"># Compare epidemic curves at the two optima
+t1, _, I1, _ = sir_rk4(β * (1 - c_opt_std), γ, 1.0 - I0, I0, 0.0)
+t2, _, I2, _ = sir_rk4(β * (1 - c_opt_cap), γ, 1.0 - I0, I0, 0.0)
+
+plot(t1, I1, lw=2, label=&quot;Standard opt (c=$(round(c_opt_std, digits=3)))&quot;,
+     xlabel=&quot;Time&quot;, ylabel=&quot;Infected fraction I(t)&quot;,
+     title=&quot;Isolation: epidemic curves at optima&quot;, legend=:topright, xlim=(0, 200))
+plot!(t2, I2, lw=2, label=&quot;Cap-aware opt (c=$(round(c_opt_cap, digits=3)))&quot;, color=:red)
+hline!([K], ls=:dash, color=:gray, lw=1, label=&quot;Hospital capacity K=$K&quot;)</code></pre><p><img src="../10_sir_ethical_files/figure-commonmark/cell-19-output-1.svg" alt/></p><h3 id="Vaccination"><a class="docs-heading-anchor" href="#Vaccination">Vaccination</a><a id="Vaccination-1"></a><a class="docs-heading-anchor-permalink" href="#Vaccination" title="Permalink"></a></h3><p>The same analysis applies to vaccination. With moderate policy costs, the standard planner already drives vaccination to near herd immunity, where the peak is negligible. But with expensive programmes, the gap between standard and capacity-aware planning opens up:</p><pre><code class="language-julia hljs">v_grid = 0.0:0.005:0.65
+
+welfare_vax_std = [(1-v) * attack_rate(R₀ * (1-v)) + v * policy_cost for v in v_grid]
+welfare_vax_cap = [(1-v) * attack_rate(R₀ * (1-v)) + v * policy_cost +
+                   λ_cap * max(0.0, sir_peak(R₀, 1.0-v) - K) for v in v_grid]
+
+v_opt_std = collect(v_grid)[argmin(welfare_vax_std)]
+v_opt_cap = collect(v_grid)[argmin(welfare_vax_cap)]
+
+p = plot(collect(v_grid), welfare_vax_std, lw=2, label=&quot;Standard welfare&quot;,
+         xlabel=&quot;Vaccination fraction (v)&quot;, ylabel=&quot;Social cost&quot;,
+         title=&quot;Vaccination: standard vs capacity-aware (R₀=$R₀)&quot;,
+         legend=:topright)
+plot!(collect(v_grid), welfare_vax_cap, lw=2, label=&quot;Capacity-aware (K=$K, λ=$λ_cap)&quot;, color=:red)
+vline!([v_opt_std], ls=:dot, color=:blue, lw=2, label=&quot;Standard opt = $(round(v_opt_std, digits=3))&quot;)
+vline!([v_opt_cap], ls=:dot, color=:red, lw=2, label=&quot;Cap-aware opt = $(round(v_opt_cap, digits=3))&quot;)
+
+plot(p, size=(700, 400))</code></pre><p><img src="../10_sir_ethical_files/figure-commonmark/cell-20-output-1.svg" alt/></p><pre><code class="language-julia hljs"># Compare epidemic curves
+t1, _, I1, _ = sir_rk4(β, γ, 1.0 - v_opt_std - I0, I0, v_opt_std)
+t2, _, I2, _ = sir_rk4(β, γ, 1.0 - v_opt_cap - I0, I0, v_opt_cap)
+
+plot(t1, I1, lw=2, label=&quot;Standard opt (v=$(round(v_opt_std, digits=3)))&quot;,
+     xlabel=&quot;Time&quot;, ylabel=&quot;Infected fraction I(t)&quot;,
+     title=&quot;Vaccination: epidemic curves at optima&quot;, legend=:topright, xlim=(0, 250))
+plot!(t2, I2, lw=2, label=&quot;Cap-aware opt (v=$(round(v_opt_cap, digits=3)))&quot;, color=:red)
+hline!([K], ls=:dash, color=:gray, lw=1, label=&quot;Hospital capacity K=$K&quot;)</code></pre><p><img src="../10_sir_ethical_files/figure-commonmark/cell-21-output-1.svg" alt/></p><h3 id="Sensitivity-to-Hospital-Capacity"><a class="docs-heading-anchor" href="#Sensitivity-to-Hospital-Capacity">Sensitivity to Hospital Capacity</a><a id="Sensitivity-to-Hospital-Capacity-1"></a><a class="docs-heading-anchor-permalink" href="#Sensitivity-to-Hospital-Capacity" title="Permalink"></a></h3><p>The capacity threshold <span>$K$</span> determines how aggressively the planner invests in compliance. Lower capacity (smaller <span>$K$</span>) amplifies the incentive:</p><pre><code class="language-julia hljs">K_vals = [0.05, 0.10, 0.15, 0.20]
+
+p = plot(xlabel=&quot;Isolation fraction (c)&quot;, ylabel=&quot;Capacity-aware social cost&quot;,
+         title=&quot;Sensitivity to hospital capacity K&quot;, legend=:topright)
+
+for K_val in K_vals
+    w = [sir_total_infected(R₀ * (1-c)) + c * policy_cost +
+         λ_cap * max(0.0, sir_peak(R₀ * (1-c)) - K_val) for c in c_grid]
+    c_opt = collect(c_grid)[argmin(w)]
+    plot!(collect(c_grid), w, lw=2, label=&quot;K=$K_val (opt c=$(round(c_opt, digits=2)))&quot;)
+end
+
+plot(p, size=(700, 400))</code></pre><p><img src="../10_sir_ethical_files/figure-commonmark/cell-22-output-1.svg" alt/></p><p>With very limited hospital capacity (<span>$K = 0.05$</span>), even expensive isolation is justified because the capacity penalty dominates.</p><h2 id="Summary:-SIR-vs-Branching-Process"><a class="docs-heading-anchor" href="#Summary:-SIR-vs-Branching-Process">Summary: SIR vs Branching Process</a><a id="Summary:-SIR-vs-Branching-Process-1"></a><a class="docs-heading-anchor-permalink" href="#Summary:-SIR-vs-Branching-Process" title="Permalink"></a></h2><table><tr><th style="text-align: right">Quantity</th><th style="text-align: center">Branching Process</th><th style="text-align: center">SIR ODE</th></tr><tr><td style="text-align: right">Final size / attack rate</td><td style="text-align: center">✓</td><td style="text-align: center">✓</td></tr><tr><td style="text-align: right">Epidemic probability</td><td style="text-align: center">✓</td><td style="text-align: center">—</td></tr><tr><td style="text-align: right">Superspreading effects</td><td style="text-align: center">✓</td><td style="text-align: center">—</td></tr><tr><td style="text-align: right">Peak prevalence</td><td style="text-align: center">—</td><td style="text-align: center">✓</td></tr><tr><td style="text-align: right">Epidemic timing</td><td style="text-align: center">—</td><td style="text-align: center">✓</td></tr><tr><td style="text-align: right">Curve flattening</td><td style="text-align: center">—</td><td style="text-align: center">✓</td></tr><tr><td style="text-align: right">Capacity planning</td><td style="text-align: center">—</td><td style="text-align: center">✓</td></tr></table><p>The two frameworks are complementary:</p><ul><li><strong>Branching process</strong> (Vignette 09): Best for early-epidemic questions — will an introduction cause an outbreak? How does superspreading affect risk? What is the final toll?</li><li><strong>SIR ODE</strong> (this vignette): Best for planning questions — when will the peak hit? Can hospitals cope? How much does isolation flatten the curve?</li></ul><p>For <strong>total infections</strong>, they agree exactly. For <strong>policy design</strong>, the SIR model reveals that interventions (especially isolation) have benefits beyond final size reduction: they reshape the epidemic curve in ways that matter for healthcare systems.</p><h3 id="Key-findings"><a class="docs-heading-anchor" href="#Key-findings">Key findings</a><a id="Key-findings-1"></a><a class="docs-heading-anchor-permalink" href="#Key-findings" title="Permalink"></a></h3><ol><li><strong>Final size agreement</strong>: SIR and branching process attack rates are  identical — both solve the same transcendental equation.</li><li><strong>Peak vs final size</strong>: Isolation reduces peak prevalence  proportionally more than final size — the “flatten the curve”  effect.</li><li><strong>Capacity-aware planning</strong>: A planner who accounts for hospital  capacity mandates higher compliance than one who only minimises  total infections. When interventions are expensive, the standard  planner may forgo them entirely, while the capacity-aware planner  mandates them to keep the peak below capacity.</li><li><strong>Isolation remains a pure public good</strong>: Even in the SIR framework,  an already-infected person gains nothing from isolating, so Nash  compliance is zero. The case for mandated isolation rests entirely  on collective benefit — amplified when healthcare capacity is  scarce.</li></ol><h3 id="References"><a class="docs-heading-anchor" href="#References">References</a><a id="References-1"></a><a class="docs-heading-anchor-permalink" href="#References" title="Permalink"></a></h3><p>Roberts, D., Jamrozik, E., Heriot, G. S., Selgelid, M. J., &amp; Miller, J. C. (2023). Quantifying the impact of individual and collective compliance with infection control measures for ethical public health policy. <em>Science Advances</em>, 9(18), eabn7153. <a href="https://www.science.org/doi/10.1126/sciadv.abn7153">Link</a></p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../09_ethical_interventions/">« Ethical Interventions: Quantifying Compliance Benefits</a><a class="docs-footer-nextpage" href="../11_compositional_pipeline/">A Compositional Pipeline for Strategic Epidemic Modelling »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Monday 14 December 2026 05:13">Monday 14 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
