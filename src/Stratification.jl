@@ -100,7 +100,8 @@ function stratify_game_net(
             r_val = Float64(rate(tr.name, g))
             add_transition!(
                 dg, L(tr.name, g), r_val,
-                [L(s, g) for s in tr.inputs], [L(s, g) for s in tr.outputs]
+                [L(s, g) for s in tr.inputs], [L(s, g) for s in tr.outputs];
+                rate_law = _relabel_rate_law(tr.rate_law, s -> L(s, g))
             )
         end
         for d in base.dynamics.form.decisions

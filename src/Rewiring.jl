@@ -17,7 +17,10 @@ function _rebuild(
         add_player!(dg, p)
     end
     for tr in transitions
-        add_transition!(dg, tr.name, tr.rate, tr.inputs, tr.outputs)
+        add_transition!(
+            dg, tr.name, tr.rate, tr.inputs, tr.outputs;
+            rate_law = get(tr, :rate_law, MassActionRate())
+        )
     end
     for d in cg.dynamics.form.decisions
         add_game_decision!(
@@ -44,7 +47,10 @@ end
 
 function _transitions_nt(cg)
     return [
-        (name = t.name, rate = t.rate, inputs = copy(t.inputs), outputs = copy(t.outputs))
+        (
+            name = t.name, rate = t.rate, inputs = copy(t.inputs),
+            outputs = copy(t.outputs), rate_law = t.rate_law,
+        )
             for t in cg.dynamics.transitions
     ]
 end
@@ -72,6 +78,7 @@ function relabel(cg::CostGameNet, renaming::AbstractDict{Symbol, Symbol})
         (
             name = rn(t.name), rate = t.rate, inputs = [rn(s) for s in t.inputs],
             outputs = [rn(s) for s in t.outputs],
+            rate_law = _relabel_rate_law(t.rate_law, rn),
         ) for t in cg.dynamics.transitions
     ]
     links = [
@@ -132,13 +139,19 @@ function sir_to_seir(
             outs = copy(t.outputs)
             idx = findfirst(==(:I), outs)
             idx !== nothing && (outs[idx] = E)
-            push!(trans, (name = t.name, rate = t.rate, inputs = copy(t.inputs), outputs = outs))
+            push!(
+                trans,
+                (
+                    name = t.name, rate = t.rate, inputs = copy(t.inputs),
+                    outputs = outs, rate_law = t.rate_law,
+                )
+            )
         else
             push!(
                 trans,
                 (
                     name = t.name, rate = t.rate, inputs = copy(t.inputs),
-                    outputs = copy(t.outputs),
+                    outputs = copy(t.outputs), rate_law = t.rate_law,
                 )
             )
         end

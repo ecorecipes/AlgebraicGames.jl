@@ -65,7 +65,8 @@ export compose_sequential, compose_parallel
 export simultaneous_game, sequential_game
 
 # Equilibria
-export DiagnosticInfo, check_equilibrium, is_game_equilibrium, print_diagnostics
+export DiagnosticInfo, PureEquilibrium, check_equilibrium, is_game_equilibrium,
+    enumerate_pure_equilibria, bimatrix_open_game, to_bimatrix_payoffs, print_diagnostics
 
 # Mean Field Games
 export MFGProblem, MFGSolution, StackelbergMFG
@@ -107,8 +108,9 @@ export FBSDEEquation, SIRContactEquation, SEIRDContactEquation, FBSDESolution
 export solve_fbsde_stackelberg, sir_fbsde_stackelberg, seird_fbsde_stackelberg
 
 # Game Nets (schema-based representation)
+export AbstractRateLaw, MassActionRate, HollingTypeIIRate, CustomRateLaw
 export EpiGameNet, Transition, Control, CostTerm
-export add_transition!, add_player!, add_control!, add_cost!, set_initial!
+export add_transition!, add_holling_transition!, add_player!, add_control!, add_cost!, set_initial!
 export ncompartments, ntransitions, nplayers, ncontrols, ncosts
 export player_controls, player_costs, transition_controls, outgoing_transitions
 export generate_forward, generate_cost, generate_social_cost
@@ -165,7 +167,7 @@ export averted_distribution
 export ComplianceGame, nash_compliance, social_compliance, compliance_welfare
 
 # Ecosystem bridge stubs (weak-dependency extensions)
-export to_open_game_morphism, to_game_net, ostrom_institution, fishery_mfg
+export to_open_game_morphism, to_bimatrix_game, to_game_net, ostrom_institution, fishery_mfg
 export wildlife_vaccination_mfg, biosecurity_institution
 export observation_lens, surveillance_observed_mfg
 export open_game_from_influence_diagram

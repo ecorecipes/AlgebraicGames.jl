@@ -192,4 +192,5 @@ using Test
     include("rewiring_tests.jl")
     include("observation_tests.jl")
     include("code_review_regression_tests.jl")
+    include("test_p2_gaps.jl")
 end  # @testset "AlgebraicGames.jl"

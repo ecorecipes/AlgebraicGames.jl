@@ -15,14 +15,218 @@ not code — you can inspect, modify, and compose it before solving.
 Key composition: adding a leader to a Nash game gives a Stackelberg game.
 =#
 
+# --- Transition Rate Laws ---
+
+"""
+    AbstractRateLaw
+
+Abstract supertype for reaction / transition rate laws in [`Transition`](@ref) and
+[`DynamicTransition`](@ref):
+
+- [`MassActionRate`](@ref): polynomial mass-action kinetics `rate × ∏_{s ∈ inputs} m[s]`.
+- [`HollingTypeIIRate`](@ref): saturating Michaelis–Menten / Holling Type-II (or Hill
+  Type-III) kinetics `rate × (∏_{s ∈ inputs \\ {S}} m[s]) × m[S]^h / (K^h + m[S]^h)`.
+- [`CustomRateLaw`](@ref): arbitrary non-polynomial rate function evaluated on named states.
+"""
+abstract type AbstractRateLaw end
+
+"""
+    MassActionRate()
+
+Standard polynomial mass-action kinetics: `rate × ∏_{s ∈ inputs} m[s]`.
+"""
+struct MassActionRate <: AbstractRateLaw end
+
+"""
+    HollingTypeIIRate(half_saturation, saturating_state; hill_exponent = 1.0)
+
+Michaelis–Menten / Holling Type-II saturating kinetics (generalised to Hill Type-III when
+`hill_exponent > 1.0`).
+
+- When `saturating_state ∈ inputs` (e.g. consumer–resource uptake `inputs = [:x, :R]`,
+  `saturating_state = :R`, or Allee sink `inputs = [:x2]`, `saturating_state = :x2`),
+  the transition flux is:
+
+```math
+\\text{flux} = r_{\\text{eff}} \\left(\\prod_{s \\in \\text{inputs} \\setminus \\{S\\}} m_s\\right)
+\\frac{m_S^h}{K^h + m_S^h},
+```
+
+  reducing for `h = 1` and `inputs = [:x, :R]` to the exact Holling Type-II form
+  `a * x * R / (K + R)`.
+- When `saturating_state ∉ inputs`, acts as an inhibitory saturating denominator
+  `r_eff * (∏_{s ∈ inputs} m_s) / (K^h + m_S^h)`.
+
+`saturating_state` is transported functorially under [`relabel`](@ref),
+[`compose_cospan`](@ref), [`tensor_cospan`](@ref), [`compose_games_parallel`](@ref), and
+[`stratify_game_net`](@ref).
+"""
+struct HollingTypeIIRate <: AbstractRateLaw
+    half_saturation::Float64
+    saturating_state::Symbol
+    hill_exponent::Float64
+    function HollingTypeIIRate(
+            half_saturation::Real, saturating_state::Symbol;
+            hill_exponent::Real = 1.0
+        )
+        K = Float64(half_saturation)
+        h = Float64(hill_exponent)
+        (isfinite(K) && K > 0.0) ||
+            throw(InvalidGameNetError("HollingTypeIIRate requires finite half_saturation K > 0, got $half_saturation"))
+        (isfinite(h) && h > 0.0) ||
+            throw(InvalidGameNetError("HollingTypeIIRate requires finite hill_exponent > 0, got $hill_exponent"))
+        return new(K, saturating_state, h)
+    end
+end
+
+"""
+    CustomRateLaw(fn, args::Vector{Symbol}; label = :custom)
+
+Arbitrary non-polynomial transition rate law calling `fn(effective_rate, m[args[1]], ...)`
+where `effective_rate` already incorporates base `rate` and all control modifiers.
+Because state dependencies are declared symbolically in `args`, `CustomRateLaw` is
+transported functorially under state relabelling and cospan pushouts.
+"""
+struct CustomRateLaw{F} <: AbstractRateLaw
+    fn::F
+    args::Vector{Symbol}
+    label::Symbol
+    function CustomRateLaw(fn::F, args::Vector{Symbol}; label::Symbol = :custom) where {F}
+        return new{F}(fn, copy(args), label)
+    end
+end
+
+_relabel_rate_law(law::MassActionRate, ::Function) = law
+function _relabel_rate_law(law::HollingTypeIIRate, rn::Function)
+    return HollingTypeIIRate(
+        law.half_saturation, rn(law.saturating_state);
+        hill_exponent = law.hill_exponent
+    )
+end
+function _relabel_rate_law(law::CustomRateLaw, rn::Function)
+    return CustomRateLaw(law.fn, Symbol[rn(s) for s in law.args]; label = law.label)
+end
+
+_rate_law_label(::MassActionRate) = ""
+function _rate_law_label(law::HollingTypeIIRate)
+    if law.hill_exponent == 1.0
+        return ", HollingII(K=$(law.half_saturation), S=$(law.saturating_state))"
+    end
+    return ", Hill(K=$(law.half_saturation), S=$(law.saturating_state), h=$(law.hill_exponent))"
+end
+_rate_law_label(law::CustomRateLaw) = ", custom=$(law.label)($(join(law.args, ",")))"
+
+_rate_law_sig(::MassActionRate, ::Function) = (:mass_action, 0.0, :_, 0.0)
+function _rate_law_sig(law::HollingTypeIIRate, rn::Function)
+    return (:holling_ii, law.half_saturation, rn(law.saturating_state), law.hill_exponent)
+end
+function _rate_law_sig(law::CustomRateLaw, ::Function)
+    return (:custom, Float64(length(law.args)), law.label, 0.0)
+end
+
+function _eval_rate_law(
+        ::MassActionRate, eff_rate::Float64, inputs::Vector{Symbol},
+        m, sidx_fn
+    )
+    val = eff_rate
+    for s in inputs
+        idx = sidx_fn(s)
+        idx === nothing && throw(InvalidGameNetError("Unknown input state `$s`"))
+        val *= Float64(m[idx])
+    end
+    return val
+end
+
+function _eval_rate_law(
+        law::HollingTypeIIRate, eff_rate::Float64, inputs::Vector{Symbol},
+        m, sidx_fn
+    )
+    sat_idx = sidx_fn(law.saturating_state)
+    sat_idx === nothing &&
+        throw(InvalidGameNetError("Unknown saturating state `$(law.saturating_state)` in HollingTypeIIRate"))
+    R = max(Float64(m[sat_idx]), 0.0)
+    K = law.half_saturation
+    h = law.hill_exponent
+    val = eff_rate
+    skipped_sat = false
+    for s in inputs
+        if !skipped_sat && s == law.saturating_state
+            skipped_sat = true
+            continue
+        end
+        idx = sidx_fn(s)
+        idx === nothing && throw(InvalidGameNetError("Unknown input state `$s`"))
+        val *= Float64(m[idx])
+    end
+    if skipped_sat
+        if h == 1.0
+            val *= R / (K + R)
+        else
+            Rh = R > 0.0 ? R^h : 0.0
+            val *= Rh / (K^h + Rh)
+        end
+    else
+        if h == 1.0
+            val /= (K + R)
+        else
+            Rh = R > 0.0 ? R^h : 0.0
+            val /= (K^h + Rh)
+        end
+    end
+    return val
+end
+
+function _eval_rate_law(
+        law::CustomRateLaw, eff_rate::Float64, ::Vector{Symbol},
+        m, sidx_fn
+    )
+    n_args = length(law.args)
+    vals = Vector{Float64}(undef, n_args)
+    for k in 1:n_args
+        idx = sidx_fn(law.args[k])
+        idx === nothing &&
+            throw(InvalidGameNetError("Unknown state `$(law.args[k])` in CustomRateLaw `$(law.label)`"))
+        vals[k] = Float64(m[idx])
+    end
+    return Float64(law.fn(eff_rate, vals...))
+end
+
+function _eval_transition_rate_law(
+        law::AbstractRateLaw, eff_rate::Float64, inputs::Vector{Symbol},
+        m, sidx_fn
+    )
+    if law isa MassActionRate
+        return _eval_rate_law(law, eff_rate, inputs, m, sidx_fn)
+    elseif law isa HollingTypeIIRate
+        return _eval_rate_law(law, eff_rate, inputs, m, sidx_fn)
+    elseif law isa CustomRateLaw
+        return _eval_rate_law(law, eff_rate, inputs, m, sidx_fn)
+    end
+    return _eval_rate_law(law, eff_rate, inputs, m, sidx_fn)
+end
+
 # --- Schema types ---
 
-"""A transition in the epidemiological dynamics (a Petri net transition)."""
+"""
+    Transition(name, rate, inputs, outputs; rate_law = MassActionRate())
+
+A transition in the epidemiological dynamics (a Petri net transition) supporting both
+mass-action polynomial kinetics and non-polynomial saturating rate laws
+([`HollingTypeIIRate`](@ref), [`CustomRateLaw`](@ref)).
+"""
 struct Transition
     name::Symbol
     rate::Float64
     inputs::Vector{Symbol}    # consumed compartments (reactants)
     outputs::Vector{Symbol}   # produced compartments (products)
+    rate_law::AbstractRateLaw
+end
+
+function Transition(
+        name::Symbol, rate::Real, inputs::Vector{Symbol}, outputs::Vector{Symbol};
+        rate_law::AbstractRateLaw = MassActionRate()
+    )
+    return Transition(name, Float64(rate), inputs, outputs, rate_law)
 end
 
 """A control variable owned by a player that multiplicatively modifies a transition.
@@ -80,13 +284,40 @@ EpiGameNet(compartments::Vector{Symbol}) = EpiGameNet(
 
 # --- Mutation API ---
 
-"""Add a transition (Petri net reaction)."""
+"""
+    add_transition!(g::EpiGameNet, name, rate, inputs, outputs; rate_law = MassActionRate())
+
+Add a transition (Petri net reaction) with optional non-polynomial `rate_law`.
+"""
 function add_transition!(
         g::EpiGameNet, name::Symbol, rate::Real,
-        inputs::Vector{Symbol}, outputs::Vector{Symbol}
+        inputs::Vector{Symbol}, outputs::Vector{Symbol};
+        rate_law::AbstractRateLaw = MassActionRate()
     )
-    push!(g.transitions, Transition(name, Float64(rate), inputs, outputs))
+    push!(g.transitions, Transition(name, Float64(rate), inputs, outputs, rate_law))
     return g
+end
+
+"""
+    add_holling_transition!(net, name, rate, inputs, outputs;
+                            half_saturation, saturating_state = first(inputs),
+                            hill_exponent = 1.0)
+
+Convenience builder adding a Michaelis–Menten / Holling Type-II (or Hill Type-III)
+saturating transition to an [`EpiGameNet`](@ref) or [`DynamicGameNet`](@ref). For
+`inputs = [:x, :R]` and `saturating_state = :R`, produces flux `rate * x * R / (K + R)`.
+"""
+function add_holling_transition!(
+        g::EpiGameNet, name::Symbol, rate::Real,
+        inputs::Vector{Symbol}, outputs::Vector{Symbol};
+        half_saturation::Real,
+        saturating_state::Symbol = isempty(inputs) ?
+            throw(InvalidGameNetError("saturating_state must be specified when inputs is empty")) :
+            first(inputs),
+        hill_exponent::Real = 1.0
+    )
+    law = HollingTypeIIRate(half_saturation, saturating_state; hill_exponent)
+    return add_transition!(g, name, rate, inputs, outputs; rate_law = law)
 end
 
 """Add a player."""
@@ -163,7 +394,7 @@ function Base.show(io::IO, g::EpiGameNet)
             " × " * join([_modifier_label(c) for c in ctrls], " × ")
         println(
             io,
-            "    $(tr.name): $(join(tr.inputs, " + ")) → $(join(tr.outputs, " + "))  [rate=$(tr.rate)$ctrl_str]"
+            "    $(tr.name): $(join(tr.inputs, " + ")) → $(join(tr.outputs, " + "))  [rate=$(tr.rate)$ctrl_str$(_rate_law_label(tr.rate_law))]"
         )
     end
     println(io, "  Players ($(nplayers(g))): ", join(g.players, ", "))
@@ -312,19 +543,101 @@ function _transition_rate(
         skip_control::Union{Symbol, Nothing} = nothing,
         skip_input::Union{Symbol, Nothing} = nothing
     )
-    rate = tr.rate
+    eff_rate = tr.rate
     for ctrl in transition_controls(g, tr.name)
         ctrl.name == skip_control && continue
-        rate *= _control_multiplier(
+        eff_rate *= _control_multiplier(
             ctrl.modifier,
             get_control_value(ctrl.name, ctrl.player)
         )
     end
-    for s in tr.inputs
-        s == skip_input && continue
-        rate *= m[_sidx(g, s)]
+    sidx_fn = s -> _sidx(g, s)
+    if skip_input === nothing
+        return _eval_transition_rate_law(tr.rate_law, eff_rate, tr.inputs, m, sidx_fn)
     end
-    return rate
+    law = tr.rate_law
+    if law isa MassActionRate
+        rate = eff_rate
+        for s in tr.inputs
+            s == skip_input && continue
+            rate *= Float64(m[_sidx(g, s)])
+        end
+        return rate
+    elseif law isa HollingTypeIIRate
+        sat_idx = _sidx(g, law.saturating_state)
+        sat_idx === nothing &&
+            throw(InvalidGameNetError("Unknown saturating state `$(law.saturating_state)` in HollingTypeIIRate"))
+        R = max(Float64(m[sat_idx]), 0.0)
+        K = law.half_saturation
+        h = law.hill_exponent
+        sat_in_inputs = law.saturating_state in tr.inputs
+        if skip_input == law.saturating_state
+            val = eff_rate
+            skipped_sat = false
+            for s in tr.inputs
+                if !skipped_sat && s == law.saturating_state
+                    skipped_sat = true
+                    continue
+                end
+                val *= Float64(m[_sidx(g, s)])
+            end
+            if sat_in_inputs
+                if h == 1.0
+                    return val * (K / (K + R)^2)
+                else
+                    Rh = R > 0.0 ? R^h : 0.0
+                    Kh = K^h
+                    return R > 0.0 ? val * (h * Kh * R^(h - 1.0) / (Kh + Rh)^2) : 0.0
+                end
+            else
+                if h == 1.0
+                    return -val / (K + R)^2
+                else
+                    Rh = R > 0.0 ? R^h : 0.0
+                    Kh = K^h
+                    return R > 0.0 ? -val * (h * R^(h - 1.0) / (Kh + Rh)^2) : 0.0
+                end
+            end
+        else
+            val = eff_rate
+            skipped_sat = false
+            for s in tr.inputs
+                s == skip_input && continue
+                if !skipped_sat && s == law.saturating_state
+                    skipped_sat = true
+                    continue
+                end
+                val *= Float64(m[_sidx(g, s)])
+            end
+            if sat_in_inputs
+                if h == 1.0
+                    return val * (R / (K + R))
+                else
+                    Rh = R > 0.0 ? R^h : 0.0
+                    return val * (Rh / (K^h + Rh))
+                end
+            else
+                if h == 1.0
+                    return val / (K + R)
+                else
+                    Rh = R > 0.0 ? R^h : 0.0
+                    return val / (K^h + Rh)
+                end
+            end
+        end
+    else
+        # Finite-difference partial derivative for CustomRateLaw
+        idx = _sidx(g, skip_input)
+        idx === nothing && return 0.0
+        eps_fd = 1.0e-7 * max(1.0, abs(Float64(m[idx])))
+        m_plus = Float64.(collect(m))
+        m_minus = copy(m_plus)
+        m_plus[idx] += eps_fd
+        m_minus[idx] -= eps_fd
+        f_plus = _eval_transition_rate_law(law, eff_rate, tr.inputs, m_plus, sidx_fn)
+        f_minus = _eval_transition_rate_law(law, eff_rate, tr.inputs, m_minus, sidx_fn)
+        return (f_plus - f_minus) / (2.0 * eps_fd)
+    end
 end
 
 function _generate_cost(g::EpiGameNet, player::Symbol, control_index::Dict{Symbol, Int})

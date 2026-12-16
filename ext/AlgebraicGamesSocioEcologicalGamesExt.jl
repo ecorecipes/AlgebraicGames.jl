@@ -5,7 +5,8 @@ using AlgebraicGames: OpenGame, Lens, Context, DiagnosticInfo, Institution,
     CostGameNet, DynamicGameNet, GameBoundary, OpenGameMorphism,
     MFGProblem, simultaneous_game, sequential_game,
     open_morphism, add_player!, add_transition!, add_game_decision!,
-    add_control_link!, add_cost!, is_game_equilibrium
+    add_control_link!, add_cost!, is_game_equilibrium,
+    enumerate_pure_equilibria, to_bimatrix_payoffs
 import AlgebraicGames: to_open_game
 import SocioEcologicalGames as SEG
 
@@ -17,6 +18,29 @@ Zero-clash dispatch bridging `SocioEcologicalGames.is_nash_equilibrium` to
 """
 function SEG.is_nash_equilibrium(game::OpenGame, strategies::AbstractDict; kwargs...)
     return is_game_equilibrium(game, strategies; kwargs...)
+end
+
+"""
+    SocioEcologicalGames.pure_nash_equilibria(game::OpenGame, action_spaces; kwargs...)
+
+Zero-clash dispatch bridging `SocioEcologicalGames.pure_nash_equilibria` to
+[`AlgebraicGames.enumerate_pure_equilibria`](@ref) for `AlgebraicGames.OpenGame` instances.
+"""
+function SEG.pure_nash_equilibria(game::OpenGame, action_spaces; kwargs...)
+    return enumerate_pure_equilibria(game, action_spaces; kwargs...)
+end
+
+function _to_bimatrix_game_impl(
+        game::OpenGame, row_actions, col_actions;
+        state = (nothing, nothing), continuation = (_ -> nothing)
+    )
+    bm = to_bimatrix_payoffs(game, row_actions, col_actions; state, continuation)
+    return SEG.BimatrixGame(
+        bm.A, bm.B;
+        row_actions = Symbol[Symbol(a) for a in bm.row_actions],
+        col_actions = Symbol[Symbol(a) for a in bm.col_actions],
+        players = (Symbol(bm.players[1]), Symbol(bm.players[2]))
+    )
 end
 
 """

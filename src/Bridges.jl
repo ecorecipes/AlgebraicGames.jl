@@ -94,6 +94,27 @@ function fishery_mfg(model; kwargs...)
     return ext._fishery_mfg_impl(model; kwargs...)
 end
 
+"""
+    to_bimatrix_game(game::OpenGame, row_actions, col_actions;
+                     state = (nothing, nothing),
+                     continuation = (_ -> nothing))
+
+Losslessly convert a two-player [`OpenGame`](@ref) into a
+`SocioEcologicalGames.BimatrixGame`, preserving payoff matrices `(A, B)`, action labels,
+and player names. Inverse to `to_open_game(::SocioEcologicalGames.BimatrixGame)`.
+Requires `using SocioEcologicalGames`.
+"""
+function to_bimatrix_game(
+        game::OpenGame, row_actions, col_actions;
+        state = (nothing, nothing), continuation = (_ -> nothing)
+    )
+    ext = _require_bridge_ext(
+        :AlgebraicGamesSocioEcologicalGamesExt,
+        :to_bimatrix_game, :SocioEcologicalGames
+    )
+    return ext._to_bimatrix_game_impl(game, row_actions, col_actions; state, continuation)
+end
+
 # --- WildlifeEpidemiology.jl bridge stubs ---
 
 """

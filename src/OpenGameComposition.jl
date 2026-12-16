@@ -96,7 +96,8 @@ function _absorb!(
         tmap[tr.name] = nt
         add_transition!(
             dg, nt, tr.rate, [rn(s) for s in tr.inputs],
-            [rn(s) for s in tr.outputs]
+            [rn(s) for s in tr.outputs];
+            rate_law = _relabel_rate_law(tr.rate_law, rn)
         )
     end
     for cl in src.dynamics.control_links
@@ -322,13 +323,17 @@ function _transitions_match(g::GameCospan, h::GameCospan, bij::Dict{Symbol, Symb
             (
                 tr.rate, sort([bij[s] for s in tr.inputs]),
                 sort([bij[s] for s in tr.outputs]),
+                _rate_law_sig(tr.rate_law, s -> bij[s]),
             )
                 for tr in g.apex.dynamics.transitions
         ]
     )
     th = sort(
         [
-            (tr.rate, sort(tr.inputs), sort(tr.outputs))
+            (
+                tr.rate, sort(tr.inputs), sort(tr.outputs),
+                _rate_law_sig(tr.rate_law, identity),
+            )
                 for tr in h.apex.dynamics.transitions
         ]
     )

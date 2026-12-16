@@ -289,16 +289,25 @@ end
 # ============================================================================
 
 """
-    DynamicTransition
+    DynamicTransition(name, rate, inputs, outputs; rate_law = MassActionRate())
 
-A state transition in the dynamic game, following the Petri net pattern.
-Mass-action kinetics: rate × ∏(inputs).
+A state transition in a [`DynamicGameNet`](@ref), supporting both polynomial mass-action
+kinetics ([`MassActionRate`](@ref), default) and non-polynomial saturating rate laws
+([`HollingTypeIIRate`](@ref), [`CustomRateLaw`](@ref)).
 """
 struct DynamicTransition
     name::Symbol
     rate::Float64
     inputs::Vector{Symbol}    # consumed states
     outputs::Vector{Symbol}   # produced states
+    rate_law::AbstractRateLaw
+end
+
+function DynamicTransition(
+        name::Symbol, rate::Real, inputs::Vector{Symbol}, outputs::Vector{Symbol};
+        rate_law::AbstractRateLaw = MassActionRate()
+    )
+    return DynamicTransition(name, Float64(rate), inputs, outputs, rate_law)
 end
 
 """
@@ -371,10 +380,24 @@ end
 
 function add_transition!(
         dg::DynamicGameNet, name::Symbol, rate::Real,
-        inputs::Vector{Symbol}, outputs::Vector{Symbol}
+        inputs::Vector{Symbol}, outputs::Vector{Symbol};
+        rate_law::AbstractRateLaw = MassActionRate()
     )
-    push!(dg.transitions, DynamicTransition(name, Float64(rate), inputs, outputs))
+    push!(dg.transitions, DynamicTransition(name, Float64(rate), inputs, outputs, rate_law))
     return dg
+end
+
+function add_holling_transition!(
+        dg::DynamicGameNet, name::Symbol, rate::Real,
+        inputs::Vector{Symbol}, outputs::Vector{Symbol};
+        half_saturation::Real,
+        saturating_state::Symbol = isempty(inputs) ?
+            throw(InvalidGameNetError("saturating_state must be specified when inputs is empty")) :
+            first(inputs),
+        hill_exponent::Real = 1.0
+    )
+    law = HollingTypeIIRate(half_saturation, saturating_state; hill_exponent)
+    return add_transition!(dg, name, rate, inputs, outputs; rate_law = law)
 end
 
 function add_control_link!(
@@ -449,7 +472,7 @@ function Base.show(io::IO, dg::DynamicGameNet)
         println(
             io,
             "    $(tr.name): $(join(tr.inputs, " + ")) → $(join(tr.outputs, " + "))",
-            "  [rate=$(tr.rate)$mod_str]"
+            "  [rate=$(tr.rate)$mod_str$(_rate_law_label(tr.rate_law))]"
         )
     end
     show(io, dg.form)
@@ -591,12 +614,12 @@ function compose_games_sequential(g1::CostGameNet, g2::CostGameNet)
     decision_map_2 = Dict{Symbol, Symbol}()
 
     for tr in g1.dynamics.transitions
-        add_transition!(dg, tr.name, tr.rate, tr.inputs, tr.outputs)
+        add_transition!(dg, tr.name, tr.rate, tr.inputs, tr.outputs; rate_law = tr.rate_law)
     end
     for tr in g2.dynamics.transitions
         name = _fresh_sym(tr.name, transition_names)
         transition_map_2[tr.name] = name
-        add_transition!(dg, name, tr.rate, tr.inputs, tr.outputs)
+        add_transition!(dg, name, tr.rate, tr.inputs, tr.outputs; rate_law = tr.rate_law)
     end
 
     for d in g1.dynamics.form.decisions
@@ -699,17 +722,21 @@ function compose_games_parallel(
     )
 
     for tr in g1.dynamics.transitions
+        rn1(s) = get(rename1, s, s)
         add_transition!(
             dg, transition_map_1[tr.name], tr.rate,
-            [get(rename1, s, s) for s in tr.inputs],
-            [get(rename1, s, s) for s in tr.outputs]
+            [rn1(s) for s in tr.inputs],
+            [rn1(s) for s in tr.outputs];
+            rate_law = _relabel_rate_law(tr.rate_law, rn1)
         )
     end
     for tr in g2.dynamics.transitions
+        rn2(s) = get(rename2, s, s)
         add_transition!(
             dg, transition_map_2[tr.name], tr.rate,
-            [get(rename2, s, s) for s in tr.inputs],
-            [get(rename2, s, s) for s in tr.outputs]
+            [rn2(s) for s in tr.inputs],
+            [rn2(s) for s in tr.outputs];
+            rate_law = _relabel_rate_law(tr.rate_law, rn2)
         )
     end
 
@@ -860,52 +887,55 @@ end
 
 """
     generate_vectorfield(game::CostGameNet) -> Function
+    generate_vectorfield(dg::DynamicGameNet) -> Function
 
 Generate ODE dynamics `(m, u, t) -> dm` from the game schema.
 Analogous to AlgebraicPetri's `vectorfield()`.
 
-For each transition: `rate × ∏ control_modifiers × ∏ input_states`.
-Stoichiometry: subtract inputs, add outputs.
+For each transition, computes the control-modified effective rate
+`rate_eff = tr.rate × ∏ control_modifiers`, evaluates `tr.rate_law` (mass-action polynomial
+[`MassActionRate`](@ref), saturating [`HollingTypeIIRate`](@ref), or
+[`CustomRateLaw`](@ref)), and applies stoichiometry (subtract inputs, add outputs).
 """
 function generate_vectorfield(cg::CostGameNet)
     dg = cg.dynamics
     ns = nstates(dg)
     decisions = all_decisions(dg)
+    sidx_fn = s -> game_state_index(dg, s)
 
     return (m, u, t) -> begin
         dm = zeros(Float64, ns)
         for tr in dg.transitions
-            rate = tr.rate
+            eff_rate = tr.rate
             # Control modifiers
             for cl in transition_controls(dg, tr.name)
                 didx = findfirst(==(cl.decision), decisions)
                 didx === nothing && continue
                 if cl.modifier == :complement
-                    rate *= (1 - u[didx])
+                    eff_rate *= (1 - u[didx])
                 elseif cl.modifier == :direct || cl.modifier == :scaling ||
                         cl.modifier == :linear
-                    rate *= u[didx]
+                    eff_rate *= u[didx]
                 elseif cl.modifier == :additive
-                    rate += u[didx]
+                    eff_rate += u[didx]
                 else
                     throw(InvalidGameNetError("Unknown control modifier `$(cl.modifier)` on transition `$(tr.name)`"))
                 end
             end
-            # Mass action
-            for s in tr.inputs
-                rate *= m[game_state_index(dg, s)]
-            end
+            flux = _eval_transition_rate_law(tr.rate_law, eff_rate, tr.inputs, m, sidx_fn)
             # Stoichiometry
             for s in tr.inputs
-                dm[game_state_index(dg, s)] -= rate
+                dm[game_state_index(dg, s)] -= flux
             end
             for s in tr.outputs
-                dm[game_state_index(dg, s)] += rate
+                dm[game_state_index(dg, s)] += flux
             end
         end
         return dm
     end
 end
+
+generate_vectorfield(dg::DynamicGameNet) = generate_vectorfield(CostGameNet(dg))
 
 """
     generate_running_cost(game, player) -> Function
